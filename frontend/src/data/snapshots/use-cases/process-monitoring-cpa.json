@@ -25,19 +25,21 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/production-planning-and-optimization/process-monitoring-and-cpa/",
     "labels": [
-      "Process",
-      "KickOff",
+      "IoTSensor",
       "Job",
-      "Start",
-      "End",
-      "Machine"
+      "Operation",
+      "Order",
+      "Process",
+      "Supplier"
     ],
     "relationships": [
       "DEPENDS_ON",
-      "RUNS_ON",
-      "STARTS",
-      "ENDS",
-      "TIME",
+      "FULFILLS",
+      "IS_INSTANCE_OF",
+      "MAINTAINS",
+      "MONITORS",
+      "PRECEDES",
+      "SUPPLIES",
       "WAITS"
     ],
     "whatIfScenario": {
@@ -56,7 +58,7 @@
       "kpiValue": "42.5 hrs",
       "kpiLabel": "Critical Path (0 Slack)"
     },
-    "cypherQuery": "MATCH p = (start:WorkflowStep {id: 'st_start'})-[:PRECEDES*1..6]->(step:WorkflowStep)\nWHERE step.onCriticalPath = true\nRETURN p, step.id AS step, step.durationHrs AS duration, step.slackHrs AS slack\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.5. Critical Path Analysis of a Process\nMATCH (n:Process {process_id:\"Prod3\"})<-[i:IS_INSTANCE_OF]-(j:Job WHERE j.status <> \"Completed\")\nOPTIONAL MATCH path = (j)(()-[:DEPENDS_ON|WAITS]->(jobs))*(x WHERE x.status <> \"Completed\")\n// the *duration* property in this context means *expected_duration* because tasks are not completed yet\nWITH n, i, path, reduce(duration=0, job IN [j]+jobs |\n    duration + job.duration * (1.0-job.completion_progress)) AS total_duration\nORDER BY total_duration DESC LIMIT 1\nRETURN n, i, path, total_duration\n",
     "gdsQuery": "CALL gds.dag.longestPath.stream('process-monitoring-cpa-proj', { relationshipWeightProperty: 'weight' })\n",
     "sqlContrast": {
       "joinCount": 8,
@@ -125,8 +127,8 @@
         "Resource"
       ],
       "hop": 1,
-      "x": 644.2,
-      "y": 231.2
+      "x": 636.0,
+      "y": 241.7
     },
     {
       "id": "st_module",
@@ -149,8 +151,8 @@
         "Resource"
       ],
       "hop": 2,
-      "x": 765.9,
-      "y": 233.4
+      "x": 736.1,
+      "y": 248.9
     },
     {
       "id": "st_bms",
@@ -172,8 +174,8 @@
         "Resource"
       ],
       "hop": 3,
-      "x": 890.0,
-      "y": 278.8
+      "x": 832.8,
+      "y": 289.4
     },
     {
       "id": "st_pack",
@@ -195,8 +197,8 @@
         "Resource"
       ],
       "hop": 3,
-      "x": 655.0,
-      "y": 510.8
+      "x": 638.5,
+      "y": 481.2
     },
     {
       "id": "st_eol",
@@ -219,8 +221,8 @@
         "Resource"
       ],
       "hop": 4,
-      "x": 974.2,
-      "y": 366.2
+      "x": 894.5,
+      "y": 361.2
     },
     {
       "id": "st_tray",
@@ -242,8 +244,8 @@
         "Resource"
       ],
       "hop": 1,
-      "x": 668.6,
-      "y": 426.5
+      "x": 658.0,
+      "y": 418.1
     },
     {
       "id": "st_cool",
@@ -265,8 +267,8 @@
         "Resource"
       ],
       "hop": 2,
-      "x": 611.0,
-      "y": 480.0
+      "x": 603.6,
+      "y": 459.8
     },
     {
       "id": "st_harness",
@@ -288,8 +290,8 @@
         "Resource"
       ],
       "hop": 2,
-      "x": 297.2,
-      "y": 290.3
+      "x": 335.3,
+      "y": 297.5
     },
     {
       "id": "sup_cathode",
@@ -307,8 +309,8 @@
         "delayRisk": "High"
       },
       "hop": 1,
-      "x": 354.7,
-      "y": 352.3,
+      "x": 374.6,
+      "y": 351.1,
       "extraLabels": [
         "Resource",
         "CommercialArtifact"
@@ -329,8 +331,8 @@
         "sparesOnHand": 1
       },
       "hop": 3,
-      "x": 230.0,
-      "y": 401.2,
+      "x": 287.2,
+      "y": 390.6,
       "extraLabels": [
         "Resource",
         "CommercialArtifact"
@@ -351,8 +353,8 @@
         "penaltyPerDay": "$85,000"
       },
       "hop": 5,
-      "x": 980.2,
-      "y": 481.9,
+      "x": 893.7,
+      "y": 452.7,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -373,11 +375,76 @@
         "status": "Warning"
       },
       "hop": 3,
-      "x": 465.0,
-      "y": 169.2,
+      "x": 481.5,
+      "y": 198.8,
       "extraLabels": [
         "Resource"
       ]
+    },
+    {
+      "id": "proc_prod3",
+      "label": "Process",
+      "title": "Process Prod3 (EV Pack Line)",
+      "role": "entity",
+      "risk": 0.58,
+      "community": 0,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "process_id": "Prod3",
+        "status": "Active"
+      },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
+      "hop": 7,
+      "x": 657.5,
+      "y": 615.4
+    },
+    {
+      "id": "job_weld",
+      "label": "Job",
+      "title": "Job #J-301 Laser Weld Queue",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 1,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "status": "InProgress",
+        "duration": 9.0,
+        "completion_progress": 0.25
+      },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
+      "hop": 6,
+      "x": 814.3,
+      "y": 545.0
+    },
+    {
+      "id": "job_pack",
+      "label": "Job",
+      "title": "Job #J-302 Pack Seal Queue",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 1,
+      "centrality": 0.75,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "status": "Queued",
+        "duration": 7.0,
+        "completion_progress": 0.0
+      },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
+      "hop": 5,
+      "x": 260.9,
+      "y": 239.0
     }
   ],
   "edges": [
@@ -534,6 +601,37 @@
       },
       "onCriticalPath": false,
       "weight": 1.0
+    },
+    {
+      "id": "e15",
+      "source": "job_weld",
+      "target": "proc_prod3",
+      "type": "IS_INSTANCE_OF",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e16",
+      "source": "job_weld",
+      "target": "job_pack",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "duration": 9.0
+      },
+      "onCriticalPath": false,
+      "weight": 9.0
+    },
+    {
+      "id": "e17",
+      "source": "job_pack",
+      "target": "st_eol",
+      "type": "WAITS",
+      "properties": {
+        "duration": 7.0
+      },
+      "onCriticalPath": false,
+      "weight": 7.0
     }
   ],
   "explainabilityPath": [

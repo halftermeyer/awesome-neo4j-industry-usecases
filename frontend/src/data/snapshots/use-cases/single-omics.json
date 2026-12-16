@@ -21,21 +21,21 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/research-development/single-omics/",
     "labels": [
-      "Project",
-      "Experiment",
-      "Sample",
-      "Tissue",
       "Comparison",
-      "Gene",
-      "Protein",
       "Disease",
-      "GO"
+      "Experiment",
+      "GO",
+      "Gene",
+      "Project",
+      "Protein",
+      "Sample",
+      "Tissue"
     ],
     "relationships": [
+      "CODES",
+      "FOUND_DIFFERENTIAL",
       "HAS_EXPERIMENT",
       "HAS_SAMPLE",
-      "FOUND_DIFFERENTIAL",
-      "CODES",
       "INTERACTS_WITH",
       "STUDIES_DISEASE"
     ],
@@ -48,7 +48,7 @@
       "kpiValue": "400 -> 6",
       "kpiLabel": "Druggable PPI Hubs"
     },
-    "cypherQuery": "MATCH p = (comp:Comparison)-[:FOUND_DIFFERENTIAL]->(g:Gene)-[:CODES]->(pr:Protein)-[:INTERACTS_WITH*1..2]-(hub:Protein)\nRETURN p LIMIT 30\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Find all genes that are overexpressed in multiple comparisons\nWITH \n  0.05 AS adjPValueThreshold,\n  \"up\" AS regulationDirection\nMATCH (gene:Gene)<-[r:FOUND_DIFFERENTIAL]-(comp:Comparison)\nWHERE r.regulated = regulationDirection AND r.adjPValue < adjPValueThreshold\nWITH gene, count(DISTINCT comp) AS compCount, collect(comp.name) AS comparisons\nWHERE compCount >= 2\nRETURN \n  gene.symbol AS Gene,\n  compCount AS TimesOverexpressed,\n  comparisons AS OverexpressedInComparisons\nORDER BY compCount DESC;\n",
     "sqlContrast": {
       "joinCount": 5,
       "estimatedSqlMs": 4400,

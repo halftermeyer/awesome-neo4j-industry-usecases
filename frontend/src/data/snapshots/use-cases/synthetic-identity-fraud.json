@@ -29,13 +29,13 @@
     "labels": [
       "Customer",
       "Email",
-      "Phone",
-      "Passport"
+      "Passport",
+      "Phone"
     ],
     "relationships": [
       "HAS_EMAIL",
-      "HAS_PHONE",
       "HAS_PASSPORT",
+      "HAS_PHONE",
       "LINKED"
     ],
     "narrative": {
@@ -47,7 +47,7 @@
       "kpiValue": "12 IDs",
       "kpiLabel": "1 Synthetic Ring"
     },
-    "cypherQuery": "MATCH p = (c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]->(pii)<-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]-(c2:Customer)\nRETURN p LIMIT 40\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.1. Identify Customers sharing the same email:\n// Match all customers sharing an email\nMATCH path=(c1:Customer)-[:HAS_EMAIL]->(email)<-[:HAS_EMAIL]-(c2:Customer)\nRETURN path\n",
     "gdsQuery": "gds.wcc.stream(G)\n",
     "sqlContrast": {
       "joinCount": 5,

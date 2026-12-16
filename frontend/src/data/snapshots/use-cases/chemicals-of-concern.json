@@ -23,17 +23,17 @@
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/chemicals-of-concern/",
     "labels": [
       "Chemical",
-      "Synonym",
       "Material",
       "Product",
-      "Site"
+      "Site",
+      "Synonym"
     ],
     "relationships": [
       "ALIAS_OF",
-      "CONTAINED_IN",
       "COMPONENT_OF",
-      "USED_IN",
-      "MADE_AT"
+      "CONTAINED_IN",
+      "MADE_AT",
+      "USED_IN"
     ],
     "narrative": {
       "tagline": "Find every SKU containing a newly banned PFAS substance under any alias.",
@@ -44,7 +44,7 @@
       "kpiValue": "4 tiers",
       "kpiLabel": "Exploded in 2.1 ms"
     },
-    "cypherQuery": "MATCH p = (syn:Synonym)-[:ALIAS_OF]->(ch:Chemical)-[:CONTAINED_IN]->(:Material)-[:COMPONENT_OF*0..4]->(:Material)-[:USED_IN]->(prod:Product)-[:MADE_AT]->(s:Site)\nRETURN p LIMIT 30\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 One query, any depth\n// Every product a chemical reaches, at any depth in the formulation\nWITH 'Erythrosine' AS chemicalName\nMATCH \n      (c:Chemical {name: chemicalName})-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)\nRETURN \n      c.name AS Chemical, \n      collect(DISTINCT p.name) AS `Products Containing Chemical`;\n",
     "sqlContrast": {
       "joinCount": 7,
       "estimatedSqlMs": 9500,

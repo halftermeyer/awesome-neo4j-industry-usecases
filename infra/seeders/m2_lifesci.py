@@ -88,6 +88,9 @@ def build_pipeline_intelligence() -> dict[str, Any]:
         _e("pi4", "pi_co2", "pi_d2", "IN_PIPELINE", {}, cp=True),
         _e("pi5", "pi_gn1", "pi_pr1", "CODES_FOR", {}, cp=True),
         _e("pi6", "pi_gn1", "pi_dis1", "ASSOCIATED_WITH", {"gwasScore": 0.94}, cp=True),
+        _e("pi6b", "pi_d1", "pi_dis1", "TREATS", {}, cp=True),
+        _e("pi6c", "pi_d2", "pi_dis1", "TREATS", {}),
+        _e("pi6d", "pi_d3", "pi_dis1", "TREATS", {}),
         _e("pi7", "pi_co3", "pi_d3", "IN_PIPELINE", {}),
         _e("pi8", "pi_d3", "pi_pr1", "TARGETS", {"ic50Nm": 2.1}),
         _e("pi9", "pi_d1", "pi_ct1", "INVESTIGATED_IN", {}),
@@ -226,6 +229,8 @@ def build_patent_intelligence() -> dict[str, Any]:
         _e("pa12", "pat_2", "cl_4", "HAS_CLAIM", {}),
         _e("pa13", "cl_3", "mech_1", "MENTIONS_TARGET", {}),
         _e("pa14", "cl_4", "dis_bc", "MENTIONS_TARGET", {}),
+        _e("pa15", "pat_1", "dis_bc", "TREATS", {}),
+        _e("pa16", "pat_2", "dis_bc", "TREATS", {}),
     ]
     apply_radial_layout(nodes, edges, "pat_1", seed_angle=-math.pi / 2)
     return {
@@ -336,6 +341,7 @@ def build_multi_omics() -> dict[str, Any]:
         _n("mo_d1", "Drug", "Evolocumab (Repatha)", {"drugbank": "DB09303", "approval": "FDA Approved"}, role="alert", risk=0.89, community=0, centrality=0.87, cp=True),
         _n("mo_d2", "Drug", "Atorvastatin", {"drugbank": "DB01076", "approval": "FDA Approved"}, role="entity", risk=0.58, community=1, centrality=0.65),
         _n("mo_t1", "Tissue", "Hepatocyte (Liver)", {"uberon": "UBERON:0002107", "expressionTpm": 184.2}, role="entity", risk=0.74, community=0, centrality=0.77),
+        _n("mo_go1", "GO", "GO:0042632 Cholesterol Homeostasis", {"namespace": "biological_process"}, role="alert", risk=0.86, community=0, centrality=0.88),
     ]
     edges = [
         _e("mo1", "mo_g1", "mo_p1", "CODES", {"layer": "Genomics->Proteomics"}, cp=True),
@@ -350,6 +356,9 @@ def build_multi_omics() -> dict[str, Any]:
         _e("mo10", "mo_d2", "mo_p3", "TARGETS", {"action": "competitive_inhibitor"}),
         _e("mo11", "mo_p1", "mo_t1", "ASSOCIATED_WITH", {"expressionTpm": 184.2}),
         _e("mo12", "mo_p2", "mo_t1", "ASSOCIATED_WITH", {"expressionTpm": 142.8}),
+        _e("mo13", "mo_p1", "mo_go1", "ASSOCIATED_WITH", {}),
+        _e("mo14", "mo_p2", "mo_go1", "ASSOCIATED_WITH", {}),
+        _e("mo15", "mo_g1", "mo_dis1", "RELATED_TO", {"evidence": "GWAS"}),
     ]
     apply_radial_layout(nodes, edges, "mo_g1", seed_angle=-math.pi / 2)
     return {
@@ -397,9 +406,15 @@ def build_drug_safety() -> dict[str, Any]:
         _n("ds_med3", "MedDraTerm", "Mild Myalgia (PT 10028411)", {"prrSignal": 1.1, "soc": "Musculoskeletal"}, role="entity", risk=0.24, community=1, centrality=0.32),
         _n("ds_out1", "Outcome", "Hospitalization (HO)", {"seriousness": "Serious"}, role="alert", risk=0.95, community=0, centrality=0.88, cp=True),
         _n("ds_mfg1", "Manufacturer", "CardioGen Pharma", {"fdaFei": "3004129981"}, role="entity", risk=0.64, community=0, centrality=0.62),
+        _n("ds_dc1", "DrugCase", "DrugCase #DC-2491-1", {"roleCode": "PS"}, role="alert", risk=0.93, community=0, centrality=0.84),
+        _n("ds_dc2", "DrugCase", "DrugCase #DC-2491-2", {"roleCode": "SS"}, role="alert", risk=0.90, community=0, centrality=0.81),
     ]
     edges = [
         _e("ds1", "ds_case1", "ds_d1", "PRIMARY_SUSPECT_DRUG", {}, cp=True),
+        _e("ds1b", "ds_case1", "ds_dc1", "PRIMARY_SUSPECT_DRUG", {}),
+        _e("ds1c", "ds_dc1", "ds_d1", "HAS_DRUG", {}),
+        _e("ds1d", "ds_case2", "ds_dc2", "SECONDARY_SUSPECT_DRUG", {}),
+        _e("ds1e", "ds_dc2", "ds_d2", "HAS_DRUG", {}),
         _e("ds2", "ds_case1", "ds_d2", "CONCOMITANT_DRUG", {"cypInteraction": "CYP3A4"}, cp=True),
         _e("ds3", "ds_case2", "ds_d1", "PRIMARY_SUSPECT_DRUG", {}, cp=True),
         _e("ds4", "ds_case2", "ds_d2", "CONCOMITANT_DRUG", {"cypInteraction": "CYP3A4"}, cp=True),

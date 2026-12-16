@@ -154,15 +154,36 @@ def test_every_single_use_case_meets_flagship_quality_gate(client: TestClient) -
             rdiff.get("redactedFieldCount", 0) > 0 or rdiff.get("prunedNodeCount", 0) > 0
         ), f"{uid} restricted persona {restricted_id} produced no RBAC redaction or pruning"
 
-        # 8. Cypher query schema alignment: every explicit :Label in cypherQuery exists in domain schema
-        schema_labels = set(uc.get("labels", [])) | {n["label"] for n in nodes}
+        # 8. Cypher query schema alignment: every explicit :Label and [:REL_TYPE] in cypherQuery exists in seeded graph
+        seeded_labels = {n["label"] for n in nodes}
         for n in nodes:
-            schema_labels.update(n.get("extraLabels") or [])
-        cypher = uc.get("cypherQuery", "")
-        # Extract node labels from patterns like (x:Label) or (:Label)
-        found_labels = re.findall(r"\([a-zA-Z0-9_]*:([A-Z][A-Za-z0-9_]*)", cypher)
-        for lbl in found_labels:
-            assert lbl in schema_labels, f"{uid} cypherQuery references unknown label :{lbl} (schema={sorted(schema_labels)})"
+            seeded_labels.update(n.get("extraLabels") or [])
+        seeded_rels = {e["type"] for e in edges}
+
+        cypher_no_comments = re.sub(r"//.*", "", uc.get("cypherQuery", ""))
+        # Extract node labels from (x:Label), (:Label), and WHERE x:Label
+        found_labels: set[str] = set()
+        for m in re.finditer(r"\([^)]*\)", cypher_no_comments):
+            seg = re.sub(r"\{[^}]*\}", "", m.group(0))
+            for lm in re.finditer(r":([A-Z][A-Za-z0-9_]*)", seg):
+                found_labels.add(lm.group(1))
+        for lm in re.finditer(r"\bWHERE\s+[a-zA-Z_]\w*:([A-Z][A-Za-z0-9_]*)", cypher_no_comments):
+            found_labels.add(lm.group(1))
+        for lbl in sorted(found_labels):
+            assert lbl in seeded_labels, (
+                f"{uid} cypherQuery references label :{lbl} missing from seeded graph ({sorted(seeded_labels)})"
+            )
+
+        # Extract relationship types from [r:REL_A|REL_B] or [:REL_A]
+        found_rels: set[str] = set()
+        for m in re.finditer(r"\[[^\]]*\]", cypher_no_comments):
+            seg = re.sub(r"\{[^}]*\}", "", m.group(0))
+            for rm in re.finditer(r"[:|]([A-Z][A-Z0-9_]*)", seg):
+                found_rels.add(rm.group(1))
+        for rtype in sorted(found_rels):
+            assert rtype in seeded_rels, (
+                f"{uid} cypherQuery references rel :{rtype} missing from seeded graph ({sorted(seeded_rels)})"
+            )
 
 
 def test_rbac_redaction_and_abac_pruning_diffs(client: TestClient) -> None:

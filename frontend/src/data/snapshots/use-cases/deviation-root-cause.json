@@ -21,16 +21,16 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/deviation-root-cause/",
     "labels": [
-      "Deviation",
       "Batch",
+      "CAPA",
+      "Deviation",
       "Equipment",
-      "RootCause",
-      "CAPA"
+      "RootCause"
     ],
     "relationships": [
       "AFFECTS",
-      "ON",
       "CAUSED_BY",
+      "ON",
       "RESOLVED_BY"
     ],
     "narrative": {
@@ -42,7 +42,7 @@
       "kpiValue": "3 plants",
       "kpiLabel": "1 Shared Root Cause"
     },
-    "cypherQuery": "MATCH p = (d:Deviation)-[:ON]->(eq:Equipment)<-[:ON]-(d2:Deviation),\n      p2 = (d)-[:CAUSED_BY]->(rc:RootCause)<-[:RESOLVED_BY]-(ca:CAPA)\nRETURN p, p2 LIMIT 25\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Trace a failure to its full context\n// Full context of an end-of-line failure\nWITH 'DEV-02' AS deviationId\nMATCH (d:Deviation {id: deviationId})\nOPTIONAL MATCH (d)-[:AFFECTS]->(b:Batch)\nOPTIONAL MATCH (d)-[:ON]->(e:Equipment)\nOPTIONAL MATCH (d)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nRETURN \n    d.description AS Deviation, \n    b.id AS Batch, \n    e.name AS Equipment,\n    rc.description AS `Root Cause``, \n    c.description AS CAPA, \n    c.effective AS `CAPA Effective``;\n",
     "sqlContrast": {
       "joinCount": 5,
       "estimatedSqlMs": 3100,

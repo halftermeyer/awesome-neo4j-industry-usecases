@@ -25,16 +25,16 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/customer-churn/",
     "labels": [
-      "User",
       "Card",
+      "Merchant",
       "Transaction",
-      "Merchant"
+      "User"
     ],
     "relationships": [
       "OWNS",
       "PERFORMED",
-      "TO",
-      "SHOPPED_AT"
+      "SHOPPED_AT",
+      "TO"
     ],
     "narrative": {
       "tagline": "Predict attrition from structural relationship decay before balances hit zero.",
@@ -45,7 +45,7 @@
       "kpiValue": "2.8x",
       "kpiLabel": "Early Retention Precision"
     },
-    "cypherQuery": "MATCH p = (u:User)-[:SHOPPED_AT]->(m:Merchant)\nWHERE coalesce(u.churnRisk, 0) > 0.65\nRETURN p LIMIT 35\n",
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (u:User)-[:SHOPPED_AT]->(m:Merchant)\nWHERE coalesce(u.churnRisk, 0) > 0.65\nRETURN p LIMIT 35\n",
     "gdsQuery": "gds.fast_rp.stream(G, embedding_dimension=64, relationship_weight_property=\"weight\")\n",
     "sqlContrast": {
       "joinCount": 4,

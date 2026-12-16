@@ -28,8 +28,8 @@
       "Transaction"
     ],
     "relationships": [
-      "PERFORMS",
-      "BENEFITS_TO"
+      "BENEFITS_TO",
+      "PERFORMS"
     ],
     "narrative": {
       "tagline": "Expose chronological circular money-laundering rings with Quantified Path Patterns.",

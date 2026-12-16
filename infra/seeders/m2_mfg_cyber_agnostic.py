@@ -513,13 +513,13 @@ def build_it_service_graph() -> dict[str, Any]:
         _e("it2", "it_rk1", "it_sec1", "IN_SECTION", {}, cp=True),
         _e("it3", "it_srv1", "it_rk1", "IN_RACK", {}, cp=True),
         _e("it4", "it_sw1", "it_srv1", "INSTALLED_ON", {}, cp=True),
-        _e("it5", "it_svc1", "it_sw1", "RUNS", {"dependency": "hard"}, cp=True),
+        _e("it5", "it_sw1", "it_svc1", "DELIVERS", {"dependency": "hard"}, cp=True),
         _e("it6", "it_svc1", "it_cu1", "USED_BY", {"rps": 4200}, cp=True),
         _e("it7", "it_svc1", "it_cu2", "USED_BY", {"rps": 1950}),
         _e("it8", "it_rk2", "it_sec1", "IN_SECTION", {}),
         _e("it9", "it_srv2", "it_rk2", "IN_RACK", {}),
         _e("it10", "it_sw2", "it_srv2", "INSTALLED_ON", {}),
-        _e("it11", "it_svc2", "it_sw2", "RUNS", {"dependency": "soft"}),
+        _e("it11", "it_sw2", "it_svc2", "DELIVERS", {"dependency": "soft"}),
         _e("it12", "it_svc2", "it_cu2", "USED_BY", {"rps": 120}),
     ]
     apply_radial_layout(nodes, edges, "it_dc1", seed_angle=-math.pi / 2)

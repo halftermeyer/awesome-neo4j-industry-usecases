@@ -21,14 +21,14 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/supply-chain-management/ev-route-planning/",
     "labels": [
-      "City",
-      "Geo",
+      "Car",
       "ChargingStation",
-      "Car"
+      "City",
+      "Geo"
     ],
     "relationships": [
-      "ROAD",
-      "CHARGE"
+      "CHARGE",
+      "ROAD"
     ],
     "narrative": {
       "tagline": "Optimize range-constrained EV charging routes with Quantified Path Patterns.",

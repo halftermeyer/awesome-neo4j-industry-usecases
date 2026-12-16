@@ -26,14 +26,14 @@
     "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/transaction-monitoring/transaction-monitoring-introduction/",
     "labels": [
       "Account",
-      "Transaction",
       "Country",
-      "HighRiskJurisdiction"
+      "HighRiskJurisdiction",
+      "Transaction"
     ],
     "relationships": [
-      "PERFORMS",
       "BENEFITS_TO",
-      "LOCATED_IN"
+      "LOCATED_IN",
+      "PERFORMS"
     ],
     "narrative": {
       "tagline": "Catch indirect third-party routing to sanctioned jurisdictions.",
@@ -44,7 +44,7 @@
       "kpiValue": "3 hops",
       "kpiLabel": "To High-Risk Country"
     },
-    "cypherQuery": "MATCH p = (src:Account)-[:PERFORMS|BENEFITS_TO*2..6]->(dst:Account)-[:LOCATED_IN]->(c:HighRiskJurisdiction)\nRETURN p, c.name AS jurisdiction LIMIT 20\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 4.1. Enhanced Graph Version\nMATCH (l:Account)-[:PERFORMS]->(last_t:Transaction)-[:BENEFITS_TO]->(hrj:HighRiskJurisdiction)\nWHERE last_t.date >= datetime()-duration({days: 30})\nWITH l, hrj, SUM(last_t.amount) AS total_hrj_transactions\nMATCH path=(first)((a1)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a2)\n   WHERE COLLECT {\n       WITH a1, a2\n       MATCH (a1)-[:PERFORMS]->(some_t:Transaction)-[:BENEFITS_TO]->(a2)\n       WHERE some_t.date >= datetime()-duration({days: 30})\n       WITH SUM(some_t.amount) AS s\n       RETURN 0.9 * total_hrj_transactions <= s <= 1.1 * total_hrj_transactions\n   } = [TRUE]\n)*(l)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(hrj)\n   WHERE NOT EXISTS {\n       WITH first\n       MATCH (before)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(first)\n       WHERE tx.date >= datetime()-duration({days: 30})\n       WITH SUM(tx.amount) AS sx, before\n       WHERE 0.9 * total_hrj_transactions <= sx <= 1.1 * total_hrj_transactions\n       RETURN before\n   } AND\n   tx.date >= datetime()-duration({days: 30})\nRETURN path\n",
     "sqlContrast": {
       "joinCount": 7,
       "estimatedSqlMs": 9200,

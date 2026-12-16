@@ -21,10 +21,10 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/product-design-and-engineering/configurable-bom/",
     "labels": [
-      "Product",
-      "ConfigGroup",
       "Assembly",
-      "Part"
+      "ConfigGroup",
+      "Part",
+      "Product"
     ],
     "relationships": [
       "REQUIRES",
@@ -39,7 +39,7 @@
       "kpiValue": "150% -> 100%",
       "kpiLabel": "Variant Resolved Live"
     },
-    "cypherQuery": "MATCH p = (prod:Product {id: 'MB1'})-[:REQUIRES*1..4]->(part:Part)\nRETURN p LIMIT 40\n",
+    "cypherQuery": "CYPHER 25\n// Official Neo4j Industry Use Case Query \u2014 5.3. Resolve Undecided Branches\n\n// Converge before 10 iterations unless height of ConfigGroups tree is > 10\nUNWIND range(1, 10) AS _\nCALL (_) {\n\n// Find unresolved ConfigGroups with no unresolved ConfigGroups underneath\nMATCH (cf:ConfigGroup)\nWHERE count{(cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\nAND NOT EXISTS {\n  (cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->+(cf_below:ConfigGroup)\n  WHERE count{(cf_below)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\n}\nRETURN cf\n\nNEXT\n\n// Compute costs and weight for all options of a given ConfigGroup\nMATCH path = (leaf)<-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(opt)\n    <-[opt_link:RESOLVED_LINK {id_variant: $id_variant}]-(cf)\nWHERE NOT EXISTS {(leaf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()}\nWITH cf, opt_link, opt, leaf, reduce(acc=1,r IN rs | acc * coalesce(r.qty, 1)) AS times\nWITH cf, opt_link, opt, leaf, {cost: leaf.cost * times, weight: leaf.weight * times} AS vals\nWITH cf, opt_link, opt, collect(vals) AS vals_list\nWITH cf, opt_link, opt, reduce (acc= {cost: 0.0, weight:0.0}, vals In vals_list|\n    {cost: acc.cost + vals.cost, weight: acc.weight + vals.weight}) AS vals\n\n// Apply scoring strategy set as parameter to select the best option\nUNWIND $scoring AS field_factor\nWITH cf, opt_link, opt, vals[field_factor.field] * field_factor.factor AS score\nWITH cf, opt_link, opt, sum (score) AS score\nORDER BY cf, score DESC\n\n// Detach unselected branch\nWITH cf, collect(opt_link) AS opt_links\nUNWIND opt_links[1..] AS del_opt_link\nDELETE del_opt_link\n\n}\n",
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 8900,

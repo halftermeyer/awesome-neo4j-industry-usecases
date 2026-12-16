@@ -170,8 +170,10 @@ DATABASE_SUPERTYPES: dict[str, list[tuple[str, set[str]]]] = {
             {
                 "Encounter",
                 "Diagnosis",
+                "Condition",
                 "Procedure",
                 "Case",
+                "DrugCase",
                 "MedDraTerm",
                 "Outcome",
                 "Deviation",

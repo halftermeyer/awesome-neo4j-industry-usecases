@@ -22,20 +22,20 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/recall-traceability/",
     "labels": [
-      "Supplier",
-      "Material",
       "Batch",
+      "Distributor",
+      "Material",
       "Product",
       "Site",
-      "Distributor"
+      "Supplier"
     ],
     "relationships": [
-      "SUPPLIES",
       "COMPONENT_OF",
-      "USED_IN",
-      "PRODUCES",
       "MADE_AT",
-      "SHIPPED_TO"
+      "PRODUCES",
+      "SHIPPED_TO",
+      "SUPPLIES",
+      "USED_IN"
     ],
     "narrative": {
       "tagline": "Scope a product recall to the exact contaminated batches\u2014no more, no less.",
@@ -46,7 +46,7 @@
       "kpiValue": "94% saved",
       "kpiLabel": "Surgical Recall Scope"
     },
-    "cypherQuery": "MATCH p = (sup:Supplier)-[:SUPPLIES]->(m:Material {lot: 'LOT-992'})-[:COMPONENT_OF*0..3]->(:Material)-[:USED_IN]->(b:Batch)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN p LIMIT 30\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Recall scope for an implicated Material\n// Recall scope for an implicated material\nWITH 'MAT-API-01' AS materialId\nMATCH (m:Material {id: materialId})-[:USED_IN]->(b:Batch)\nOPTIONAL MATCH (b)-[:PRODUCES]->(p:Product)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN \n      b.id AS Batch,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors\nORDER BY Batch;\n",
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 7200,

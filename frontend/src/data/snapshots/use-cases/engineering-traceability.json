@@ -23,14 +23,14 @@
     "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/product-design-and-engineering/engineering-traceability/",
     "labels": [
       "CustomerRequest",
-      "Requirement",
       "Design",
+      "Requirement",
       "TestCase"
     ],
     "relationships": [
-      "SATISFIES",
       "DEPENDS_ON",
       "IMPLEMENTED_BY",
+      "SATISFIES",
       "TESTED_BY"
     ],
     "narrative": {
@@ -42,7 +42,7 @@
       "kpiValue": "100%",
       "kpiLabel": "Audit Coverage Verified"
     },
-    "cypherQuery": "MATCH p = (cr:CustomerRequest)<-[:SATISFIES]-(req:Requirement)-[:DEPENDS_ON*0..4]->(dep:Requirement)-[:IMPLEMENTED_BY]->(des:Design)-[:TESTED_BY]->(tc:TestCase)\nRETURN p LIMIT 35\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.3. Upstream Dependencies from Customer Request\nMATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\nOPTIONAL MATCH opt1_path=(y)\n  (()-[:IMPLEMENTED_BY|DEPENDS_ON]->(d:Design))*\n  ()-[:TESTED_BY]->{0,1}(t)\nRETURN path, opt1_path\n",
     "sqlContrast": {
       "joinCount": 7,
       "estimatedSqlMs": 7400,

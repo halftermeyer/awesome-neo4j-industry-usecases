@@ -175,7 +175,7 @@ const FLAGSHIP_HIERARCHIES: Record<string, SupertypeTemplate[]> = {
         { name: "timestamp", cypherType: "STRING", required: false },
         { name: "clinicalCode", cypherType: "STRING", required: false },
       ],
-      match: (l) => /Encounter|Visit|Diagnosis|Procedure|Medication|Drug|Lab|Trial|Symptom|Treatment|Event/i.test(l),
+      match: (l) => /Encounter|Visit|Diagnosis|Condition|Procedure|Medication|Drug|Lab|Trial|Symptom|Treatment|Event/i.test(l),
     },
   ],
 };
@@ -345,8 +345,10 @@ const DATABASE_ONTOLOGIES: Record<string, SupertypeTemplate[]> = {
         [
           "Encounter",
           "Diagnosis",
+          "Condition",
           "Procedure",
           "Case",
+          "DrugCase",
           "MedDraTerm",
           "Outcome",
           "Deviation",

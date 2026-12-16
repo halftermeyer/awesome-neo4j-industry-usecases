@@ -23,16 +23,16 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/software-supply-chain-security/",
     "labels": [
-      "CVE",
-      "Library",
       "Artifact",
-      "Repository",
-      "ComputeInstance"
+      "CVE",
+      "ComputeInstance",
+      "Library",
+      "Repository"
     ],
     "relationships": [
       "AFFECTS",
-      "DEPENDENCY_OF",
       "BUILT_FROM",
+      "DEPENDENCY_OF",
       "RUNNING_AS"
     ],
     "narrative": {
@@ -44,7 +44,7 @@
       "kpiValue": "1 lib -> 48",
       "kpiLabel": "Services Patched Together"
     },
-    "cypherQuery": "MATCH p = (cve:CVE {id: 'CVE-2026-0042'})-[:AFFECTS]->(:Library)-[:DEPENDENCY_OF*1..5]->(art:Artifact)-[:RUNNING_AS]->(ci:ComputeInstance)\nRETURN p LIMIT 30\n",
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (cve:CVE {id: 'CVE-2026-0042'})-[:AFFECTS]->(:Library)-[:DEPENDENCY_OF*1..5]->(art:Artifact)-[:RUNNING_AS]->(ci:ComputeInstance)\nRETURN p LIMIT 30\n",
     "sqlContrast": {
       "joinCount": 7,
       "estimatedSqlMs": 13200,

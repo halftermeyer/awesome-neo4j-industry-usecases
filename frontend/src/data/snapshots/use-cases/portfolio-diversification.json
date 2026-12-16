@@ -26,8 +26,8 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/whitepapers/finserv/asset-management/enhancing-portfolio-diversification-link-prediction/",
     "labels": [
-      "Stock",
-      "Sector"
+      "Sector",
+      "Stock"
     ],
     "relationships": [
       "CO_MOVES_WITH",
@@ -43,7 +43,7 @@
       "kpiValue": "3 bridges",
       "kpiLabel": "Cross-Sector Contagion"
     },
-    "cypherQuery": "MATCH p = (s1:Stock)-[:CO_MOVES_WITH|PREDICTED_CO_MOVE]-(s2:Stock)\nRETURN p LIMIT 35\n",
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (s1:Stock)-[:CO_MOVES_WITH|PREDICTED_CO_MOVE]-(s2:Stock)\nRETURN p LIMIT 35\n",
     "gdsQuery": "gds.betweenness.stream(G)\n",
     "sqlContrast": {
       "joinCount": 4,

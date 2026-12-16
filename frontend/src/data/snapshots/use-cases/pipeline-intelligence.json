@@ -22,21 +22,22 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/pipeline-intelligence/",
     "labels": [
-      "Company",
-      "Drug",
       "ClinicalTrial",
-      "Phase",
-      "Protein",
+      "Company",
+      "Disease",
+      "Drug",
       "Gene",
-      "Disease"
+      "Phase",
+      "Protein"
     ],
     "relationships": [
-      "IN_PIPELINE",
-      "INVESTIGATED_IN",
-      "HAS_PHASE",
-      "TARGETS",
+      "ASSOCIATED_WITH",
       "CODES_FOR",
-      "ASSOCIATED_WITH"
+      "HAS_PHASE",
+      "INVESTIGATED_IN",
+      "IN_PIPELINE",
+      "TARGETS",
+      "TREATS"
     ],
     "narrative": {
       "tagline": "Spot competitor clinical-trial crowding and therapeutic white space.",
@@ -47,7 +48,7 @@
       "kpiValue": "4 trials",
       "kpiLabel": "Shared Target Overlap"
     },
-    "cypherQuery": "MATCH p = (co:Company)-[:IN_PIPELINE]->(d:Drug)-[:TARGETS]->(pr:Protein)<-[:CODES_FOR]-(g:Gene)-[:ASSOCIATED_WITH]->(dis:Disease)\nRETURN p LIMIT 30\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Disease Pipeline Intensity Analysis\nWITH \"Alzheimer's Disease\" AS targetDisease\nMATCH \n  (:Disease {name: targetDisease})<-[:TREATS]-(drug:Drug),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase)\nWITH \n  company, \n  count(DISTINCT drug) AS PipelineAssets,\n  collect(DISTINCT phase.name) AS Phases,\n  max(phase.number) AS HighestPhase\nMATCH (phase:Phase {number: HighestPhase})\nRETURN \n  company.name AS Company,\n  PipelineAssets,\n  Phases AS DevelopmentPhases,\n  phase.name AS MostAdvancedPhase\nORDER BY HighestPhase DESC, PipelineAssets DESC;\n",
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 4300,
@@ -110,8 +111,8 @@
         "dealBudgetUsdM": 420
       },
       "hop": 4,
-      "x": 974.2,
-      "y": 366.2,
+      "x": 1043.9,
+      "y": 370.6,
       "extraLabels": [
         "ResearchActor"
       ]
@@ -132,8 +133,8 @@
         "dealBudgetUsdM": 180
       },
       "hop": 4,
-      "x": 636.0,
-      "y": 551.1,
+      "x": 512.5,
+      "y": 590.4,
       "extraLabels": [
         "ResearchActor"
       ]
@@ -153,8 +154,8 @@
         "route": "IV"
       },
       "hop": 1,
-      "x": 644.2,
-      "y": 231.2,
+      "x": 651.3,
+      "y": 221.9,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -174,8 +175,8 @@
         "route": "Oral"
       },
       "hop": 3,
-      "x": 890.0,
-      "y": 278.8,
+      "x": 940.0,
+      "y": 269.5,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -195,8 +196,8 @@
         "route": "IV"
       },
       "hop": 3,
-      "x": 655.0,
-      "y": 510.8,
+      "x": 769.3,
+      "y": 507.5,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -216,8 +217,8 @@
         "completion": "2027-Q2"
       },
       "hop": 2,
-      "x": 765.9,
-      "y": 233.4,
+      "x": 792.0,
+      "y": 219.9,
       "extraLabels": [
         "KnowledgeArtifact"
       ]
@@ -236,9 +237,9 @@
         "enrollment": 520,
         "completion": "2026-Q4"
       },
-      "hop": 4,
-      "x": 198.2,
-      "y": 459.4,
+      "hop": 3,
+      "x": 324.3,
+      "y": 526.0,
       "extraLabels": [
         "KnowledgeArtifact"
       ]
@@ -258,8 +259,8 @@
         "completion": "2027-Q1"
       },
       "hop": 4,
-      "x": 283.6,
-      "y": 195.0,
+      "x": 76.1,
+      "y": 309.4,
       "extraLabels": [
         "KnowledgeArtifact"
       ]
@@ -277,9 +278,9 @@
       "properties": {
         "successProbPct": 58
       },
-      "hop": 5,
-      "x": 980.2,
-      "y": 481.9,
+      "hop": 4,
+      "x": 607.5,
+      "y": 89.6,
       "extraLabels": [
         "KnowledgeArtifact"
       ]
@@ -298,8 +299,8 @@
         "successProbPct": 31
       },
       "hop": 3,
-      "x": 230.0,
-      "y": 401.2,
+      "x": 220.2,
+      "y": 275.5,
       "extraLabels": [
         "KnowledgeArtifact"
       ]
@@ -319,8 +320,8 @@
         "druggability": 0.96
       },
       "hop": 2,
-      "x": 375.5,
-      "y": 435.5,
+      "x": 617.4,
+      "y": 497.8,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -340,8 +341,8 @@
         "mutationFreqPct": 32.4
       },
       "hop": 3,
-      "x": 465.0,
-      "y": 169.2,
+      "x": 561.3,
+      "y": 109.5,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -360,9 +361,9 @@
         "icd10": "C34.9",
         "marketSizeUsdBn": 34.2
       },
-      "hop": 4,
-      "x": 731.2,
-      "y": 120.6,
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -427,6 +428,33 @@
         "gwasScore": 0.94
       },
       "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi6b",
+      "source": "pi_d1",
+      "target": "pi_dis1",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi6c",
+      "source": "pi_d2",
+      "target": "pi_dis1",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi6d",
+      "source": "pi_d3",
+      "target": "pi_dis1",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": false,
       "weight": 1.0
     },
     {

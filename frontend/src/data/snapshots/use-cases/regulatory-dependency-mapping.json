@@ -25,8 +25,8 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/investment-banking/regulatory-dependency-mapping/",
     "labels": [
-      "Standard",
-      "Section"
+      "Section",
+      "Standard"
     ],
     "relationships": [
       "DEPENDS_ON",
@@ -41,7 +41,7 @@
       "kpiValue": "14 clauses",
       "kpiLabel": "Anchor 78% of Rules"
     },
-    "cypherQuery": "MATCH p = (s:Section {id: 'MIFIDPRU 1.1'})<-[:DEPENDS_ON|RELATED*1..5]-(impacted)\nRETURN p, impacted.id AS section, coalesce(impacted.pagerank, 0.0) AS influence\nORDER BY influence DESC LIMIT 30\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.1.2. GDS Stream\n// Stream results\nCALL gds.pageRank.stream('pageRank')\nYIELD nodeId, score\nRETURN gds.util.asNode(nodeId).id AS name, score\nORDER BY score DESC, name ASC\n",
     "gdsQuery": "gds.page_rank.stream(G, max_iterations=20, damping_factor=0.85)\n",
     "sqlContrast": {
       "joinCount": 5,

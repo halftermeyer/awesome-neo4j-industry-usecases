@@ -25,19 +25,19 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/publication-intelligence/",
     "labels": [
-      "Publication",
       "Author",
-      "Institution",
-      "Gene",
       "Disease",
+      "Gene",
+      "Institution",
+      "Publication",
       "SNP"
     ],
     "relationships": [
-      "HAS_AUTHOR",
       "AFFILIATED_WITH",
+      "CITES",
+      "HAS_AUTHOR",
       "MENTIONS",
-      "MENTIONS_VARIANT",
-      "CITES"
+      "MENTIONS_VARIANT"
     ],
     "narrative": {
       "tagline": "Detect emerging research breakthroughs years before clinical trials start.",
@@ -48,7 +48,7 @@
       "kpiValue": "18 mos",
       "kpiLabel": "Earlier Signal Lead"
     },
-    "cypherQuery": "MATCH p = (a:Author)<-[:HAS_AUTHOR]-(pub:Publication)-[:MENTIONS|MENTIONS_VARIANT]->(bio)\nRETURN p LIMIT 30\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Which institutions collaborate most frequently on publications for a target and disease?\nWITH \n  \"TREM2\" AS targetGene, \n  \"Alzheimer's Disease\" AS targetDisease\nMATCH \n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(a1:Author)-[:AFFILIATED_WITH]->(inst1:Institution),\n  (pub)-[:HAS_AUTHOR]->(a2:Author)-[:AFFILIATED_WITH]->(inst2:Institution)\nWHERE inst1.name < inst2.name\nRETURN \n  inst1.name AS Institution1,\n  inst2.name AS Institution2,\n  count(DISTINCT pub) AS SharedPublications,\n  collect(DISTINCT pub.pmid) AS PMIDs\nORDER BY SharedPublications DESC, Institution1, Institution2\n",
     "sqlContrast": {
       "joinCount": 5,
       "estimatedSqlMs": 3600,

@@ -23,13 +23,13 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/automated-facial-recognition/",
     "labels": [
+      "Account",
       "Customer",
-      "Face",
-      "Account"
+      "Face"
     ],
     "relationships": [
-      "HAS_FACE",
       "HAS_ACCOUNT",
+      "HAS_FACE",
       "SIMILAR_FACE"
     ],
     "narrative": {
@@ -41,7 +41,7 @@
       "kpiValue": "0.94",
       "kpiLabel": "Cosine Match Score"
     },
-    "cypherQuery": "MATCH (probe:Face {id: 'FACE-NEW'})-[r:SIMILAR_FACE]->(match:Face)<-[:HAS_FACE]-(c:Customer)-[:HAS_ACCOUNT]->(a:Account)\nWHERE r.cosine >= 0.88\nRETURN probe, r, match, c, a\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.1. Identify Similar Face Embeddings\nMATCH (f1:Face), (f2:Face)\nWHERE id(f1) > id(f2)\nRETURN f1.faceId AS face1, f2.faceId AS face2,\n       vector.similarity.cosine(f1.embedding, f2.embedding) as similarity\nORDER BY similarity DESC\n",
     "sqlContrast": {
       "joinCount": 4,
       "estimatedSqlMs": 1400,

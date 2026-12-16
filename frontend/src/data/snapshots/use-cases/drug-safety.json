@@ -23,16 +23,19 @@
     "labels": [
       "Case",
       "Drug",
+      "DrugCase",
+      "Manufacturer",
       "MedDraTerm",
-      "Outcome",
-      "Manufacturer"
+      "Outcome"
     ],
     "relationships": [
-      "PRIMARY_SUSPECT_DRUG",
       "CONCOMITANT_DRUG",
-      "HAS_REACTION",
+      "HAS_DRUG",
       "HAS_OUTCOME",
-      "REPORTED_BY"
+      "HAS_REACTION",
+      "PRIMARY_SUSPECT_DRUG",
+      "REPORTED_BY",
+      "SECONDARY_SUSPECT_DRUG"
     ],
     "narrative": {
       "tagline": "Surface polypharmacy adverse-event signals across FDA FAERS reports.",
@@ -43,7 +46,7 @@
       "kpiValue": "3.4x",
       "kpiLabel": "Co-Drug Signal Ratio"
     },
-    "cypherQuery": "MATCH p = (d1:Drug)<-[:PRIMARY_SUSPECT_DRUG]-(c:Case)-[:CONCOMITANT_DRUG]->(d2:Drug),\n      p2 = (c)-[:HAS_REACTION]->(r:MedDraTerm)\nRETURN p, p2 LIMIT 25\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What Drugs have the most side effects (MedDraTerm)?\nOPTIONAL MATCH (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH \n    d,\n    COLLECT(DISTINCT m.name) AS primaryReactions,\n    d.name AS drugName, \n    d.activeIngredient AS activeIngredient\nOPTIONAL MATCH (d)<--(:DrugCase)<-[:SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH \n    d, primaryReactions,\n    COLLECT(DISTINCT m.name) AS secondaryReactions,\n    drugName, \n    activeIngredient\nRETURN \n    drugName,\n    activeIngredient, \n    size(primaryReactions) + size(secondaryReactions) AS numReactions, \n    primaryReactions, \n    secondaryReactions\nORDER BY numReactions DESC\n",
     "sqlContrast": {
       "joinCount": 5,
       "estimatedSqlMs": 4900,
@@ -131,8 +134,8 @@
         "reportDate": "2026-02-01"
       },
       "hop": 2,
-      "x": 628.2,
-      "y": 527.4,
+      "x": 781.3,
+      "y": 482.6,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -154,8 +157,8 @@
         "reportDate": "2026-01-05"
       },
       "hop": 2,
-      "x": 208.4,
-      "y": 273.5,
+      "x": 284.5,
+      "y": 482.6,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -197,7 +200,7 @@
       },
       "hop": 1,
       "x": 785.6,
-      "y": 353.8,
+      "y": 326.5,
       "extraLabels": [
         "RegulatedMaterial"
       ]
@@ -238,8 +241,8 @@
         "soc": "Musculoskeletal"
       },
       "hop": 1,
-      "x": 612.3,
-      "y": 483.0,
+      "x": 708.5,
+      "y": 458.4,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -300,8 +303,8 @@
         "seriousness": "Serious"
       },
       "hop": 1,
-      "x": 363.4,
-      "y": 405.4,
+      "x": 467.5,
+      "y": 459.6,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -320,10 +323,50 @@
         "fdaFei": "3004129981"
       },
       "hop": 1,
-      "x": 372.1,
-      "y": 242.1,
+      "x": 308.2,
+      "y": 355.1,
       "extraLabels": [
         "Actor"
+      ]
+    },
+    {
+      "id": "ds_dc1",
+      "label": "DrugCase",
+      "title": "DrugCase #DC-2491-1",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "roleCode": "PS"
+      },
+      "hop": 1,
+      "x": 426.9,
+      "y": 233.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_dc2",
+      "label": "DrugCase",
+      "title": "DrugCase #DC-2491-2",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "roleCode": "SS"
+      },
+      "hop": 2,
+      "x": 338.7,
+      "y": 197.4,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
       ]
     }
   ],
@@ -335,6 +378,42 @@
       "type": "PRIMARY_SUSPECT_DRUG",
       "properties": {},
       "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ds1b",
+      "source": "ds_case1",
+      "target": "ds_dc1",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds1c",
+      "source": "ds_dc1",
+      "target": "ds_d1",
+      "type": "HAS_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds1d",
+      "source": "ds_case2",
+      "target": "ds_dc2",
+      "type": "SECONDARY_SUSPECT_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds1e",
+      "source": "ds_dc2",
+      "target": "ds_d2",
+      "type": "HAS_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
       "weight": 1.0
     },
     {

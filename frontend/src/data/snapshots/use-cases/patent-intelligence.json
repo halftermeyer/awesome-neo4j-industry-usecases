@@ -21,21 +21,22 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/patent-intelligence/",
     "labels": [
-      "Patent",
-      "Family",
-      "Owner",
       "Claim",
-      "Target",
+      "Disease",
+      "Family",
       "Mechanism",
-      "Disease"
+      "Owner",
+      "Patent",
+      "Target"
     ],
     "relationships": [
       "BELONGS_TO",
-      "HAS_OWNER",
+      "CITES",
       "HAS_CLAIM",
+      "HAS_OWNER",
       "HAS_SUBCLAIM",
       "MENTIONS_TARGET",
-      "CITES"
+      "TREATS"
     ],
     "narrative": {
       "tagline": "Navigate recursive patent claim trees and freedom-to-operate citations.",
@@ -46,7 +47,7 @@
       "kpiValue": "5 tiers",
       "kpiLabel": "Claim Tree Resolved"
     },
-    "cypherQuery": "MATCH p = (pat:Patent)-[:HAS_CLAIM]->(:Claim)-[:HAS_SUBCLAIM*0..3]->(c:Claim)-[:MENTIONS_TARGET]->(t:Target)\nRETURN p LIMIT 25\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What diseases is a company working on based on their patents?\nWITH \"Pfizer Inc.\" AS companyName\nMATCH (company:Owner {name: companyName})<-[:HAS_OWNER]-(patent:Patent)-[:TREATS]->(disease:Disease)\nRETURN company.name, collect(DISTINCT disease.name) AS diseases\n",
     "sqlContrast": {
       "joinCount": 5,
       "estimatedSqlMs": 3400,
@@ -155,8 +156,8 @@
         "activeCount": 11
       },
       "hop": 1,
-      "x": 743.2,
-      "y": 387.3,
+      "x": 759.5,
+      "y": 352.2,
       "extraLabels": [
         "KnowledgeArtifact"
       ]
@@ -176,8 +177,8 @@
         "litigationScore": 0.91
       },
       "hop": 1,
-      "x": 468.7,
-      "y": 458.1,
+      "x": 606.3,
+      "y": 466.5,
       "extraLabels": [
         "ResearchActor"
       ]
@@ -219,8 +220,8 @@
         "breadthScore": 0.97
       },
       "hop": 1,
-      "x": 376.8,
-      "y": 292.7,
+      "x": 386.1,
+      "y": 397.8,
       "extraLabels": [
         "KnowledgeArtifact"
       ]
@@ -263,8 +264,8 @@
         "breadthScore": 0.78
       },
       "hop": 3,
-      "x": 484.5,
-      "y": 541.9,
+      "x": 219.4,
+      "y": 403.2,
       "extraLabels": [
         "KnowledgeArtifact"
       ]
@@ -345,9 +346,9 @@
       "properties": {
         "icd10": "C50.9"
       },
-      "hop": 3,
-      "x": 264.3,
-      "y": 185.2,
+      "hop": 1,
+      "x": 393.8,
+      "y": 253.4,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -484,6 +485,24 @@
       "source": "cl_4",
       "target": "dis_bc",
       "type": "MENTIONS_TARGET",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa15",
+      "source": "pat_1",
+      "target": "dis_bc",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa16",
+      "source": "pat_2",
+      "target": "dis_bc",
+      "type": "TREATS",
       "properties": {},
       "onCriticalPath": false,
       "weight": 1.0

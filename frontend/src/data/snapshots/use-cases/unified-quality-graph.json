@@ -24,31 +24,28 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/unified-quality-graph/",
     "labels": [
-      "Complaint",
-      "Product",
       "Batch",
-      "Deviation",
-      "Equipment",
-      "RootCause",
       "CAPA",
-      "Material",
-      "Chemical",
-      "Supplier",
+      "Complaint",
+      "Deviation",
       "Distributor",
-      "Site"
+      "Document",
+      "Equipment",
+      "Material",
+      "RootCause",
+      "Supplier"
     ],
     "relationships": [
       "ABOUT",
-      "PRODUCES",
-      "AFFECTS",
-      "ON",
       "CAUSED_BY",
+      "COMPONENT_OF",
+      "LINKED_TO",
+      "PRODUCED_ON",
       "RESOLVED_BY",
-      "USED_IN",
-      "CONTAINED_IN",
-      "SUPPLIES",
+      "REVISES_DOC",
       "SHIPPED_TO",
-      "MADE_AT"
+      "SUPPLIES",
+      "USED_IN"
     ],
     "rbacPersonas": [
       {
@@ -75,7 +72,7 @@
       "kpiValue": "6 hops",
       "kpiLabel": "4 Silos Unified in 3 ms"
     },
-    "cypherQuery": "MATCH p1 = (cmp:Complaint {id: 'CMP-701'})-[:ABOUT]->(b:Batch)<-[:AFFECTS]-(dev:Deviation)-[:CAUSED_BY]->(rc:RootCause)<-[:RESOLVED_BY]-(capa:CAPA)\nOPTIONAL MATCH p2 = (sup:Supplier)-[:SUPPLIES]->(m:Material)-[:USED_IN]->(b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN p1, p2\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What else does this Complaint touch?\n// Full blast radius of a complaint\nWITH 'CMP-01' AS complaintId\nMATCH (cmp:Complaint {id: complaintId})-[:ABOUT]->(b:Batch)\nOPTIONAL MATCH (cmp)-[:LINKED_TO]->(d:Deviation)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nOPTIONAL MATCH (m:Material)-[:USED_IN]->(b)\nOPTIONAL MATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN \n      cmp.description AS Complaint, b.id AS Batch, d.id AS Deviation,\n      rc.description AS RootCause, c.id AS CAPA, c.effective AS CAPAEffective,\n      collect(DISTINCT m.name) AS Materials,\n      collect(DISTINCT s.name) AS Suppliers,\n      collect(DISTINCT dist.name) AS Distributors;\n",
     "sqlContrast": {
       "joinCount": 9,
       "estimatedSqlMs": 16200,
@@ -124,8 +121,8 @@
         "reported": "2026-11-06"
       },
       "hop": 4,
-      "x": 927.7,
-      "y": 363.3,
+      "x": 1043.9,
+      "y": 370.6,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -146,8 +143,8 @@
         "status": "Recall Candidate"
       },
       "hop": 1,
-      "x": 639.4,
-      "y": 237.3,
+      "x": 651.3,
+      "y": 221.9,
       "extraLabels": [
         "RegulatedMaterial"
       ]
@@ -168,8 +165,8 @@
         "status": "Quarantined"
       },
       "hop": 3,
-      "x": 856.6,
-      "y": 285.0,
+      "x": 940.0,
+      "y": 269.5,
       "extraLabels": [
         "RegulatedMaterial"
       ]
@@ -190,8 +187,8 @@
         "status": "Released (Clean)"
       },
       "hop": 3,
-      "x": 645.4,
-      "y": 493.5,
+      "x": 769.3,
+      "y": 507.5,
       "extraLabels": [
         "RegulatedMaterial"
       ]
@@ -211,8 +208,8 @@
         "assay": "99.4%"
       },
       "hop": 2,
-      "x": 748.5,
-      "y": 242.4,
+      "x": 792.0,
+      "y": 219.9,
       "extraLabels": [
         "RegulatedMaterial"
       ]
@@ -233,8 +230,8 @@
         "specLimit": 5.0
       },
       "hop": 2,
-      "x": 711.4,
-      "y": 437.6,
+      "x": 825.3,
+      "y": 390.2,
       "extraLabels": [
         "RegulatedMaterial"
       ]
@@ -255,8 +252,8 @@
         "openCapas": 3
       },
       "hop": 3,
-      "x": 263.4,
-      "y": 395.0,
+      "x": 324.3,
+      "y": 526.0,
       "extraLabels": [
         "Actor"
       ]
@@ -277,8 +274,8 @@
         "openCapas": 0
       },
       "hop": 3,
-      "x": 474.6,
-      "y": 186.5,
+      "x": 220.2,
+      "y": 275.5,
       "extraLabels": [
         "Actor"
       ]
@@ -297,9 +294,30 @@
         "description": "Silicone curing oven excursion (+14C)",
         "date": "2026-09-18"
       },
-      "hop": 4,
-      "x": 363.9,
-      "y": 494.4,
+      "hop": 1,
+      "x": 478.2,
+      "y": 445.8,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "rc_oven",
+      "label": "RootCause",
+      "title": "Oven Controller Drift (+14C)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 1,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "category": "Equipment",
+        "verified": true
+      },
+      "hop": 2,
+      "x": 624.1,
+      "y": 516.1,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -319,9 +337,9 @@
         "status": "Open - Overdue",
         "effectiveness": "Pending"
       },
-      "hop": 5,
-      "x": 929.7,
-      "y": 464.9,
+      "hop": 2,
+      "x": 352.1,
+      "y": 447.6,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -341,8 +359,8 @@
         "lastCalibration": "2026-10-01"
       },
       "hop": 2,
-      "x": 371.5,
-      "y": 437.6,
+      "x": 263.9,
+      "y": 284.0,
       "extraLabels": [
         "RegulatedMaterial"
       ]
@@ -362,8 +380,8 @@
         "countries": "DE, FR, NL"
       },
       "hop": 2,
-      "x": 408.6,
-      "y": 242.4,
+      "x": 502.6,
+      "y": 182.2,
       "extraLabels": [
         "Actor"
       ]
@@ -383,8 +401,8 @@
         "countries": "US"
       },
       "hop": 4,
-      "x": 411.1,
-      "y": 144.4,
+      "x": 126.4,
+      "y": 312.5,
       "extraLabels": [
         "Actor"
       ]
@@ -403,9 +421,9 @@
         "version": "v4.2",
         "gap": "Missing leachables FTIR gate"
       },
-      "hop": 6,
-      "x": 843.5,
-      "y": 568.5
+      "hop": 3,
+      "x": 561.3,
+      "y": 109.5
     }
   ],
   "edges": [
@@ -413,7 +431,7 @@
       "id": "e1",
       "source": "comp_772",
       "target": "lot_041",
-      "type": "REPORTED_ON",
+      "type": "ABOUT",
       "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
@@ -422,16 +440,16 @@
       "id": "e2",
       "source": "comp_779",
       "target": "lot_042",
-      "type": "REPORTED_ON",
+      "type": "ABOUT",
       "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
       "id": "e3",
-      "source": "lot_041",
-      "target": "mat_stopper",
-      "type": "USED_MATERIAL",
+      "source": "mat_stopper",
+      "target": "lot_041",
+      "type": "USED_IN",
       "properties": {
         "qty": 42500
       },
@@ -440,9 +458,9 @@
     },
     {
       "id": "e4",
-      "source": "lot_042",
-      "target": "mat_stopper",
-      "type": "USED_MATERIAL",
+      "source": "mat_stopper",
+      "target": "lot_042",
+      "type": "USED_IN",
       "properties": {
         "qty": 39000
       },
@@ -451,27 +469,27 @@
     },
     {
       "id": "e5",
-      "source": "lot_041",
-      "target": "mat_api",
-      "type": "USED_MATERIAL",
+      "source": "mat_api",
+      "target": "lot_041",
+      "type": "USED_IN",
       "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
       "id": "e6",
-      "source": "lot_039",
-      "target": "mat_api",
-      "type": "USED_MATERIAL",
+      "source": "mat_api",
+      "target": "lot_039",
+      "type": "USED_IN",
       "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
       "id": "e7",
-      "source": "mat_stopper",
-      "target": "sup_helio",
-      "type": "SUPPLIED_BY",
+      "source": "sup_helio",
+      "target": "mat_stopper",
+      "type": "SUPPLIES",
       "properties": {
         "po": "PO-99214"
       },
@@ -480,18 +498,38 @@
     },
     {
       "id": "e8",
-      "source": "mat_api",
-      "target": "sup_nord",
-      "type": "SUPPLIED_BY",
+      "source": "sup_nord",
+      "target": "mat_api",
+      "type": "SUPPLIES",
       "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
+      "id": "e8b",
+      "source": "mat_stopper",
+      "target": "mat_api",
+      "type": "COMPONENT_OF",
+      "properties": {
+        "assembly": "Vial Kit"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
       "id": "e9",
-      "source": "sup_helio",
+      "source": "comp_772",
       "target": "dev_409",
-      "type": "TRIGGERED_DEVIATION",
+      "type": "LINKED_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e9b",
+      "source": "dev_409",
+      "target": "rc_oven",
+      "type": "CAUSED_BY",
       "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
@@ -500,7 +538,7 @@
       "id": "e10",
       "source": "dev_409",
       "target": "capa_118",
-      "type": "LINKED_TO_CAPA",
+      "type": "RESOLVED_BY",
       "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
@@ -553,11 +591,8 @@
   ],
   "explainabilityPath": [
     "comp_772",
-    "lot_041",
-    "mat_stopper",
-    "sup_helio",
     "dev_409",
-    "capa_118"
+    "rc_oven"
   ],
   "explainabilitySummary": "Two transatlantic FDA Class I particulate complaints converge in 4 hops on Elastomer Stopper Lot EL-904 from HelioMed Polymers, linked directly to an unclosed curing-oven deviation (DEV-409) and overdue CAPA-2026-118.",
   "telemetry": {

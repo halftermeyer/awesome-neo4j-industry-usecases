@@ -21,19 +21,21 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/research-development/multi-omics/",
     "labels": [
-      "Gene",
-      "Protein",
-      "Pathway",
       "Disease",
       "Drug",
+      "GO",
+      "Gene",
+      "Pathway",
+      "Protein",
       "Tissue"
     ],
     "relationships": [
-      "CODES",
-      "INVOLVES_PATHWAY",
       "ASSOCIATED_WITH",
-      "TARGETS",
-      "INTERACTS_WITH"
+      "CODES",
+      "INTERACTS_WITH",
+      "INVOLVES_PATHWAY",
+      "RELATED_TO",
+      "TARGETS"
     ],
     "narrative": {
       "tagline": "Triangulate genomics, proteomics, and pathways for target validation.",
@@ -44,7 +46,7 @@
       "kpiValue": "4 layers",
       "kpiLabel": "Mechanistic Proof"
     },
-    "cypherQuery": "MATCH p = (g:Gene)-[:CODES]->(pr:Protein)-[:INVOLVES_PATHWAY]->(pw:Pathway)-[:ASSOCIATED_WITH]->(d:Disease)<-[:TREATS]-(dr:Drug)\nRETURN p LIMIT 25\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Among candidate targets for a disease, which have the strongest support from multiple evidence types (genetics, expression, pathway involvement, literature, etc.)?\n// Find novel candidate genes for Type 2 Diabetes through shared GO pathways\n// with known disease-associated genes\nWITH \"Type 2 Diabetes\" AS diseaseName\nMATCH \n  (disease:Disease {name: diseaseName})<-[:RELATED_TO]-(known:Gene)-[:CODES]->(kp:Protein)-[:ASSOCIATED_WITH]->(go:GO),\n  (go)<-[:ASSOCIATED_WITH]-(cp:Protein)<-[:CODES]-(candidate:Gene)\nWHERE \n  NOT (candidate)-[:RELATED_TO]->(disease)\n  AND candidate <> known\nWITH \n  candidate, disease, count(DISTINCT go) AS sharedPathways, collect(DISTINCT go.name) AS pathways\nWHERE sharedPathways >= 1  // Reduced from 2 to 1 due to smaller demo dataset\nRETURN \n  candidate.symbol AS `Novel Candidate`,\n  candidate.name AS `Candidate Name`,\n  sharedPathways AS `Shared Pathway Count`,\n  pathways AS `Shared Pathways`\nORDER BY `Shared Pathways Count` DESC\nLIMIT 10;\n",
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 6100,
@@ -105,8 +107,8 @@
         "gwasP": 1e-22
       },
       "hop": 3,
-      "x": 832.8,
-      "y": 289.4,
+      "x": 940.0,
+      "y": 269.5,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -125,9 +127,9 @@
         "hgnc": "HGNC:5006",
         "gwasP": 1e-15
       },
-      "hop": 7,
-      "x": 657.5,
-      "y": 615.4,
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -147,8 +149,8 @@
         "plasmaLevelNgMl": 412
       },
       "hop": 1,
-      "x": 636.0,
-      "y": 241.7,
+      "x": 651.3,
+      "y": 221.9,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -168,8 +170,8 @@
         "degradationRate": "High"
       },
       "hop": 2,
-      "x": 736.1,
-      "y": 248.9,
+      "x": 792.0,
+      "y": 219.9,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -187,9 +189,9 @@
       "properties": {
         "uniprot": "P04035"
       },
-      "hop": 6,
-      "x": 814.3,
-      "y": 545.0,
+      "hop": 3,
+      "x": 219.4,
+      "y": 403.2,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -208,9 +210,9 @@
         "reactomeId": "R-HSA-8964038",
         "layer": "Metabolomics"
       },
-      "hop": 3,
-      "x": 315.5,
-      "y": 385.3,
+      "hop": 2,
+      "x": 825.3,
+      "y": 390.2,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -229,9 +231,9 @@
         "reactomeId": "R-HSA-191273",
         "layer": "Metabolomics"
       },
-      "hop": 5,
-      "x": 893.7,
-      "y": 452.7,
+      "hop": 2,
+      "x": 624.1,
+      "y": 516.1,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -250,9 +252,9 @@
         "mondo": "MONDO:0007750",
         "patientCohort": "UKB-FH-4820"
       },
-      "hop": 4,
-      "x": 894.5,
-      "y": 361.2,
+      "hop": 1,
+      "x": 478.2,
+      "y": 445.8,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -272,8 +274,8 @@
         "approval": "FDA Approved"
       },
       "hop": 2,
-      "x": 603.6,
-      "y": 459.8,
+      "x": 352.1,
+      "y": 447.6,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -292,9 +294,9 @@
         "drugbank": "DB01076",
         "approval": "FDA Approved"
       },
-      "hop": 7,
-      "x": 472.7,
-      "y": 93.2,
+      "hop": 4,
+      "x": 126.4,
+      "y": 312.5,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -314,8 +316,28 @@
         "expressionTpm": 184.2
       },
       "hop": 2,
-      "x": 335.3,
-      "y": 297.5,
+      "x": 263.9,
+      "y": 284.0,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "mo_go1",
+      "label": "GO",
+      "title": "GO:0042632 Cholesterol Homeostasis",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "namespace": "biological_process"
+      },
+      "hop": 2,
+      "x": 502.6,
+      "y": 182.2,
       "extraLabels": [
         "BiomedicalEntity"
       ]
@@ -442,6 +464,35 @@
       "type": "ASSOCIATED_WITH",
       "properties": {
         "expressionTpm": 142.8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mo13",
+      "source": "mo_p1",
+      "target": "mo_go1",
+      "type": "ASSOCIATED_WITH",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mo14",
+      "source": "mo_p2",
+      "target": "mo_go1",
+      "type": "ASSOCIATED_WITH",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mo15",
+      "source": "mo_g1",
+      "target": "mo_dis1",
+      "type": "RELATED_TO",
+      "properties": {
+        "evidence": "GWAS"
       },
       "onCriticalPath": false,
       "weight": 1.0

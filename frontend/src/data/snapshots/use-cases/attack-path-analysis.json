@@ -27,19 +27,23 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/attack-path-analysis/",
     "labels": [
-      "Endpoint",
       "CVE",
+      "CloudService",
       "ComputeInstance",
-      "Identity",
+      "Endpoint",
       "IAMPolicy",
-      "CloudService"
+      "Identity"
     ],
     "relationships": [
-      "EXPLOITS",
-      "CAN_REACH",
+      "ALLOWS_ASSUME",
+      "CAN_DECRYPT",
+      "HAS_POLICY",
+      "READS_FROM",
+      "ROUTES_TO",
       "RUNS_AS",
-      "ASSUMES",
-      "HAS_ACCESS_TO"
+      "TRUSTS_ROLE",
+      "VULNERABLE_TO",
+      "WRITES_TO"
     ],
     "whatIfScenario": {
       "id": "patch-chokepoint",
@@ -73,7 +77,7 @@
       "kpiValue": "92% Cut",
       "kpiLabel": "1 Choke Point Patched"
     },
-    "cypherQuery": "MATCH p = SHORTEST 5 (ep:Endpoint {internetFacing: true})\n          -[:EXPLOITS|CAN_REACH|RUNS_AS|ASSUMES|HAS_ACCESS_TO*1..6]->(cj:CloudService {tier: 'P0'})\nWHERE NONE(n IN nodes(p) WHERE n.id IN $excludedNodeIds)\nRETURN p\n",
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = SHORTEST 5 (ep:Endpoint {internetFacing: true})\n          -[:ROUTES_TO|VULNERABLE_TO|RUNS_AS|TRUSTS_ROLE|HAS_POLICY|ALLOWS_ASSUME|READS_FROM|CAN_DECRYPT*1..6]->(cj:CloudService {tier: 'P0'})\nWHERE NONE(n IN nodes(p) WHERE n.id IN $excludedNodeIds)\nRETURN p\n",
     "gdsQuery": "gds.betweenness.stream(G) # Choke-point disruption ranking on AGA\n",
     "sqlContrast": {
       "joinCount": 8,

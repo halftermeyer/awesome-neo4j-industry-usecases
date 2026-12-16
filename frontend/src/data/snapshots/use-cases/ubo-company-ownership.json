@@ -23,13 +23,17 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/company-ownership-ubo-graphs/",
     "labels": [
-      "Person",
+      "Address",
       "Company",
-      "Jurisdiction"
+      "Person",
+      "SanctionList"
     ],
     "relationships": [
+      "CONTROLS",
+      "DIRECTOR_OF",
       "OWNS",
-      "REGISTERED_IN"
+      "REGISTERED_AT",
+      "SANCTION_MATCH"
     ],
     "rbacPersonas": [
       {
@@ -56,7 +60,7 @@
       "kpiValue": "41.2%",
       "kpiLabel": "Hidden Effective Control"
     },
-    "cypherQuery": "MATCH p = (ubo:Person)-[r:OWNS*1..6]->(target:Company {id: 'COMP-APEX'})\nWITH p, ubo, target,\n     reduce(pct = 1.0, rel IN r | pct * (rel.ownershipPct / 100.0)) AS effectivePct\nRETURN p, ubo.name AS owner, round(effectivePct * 100, 1) AS effectiveControlPct\nORDER BY effectiveControlPct DESC\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Finding entire Corporate Group\nMATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path\n",
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 14500,

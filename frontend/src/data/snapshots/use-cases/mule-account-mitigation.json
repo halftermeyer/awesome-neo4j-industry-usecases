@@ -33,8 +33,8 @@
       "Customer"
     ],
     "relationships": [
-      "TRANSFERS_TO",
-      "HAS_ACCOUNT"
+      "HAS_ACCOUNT",
+      "TRANSFERS_TO"
     ],
     "narrative": {
       "tagline": "Pinpoint pass-through money mules using Betweenness Centrality shifts.",
@@ -45,7 +45,7 @@
       "kpiValue": "4.6x",
       "kpiLabel": "Mule Bridge Centrality"
     },
-    "cypherQuery": "MATCH p = (src:Account)-[:TRANSFERS_TO]->(mule:Account)-[:TRANSFERS_TO]->(dst:Account)\nWHERE coalesce(mule.betweenness, 0) > 15.0\nRETURN p ORDER BY mule.betweenness DESC LIMIT 30\n",
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (src:Account)-[:TRANSFERS_TO]->(mule:Account)-[:TRANSFERS_TO]->(dst:Account)\nWHERE coalesce(mule.betweenness, 0) > 15.0\nRETURN p ORDER BY mule.betweenness DESC LIMIT 30\n",
     "gdsQuery": "gds.betweenness.stream(G)\n",
     "sqlContrast": {
       "joinCount": 5,

@@ -278,7 +278,7 @@
         "kpiValue": "23.4%",
         "kpiLabel": "Hidden Overlap Found"
       },
-      "cypherQuery": "MATCH p = (f:Fund)-[:HOLDINGS|INVESTED_IN*1..4]->(s:Stock {ticker: 'NVDA'})\nRETURN p, f.name AS fund, s.ticker AS stock, length(p) AS hops\nORDER BY hops ASC LIMIT 25\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Show all funds that have a 100% overlap in stocks\n// Return fund with 100% overlap of stocks\nMATCH path = (f1:Fund)-[:HOLDINGS]->(:Holdings)-[i1:INVESTED_IN]->(:Stock)<-[i2:INVESTED_IN]-(:Holdings)<-[:HOLDINGS]-(f2:Fund)\nWHERE ID(f1) > ID(f2)\nWITH f1, f2, COUNT(i1) AS fund1Count, COUNT(i2) AS fund2Count\nWHERE fund1Count = fund2Count\nRETURN f1.name AS fund1Name, fund1Count, fund2Count, f2.name AS fund2Name\n",
       "sqlContrast": {
         "joinCount": 4,
         "estimatedSqlMs": 1850,
@@ -327,8 +327,8 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/investment-banking/regulatory-dependency-mapping/",
       "labels": [
-        "Standard",
-        "Section"
+        "Section",
+        "Standard"
       ],
       "relationships": [
         "DEPENDS_ON",
@@ -343,7 +343,7 @@
         "kpiValue": "14 clauses",
         "kpiLabel": "Anchor 78% of Rules"
       },
-      "cypherQuery": "MATCH p = (s:Section {id: 'MIFIDPRU 1.1'})<-[:DEPENDS_ON|RELATED*1..5]-(impacted)\nRETURN p, impacted.id AS section, coalesce(impacted.pagerank, 0.0) AS influence\nORDER BY influence DESC LIMIT 30\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.1.2. GDS Stream\n// Stream results\nCALL gds.pageRank.stream('pageRank')\nYIELD nodeId, score\nRETURN gds.util.asNode(nodeId).id AS name, score\nORDER BY score DESC, name ASC\n",
       "gdsQuery": "gds.page_rank.stream(G, max_iterations=20, damping_factor=0.85)\n",
       "sqlContrast": {
         "joinCount": 5,
@@ -394,23 +394,27 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/account-takeover-fraud/",
       "labels": [
-        "Customer",
         "Account",
+        "AddExternalAccount",
+        "Authentication",
+        "ChangeEmail",
+        "Customer",
         "Device",
         "IP",
-        "Session",
-        "Authentication",
-        "ChangePhone",
-        "AddExternalAccount",
-        "Transfer"
+        "Location",
+        "Transaction",
+        "Wallet"
       ],
       "relationships": [
-        "HAS_ACCOUNT",
-        "HAS_SESSION",
+        "CASHED_OUT_TO",
+        "CONNECTED_FROM",
         "CONNECTS",
+        "CREDITED_TO",
+        "INITIATED",
+        "LOCATED_IN",
+        "LOGGED_IN_WITH",
         "NEXT",
-        "PERFORMS",
-        "BENEFITS_TO"
+        "OWNS"
       ],
       "rbacPersonas": [
         {
@@ -437,7 +441,7 @@
         "kpiValue": "$48.5K",
         "kpiLabel": "Blocked in 2.4 ms"
       },
-      "cypherQuery": "MATCH p = (d:Device {riskLevel: 'CRITICAL'})<-[:USES_DEVICE]-(s:Session)-[:HAS_EVENT]->(a:Authentication)\n          -[:NEXT*1..5]->(t:Transfer)-[:BENEFITS_TO]->(mule:Account)\nOPTIONAL MATCH (c:Customer)-[:HAS_SESSION]->(s)\nRETURN p, c.name AS victim, c.email AS email, c.phone AS phone, t.amount AS stolenAmount\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Event Velocity Analysis\n// Find sessions with rapid event sequences (multiple events within 30 minutes)\nMATCH (c:Customer)-[:CONNECTS]->(firstEvent)\nWHERE firstEvent:Authentication\nMATCH path = (firstEvent)-[:NEXT*]->(lastEvent)\nWITH c, firstEvent, lastEvent,\n     duration.inSeconds(firstEvent.createdAt, lastEvent.createdAt).seconds AS durationSeconds,\n     length(path) + 1 AS eventCount\nWHERE durationSeconds <= 1800 AND eventCount >= 3\nRETURN c.customerId AS CustomerID,\n       firstEvent.createdAt AS FirstEventTime,\n       lastEvent.createdAt AS LastEventTime,\n       eventCount AS NumberOfEvents,\n       durationSeconds / 60.0 AS DurationMinutes,\n       eventCount / (durationSeconds / 60.0) AS EventsPerMinute\nORDER BY EventsPerMinute DESC\n",
       "sqlContrast": {
         "joinCount": 7,
         "estimatedSqlMs": 6400,
@@ -468,13 +472,13 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/automated-facial-recognition/",
       "labels": [
+        "Account",
         "Customer",
-        "Face",
-        "Account"
+        "Face"
       ],
       "relationships": [
-        "HAS_FACE",
         "HAS_ACCOUNT",
+        "HAS_FACE",
         "SIMILAR_FACE"
       ],
       "narrative": {
@@ -486,7 +490,7 @@
         "kpiValue": "0.94",
         "kpiLabel": "Cosine Match Score"
       },
-      "cypherQuery": "MATCH (probe:Face {id: 'FACE-NEW'})-[r:SIMILAR_FACE]->(match:Face)<-[:HAS_FACE]-(c:Customer)-[:HAS_ACCOUNT]->(a:Account)\nWHERE r.cosine >= 0.88\nRETURN probe, r, match, c, a\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.1. Identify Similar Face Embeddings\nMATCH (f1:Face), (f2:Face)\nWHERE id(f1) > id(f2)\nRETURN f1.faceId AS face1, f2.faceId AS face2,\n       vector.similarity.cosine(f1.embedding, f2.embedding) as similarity\nORDER BY similarity DESC\n",
       "sqlContrast": {
         "joinCount": 4,
         "estimatedSqlMs": 1400,
@@ -536,14 +540,14 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/deposit-analysis/",
       "labels": [
-        "Customer",
         "Account",
+        "Customer",
         "Transaction"
       ],
       "relationships": [
+        "BENEFITS_TO",
         "HAS_ACCOUNT",
-        "PERFORMS",
-        "BENEFITS_TO"
+        "PERFORMS"
       ],
       "narrative": {
         "tagline": "Spot coordinated deposit flight and liquidity hubs before outflows spike.",
@@ -554,7 +558,7 @@
         "kpiValue": "3 hubs",
         "kpiLabel": "Drive 61% Outflow"
       },
-      "cypherQuery": "MATCH p = (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(dest:Account)\nWHERE coalesce(a.pagerank, 0) > 0.5\nRETURN p ORDER BY tx.amount DESC LIMIT 30\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Consistent High-Value Depositor Identification\n// Find consistent high-value depositors for retention and premium pricing\nMATCH (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.type = \"CASH_DEPOSIT\" \nAND t.timestamp > datetime()-duration('P3M')\n\nWITH c, a, t,\n  CASE \n    WHEN t.timestamp > datetime()-duration('P1M') THEN 'current'\n    ELSE 'prior_two_months' \n  END AS period\n\nWITH c, period, SUM(t.amount) AS total_deposits, COUNT(t) AS transaction_count\nWHERE total_deposits > 0\n\nWITH c, \n  COALESCE(SUM(CASE WHEN period = 'current' THEN total_deposits END), 0) AS current_month,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN total_deposits END), 0) AS prior_two_months,\n  COALESCE(SUM(CASE WHEN period = 'current' THEN transaction_count END), 0) AS current_txn_count,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN transaction_count END), 0) AS prior_txn_count\n\n// Filter for consistent depositors (maintained at least 50% of deposit level)\nWHERE current_month > 0 \nAND prior_two_months > 0\nAND (current_month / prior_two_months) >= 0.5\n\n// Return customer analysis with retention priority scoring\nMATCH (c)-[:HAS_ACCOUNT]->(a:Account)\nRETURN \n    c.customerId,\n    current_month,\n    prior_two_months,\n    current_month + prior_two_months AS total_deposits_3m,\n    current_txn_count + prior_txn_count AS total_transactions,\n    (current_month + prior_two_months) / (current_txn_count + prior_txn_count) AS avg_deposit_size,\n    current_month / prior_two_months AS consistency_ratio,\n    count(DISTINCT a) AS account_count,\n    // Priority score for retention campaigns\n    (current_month + prior_two_months) * (current_month / prior_two_months) AS retention_priority_score\nORDER BY retention_priority_score DESC\n",
       "gdsQuery": "gds.louvain.stream(G, relationship_weight_property=\"totalAmount\")\n",
       "sqlContrast": {
         "joinCount": 5,
@@ -606,16 +610,16 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/entity-resolution/",
       "labels": [
+        "Address",
         "Customer",
         "Email",
-        "Phone",
-        "Address",
-        "Passport"
+        "Passport",
+        "Phone"
       ],
       "relationships": [
+        "HAS_ADDRESS",
         "HAS_EMAIL",
         "HAS_PHONE",
-        "HAS_ADDRESS",
         "SAME_ENTITY"
       ],
       "narrative": {
@@ -627,7 +631,7 @@
         "kpiValue": "4 -> 1",
         "kpiLabel": "Silos Resolved"
       },
-      "cypherQuery": "MATCH p = (c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_ADDRESS|SIMILAR_ADDRESS*1..3]-(c2:Customer)\nWHERE c1.id < c2.id\nRETURN p LIMIT 30\n",
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_ADDRESS|SAME_ENTITY*1..3]-(c2:Customer)\nWHERE c1.id < c2.id\nRETURN p LIMIT 30\n",
       "sqlContrast": {
         "joinCount": 6,
         "estimatedSqlMs": 5200,
@@ -680,13 +684,13 @@
       "labels": [
         "Customer",
         "Email",
-        "Phone",
-        "Passport"
+        "Passport",
+        "Phone"
       ],
       "relationships": [
         "HAS_EMAIL",
-        "HAS_PHONE",
         "HAS_PASSPORT",
+        "HAS_PHONE",
         "LINKED"
       ],
       "narrative": {
@@ -698,7 +702,7 @@
         "kpiValue": "12 IDs",
         "kpiLabel": "1 Synthetic Ring"
       },
-      "cypherQuery": "MATCH p = (c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]->(pii)<-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]-(c2:Customer)\nRETURN p LIMIT 40\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.1. Identify Customers sharing the same email:\n// Match all customers sharing an email\nMATCH path=(c1:Customer)-[:HAS_EMAIL]->(email)<-[:HAS_EMAIL]-(c2:Customer)\nRETURN path\n",
       "gdsQuery": "gds.wcc.stream(G)\n",
       "sqlContrast": {
         "joinCount": 5,
@@ -751,8 +755,8 @@
         "Transaction"
       ],
       "relationships": [
-        "PERFORMS",
-        "BENEFITS_TO"
+        "BENEFITS_TO",
+        "PERFORMS"
       ],
       "narrative": {
         "tagline": "Expose chronological circular money-laundering rings with Quantified Path Patterns.",
@@ -813,14 +817,14 @@
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/transaction-monitoring/transaction-monitoring-introduction/",
       "labels": [
         "Account",
-        "Transaction",
         "Country",
-        "HighRiskJurisdiction"
+        "HighRiskJurisdiction",
+        "Transaction"
       ],
       "relationships": [
-        "PERFORMS",
         "BENEFITS_TO",
-        "LOCATED_IN"
+        "LOCATED_IN",
+        "PERFORMS"
       ],
       "narrative": {
         "tagline": "Catch indirect third-party routing to sanctioned jurisdictions.",
@@ -831,7 +835,7 @@
         "kpiValue": "3 hops",
         "kpiLabel": "To High-Risk Country"
       },
-      "cypherQuery": "MATCH p = (src:Account)-[:PERFORMS|BENEFITS_TO*2..6]->(dst:Account)-[:LOCATED_IN]->(c:HighRiskJurisdiction)\nRETURN p, c.name AS jurisdiction LIMIT 20\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 4.1. Enhanced Graph Version\nMATCH (l:Account)-[:PERFORMS]->(last_t:Transaction)-[:BENEFITS_TO]->(hrj:HighRiskJurisdiction)\nWHERE last_t.date >= datetime()-duration({days: 30})\nWITH l, hrj, SUM(last_t.amount) AS total_hrj_transactions\nMATCH path=(first)((a1)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a2)\n   WHERE COLLECT {\n       WITH a1, a2\n       MATCH (a1)-[:PERFORMS]->(some_t:Transaction)-[:BENEFITS_TO]->(a2)\n       WHERE some_t.date >= datetime()-duration({days: 30})\n       WITH SUM(some_t.amount) AS s\n       RETURN 0.9 * total_hrj_transactions <= s <= 1.1 * total_hrj_transactions\n   } = [TRUE]\n)*(l)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(hrj)\n   WHERE NOT EXISTS {\n       WITH first\n       MATCH (before)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(first)\n       WHERE tx.date >= datetime()-duration({days: 30})\n       WITH SUM(tx.amount) AS sx, before\n       WHERE 0.9 * total_hrj_transactions <= sx <= 1.1 * total_hrj_transactions\n       RETURN before\n   } AND\n   tx.date >= datetime()-duration({days: 30})\nRETURN path\n",
       "sqlContrast": {
         "joinCount": 7,
         "estimatedSqlMs": 9200,
@@ -884,18 +888,18 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/ieee-cis-fraud-graphs/",
       "labels": [
-        "Transaction",
+        "Address",
         "Card",
         "Device",
         "Email",
-        "Address",
-        "Identity"
+        "Identity",
+        "Transaction"
       ],
       "relationships": [
-        "USED_CARD",
         "FROM_DEVICE",
+        "HAS_ADDRESS",
         "HAS_EMAIL",
-        "HAS_ADDRESS"
+        "USED_CARD"
       ],
       "narrative": {
         "tagline": "Supercharge fraud ML classifiers with serverless FastRP graph embeddings.",
@@ -906,7 +910,7 @@
         "kpiValue": "+19% AUC",
         "kpiLabel": "Graph-ML Lift"
       },
-      "cypherQuery": "MATCH p = (c:Card)<-[:USED_CARD]-(tx:Transaction)-[:FROM_DEVICE]->(d:Device)\nWHERE tx.isFraud = true OR coalesce(d.pagerank, 0) > 0.7\nRETURN p LIMIT 35\n",
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (c:Card)<-[:USED_CARD]-(tx:Transaction)-[:FROM_DEVICE]->(d:Device)\nWHERE tx.isFraud = true OR coalesce(d.pagerank, 0) > 0.7\nRETURN p LIMIT 35\n",
       "gdsQuery": "gds.fast_rp.stream(G, embedding_dimension=64, result_as_vector=True)\n",
       "sqlContrast": {
         "joinCount": 6,
@@ -956,16 +960,16 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/customer-churn/",
       "labels": [
-        "User",
         "Card",
+        "Merchant",
         "Transaction",
-        "Merchant"
+        "User"
       ],
       "relationships": [
         "OWNS",
         "PERFORMED",
-        "TO",
-        "SHOPPED_AT"
+        "SHOPPED_AT",
+        "TO"
       ],
       "narrative": {
         "tagline": "Predict attrition from structural relationship decay before balances hit zero.",
@@ -976,7 +980,7 @@
         "kpiValue": "2.8x",
         "kpiLabel": "Early Retention Precision"
       },
-      "cypherQuery": "MATCH p = (u:User)-[:SHOPPED_AT]->(m:Merchant)\nWHERE coalesce(u.churnRisk, 0) > 0.65\nRETURN p LIMIT 35\n",
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (u:User)-[:SHOPPED_AT]->(m:Merchant)\nWHERE coalesce(u.churnRisk, 0) > 0.65\nRETURN p LIMIT 35\n",
       "gdsQuery": "gds.fast_rp.stream(G, embedding_dimension=64, relationship_weight_property=\"weight\")\n",
       "sqlContrast": {
         "joinCount": 4,
@@ -1024,13 +1028,17 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/company-ownership-ubo-graphs/",
       "labels": [
-        "Person",
+        "Address",
         "Company",
-        "Jurisdiction"
+        "Person",
+        "SanctionList"
       ],
       "relationships": [
+        "CONTROLS",
+        "DIRECTOR_OF",
         "OWNS",
-        "REGISTERED_IN"
+        "REGISTERED_AT",
+        "SANCTION_MATCH"
       ],
       "rbacPersonas": [
         {
@@ -1057,7 +1065,7 @@
         "kpiValue": "41.2%",
         "kpiLabel": "Hidden Effective Control"
       },
-      "cypherQuery": "MATCH p = (ubo:Person)-[r:OWNS*1..6]->(target:Company {id: 'COMP-APEX'})\nWITH p, ubo, target,\n     reduce(pct = 1.0, rel IN r | pct * (rel.ownershipPct / 100.0)) AS effectivePct\nRETURN p, ubo.name AS owner, round(effectivePct * 100, 1) AS effectiveControlPct\nORDER BY effectiveControlPct DESC\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Finding entire Corporate Group\nMATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path\n",
       "sqlContrast": {
         "joinCount": 6,
         "estimatedSqlMs": 14500,
@@ -1098,8 +1106,8 @@
         "Customer"
       ],
       "relationships": [
-        "TRANSFERS_TO",
-        "HAS_ACCOUNT"
+        "HAS_ACCOUNT",
+        "TRANSFERS_TO"
       ],
       "narrative": {
         "tagline": "Pinpoint pass-through money mules using Betweenness Centrality shifts.",
@@ -1110,7 +1118,7 @@
         "kpiValue": "4.6x",
         "kpiLabel": "Mule Bridge Centrality"
       },
-      "cypherQuery": "MATCH p = (src:Account)-[:TRANSFERS_TO]->(mule:Account)-[:TRANSFERS_TO]->(dst:Account)\nWHERE coalesce(mule.betweenness, 0) > 15.0\nRETURN p ORDER BY mule.betweenness DESC LIMIT 30\n",
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (src:Account)-[:TRANSFERS_TO]->(mule:Account)-[:TRANSFERS_TO]->(dst:Account)\nWHERE coalesce(mule.betweenness, 0) > 15.0\nRETURN p ORDER BY mule.betweenness DESC LIMIT 30\n",
       "gdsQuery": "gds.betweenness.stream(G)\n",
       "sqlContrast": {
         "joinCount": 5,
@@ -1161,8 +1169,8 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/whitepapers/finserv/asset-management/enhancing-portfolio-diversification-link-prediction/",
       "labels": [
-        "Stock",
-        "Sector"
+        "Sector",
+        "Stock"
       ],
       "relationships": [
         "CO_MOVES_WITH",
@@ -1178,7 +1186,7 @@
         "kpiValue": "3 bridges",
         "kpiLabel": "Cross-Sector Contagion"
       },
-      "cypherQuery": "MATCH p = (s1:Stock)-[:CO_MOVES_WITH|PREDICTED_CO_MOVE]-(s2:Stock)\nRETURN p LIMIT 35\n",
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (s1:Stock)-[:CO_MOVES_WITH|PREDICTED_CO_MOVE]-(s2:Stock)\nRETURN p LIMIT 35\n",
       "gdsQuery": "gds.betweenness.stream(G)\n",
       "sqlContrast": {
         "joinCount": 4,
@@ -1232,18 +1240,25 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/insurance/claims-fraud/",
       "labels": [
-        "Claimant",
+        "Address",
+        "Attorney",
         "Claim",
-        "Vehicle",
+        "Claimant",
         "MedicalProfessional",
-        "BodyShop"
+        "Phone",
+        "RepairShop",
+        "Vehicle"
       ],
       "relationships": [
-        "HAS_CLAIM",
-        "OWNS",
-        "INVOLVED_IN",
+        "DRIVER_IN",
+        "INVOLVED_VEHICLE",
+        "LIVES_AT",
+        "PASSENGER_IN",
+        "REPAIRED_AT",
+        "REPRESENTED_BY",
         "TREATED_BY",
-        "REPAIRED_AT"
+        "USES_PHONE",
+        "WITNESS_IN"
       ],
       "rbacPersonas": [
         {
@@ -1270,7 +1285,7 @@
         "kpiValue": "$312K",
         "kpiLabel": "Staged Ring Exposed"
       },
-      "cypherQuery": "MATCH p = (cl:Claimant)-[:HAS_CLAIM]->(c:Claim)<-[:INVOLVED_IN]-(v:Vehicle),\n      p2 = (cl)-[:TREATED_BY]->(m:MedicalProfessional)\nWHERE coalesce(m.betweenness, 0) > 10.0 OR c.amount > 25000\nRETURN p, p2, m.name AS provider, c.amount AS claimAmount\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.5. Weakly Connected Components\n// First identify the components\nCALL gds.wcc.stream('fraud-graph')\nYIELD nodeId, componentId\nWITH gds.util.asNode(nodeId) as node, componentId\n// Group by component and collect node information\nWITH componentId,\n     collect(DISTINCT labels(node)[0]) as nodeTypes,\n     count(*) as componentSize,\n     collect(DISTINCT \n        CASE labels(node)[0]\n            WHEN 'Claimant' THEN node.name\n            WHEN 'MedicalProfessional' THEN node.name\n            WHEN 'Claim' THEN node.claimID\n            WHEN 'Vehicle' THEN node.VIN\n            ELSE null\n        END\n     ) as entities\n// Filter out null values and return meaningful information\nWITH componentId,\n     componentSize,\n     nodeTypes,\n     [x IN entities WHERE x IS NOT NULL] as connectedEntities\nRETURN \n    componentId,\n    componentSize as size,\n    nodeTypes as types,\n    connectedEntities as entities\nORDER BY size DESC\nLIMIT 10;\n",
       "gdsQuery": "gds.louvain.stream(G) # + gds.betweenness.stream(G) on pooled Aura Graph Analytics\n",
       "sqlContrast": {
         "joinCount": 6,
@@ -1315,7 +1330,7 @@
         "kpiValue": "6 quotes",
         "kpiLabel": "In 18 min \u00b7 0 DB Drift"
       },
-      "cypherQuery": "MATCH p = (q1:Quote)-[:NEXT_QUOTE*1..6]->(qLast:Quote)\nOPTIONAL MATCH s = (q1)-[:SIMILARITY]-(qLast)\nRETURN p, s LIMIT 20\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.5. Static Scoring\n// Calculate static Fraud Score\nMATCH path=(a)-[r:SIMILARITY]->(b)\nWHERE a.created_date > datetime() - Duration({days: 1000})\nRETURN sum(r.similarity_score)/COUNT(relationships(path)) AS Similarity,\nCASE\n    WHEN COUNT(relationships(p)) = 0 THEN 'Additional Quote Needs Adding'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) > 70 THEN 'LOW'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) < 70 AND toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) > 50 THEN 'MEDIUM'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) < 50 THEN 'HIGH'\nEND AS Fraud_Level\n",
       "sqlContrast": {
         "joinCount": 5,
         "estimatedSqlMs": 3200,
@@ -1361,21 +1376,22 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/pipeline-intelligence/",
       "labels": [
-        "Company",
-        "Drug",
         "ClinicalTrial",
-        "Phase",
-        "Protein",
+        "Company",
+        "Disease",
+        "Drug",
         "Gene",
-        "Disease"
+        "Phase",
+        "Protein"
       ],
       "relationships": [
-        "IN_PIPELINE",
-        "INVESTIGATED_IN",
-        "HAS_PHASE",
-        "TARGETS",
+        "ASSOCIATED_WITH",
         "CODES_FOR",
-        "ASSOCIATED_WITH"
+        "HAS_PHASE",
+        "INVESTIGATED_IN",
+        "IN_PIPELINE",
+        "TARGETS",
+        "TREATS"
       ],
       "narrative": {
         "tagline": "Spot competitor clinical-trial crowding and therapeutic white space.",
@@ -1386,7 +1402,7 @@
         "kpiValue": "4 trials",
         "kpiLabel": "Shared Target Overlap"
       },
-      "cypherQuery": "MATCH p = (co:Company)-[:IN_PIPELINE]->(d:Drug)-[:TARGETS]->(pr:Protein)<-[:CODES_FOR]-(g:Gene)-[:ASSOCIATED_WITH]->(dis:Disease)\nRETURN p LIMIT 30\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Disease Pipeline Intensity Analysis\nWITH \"Alzheimer's Disease\" AS targetDisease\nMATCH \n  (:Disease {name: targetDisease})<-[:TREATS]-(drug:Drug),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase)\nWITH \n  company, \n  count(DISTINCT drug) AS PipelineAssets,\n  collect(DISTINCT phase.name) AS Phases,\n  max(phase.number) AS HighestPhase\nMATCH (phase:Phase {number: HighestPhase})\nRETURN \n  company.name AS Company,\n  PipelineAssets,\n  Phases AS DevelopmentPhases,\n  phase.name AS MostAdvancedPhase\nORDER BY HighestPhase DESC, PipelineAssets DESC;\n",
       "sqlContrast": {
         "joinCount": 6,
         "estimatedSqlMs": 4300,
@@ -1435,19 +1451,19 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/publication-intelligence/",
       "labels": [
-        "Publication",
         "Author",
-        "Institution",
-        "Gene",
         "Disease",
+        "Gene",
+        "Institution",
+        "Publication",
         "SNP"
       ],
       "relationships": [
-        "HAS_AUTHOR",
         "AFFILIATED_WITH",
+        "CITES",
+        "HAS_AUTHOR",
         "MENTIONS",
-        "MENTIONS_VARIANT",
-        "CITES"
+        "MENTIONS_VARIANT"
       ],
       "narrative": {
         "tagline": "Detect emerging research breakthroughs years before clinical trials start.",
@@ -1458,7 +1474,7 @@
         "kpiValue": "18 mos",
         "kpiLabel": "Earlier Signal Lead"
       },
-      "cypherQuery": "MATCH p = (a:Author)<-[:HAS_AUTHOR]-(pub:Publication)-[:MENTIONS|MENTIONS_VARIANT]->(bio)\nRETURN p LIMIT 30\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Which institutions collaborate most frequently on publications for a target and disease?\nWITH \n  \"TREM2\" AS targetGene, \n  \"Alzheimer's Disease\" AS targetDisease\nMATCH \n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(a1:Author)-[:AFFILIATED_WITH]->(inst1:Institution),\n  (pub)-[:HAS_AUTHOR]->(a2:Author)-[:AFFILIATED_WITH]->(inst2:Institution)\nWHERE inst1.name < inst2.name\nRETURN \n  inst1.name AS Institution1,\n  inst2.name AS Institution2,\n  count(DISTINCT pub) AS SharedPublications,\n  collect(DISTINCT pub.pmid) AS PMIDs\nORDER BY SharedPublications DESC, Institution1, Institution2\n",
       "sqlContrast": {
         "joinCount": 5,
         "estimatedSqlMs": 3600,
@@ -1503,21 +1519,22 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/patent-intelligence/",
       "labels": [
-        "Patent",
-        "Family",
-        "Owner",
         "Claim",
-        "Target",
+        "Disease",
+        "Family",
         "Mechanism",
-        "Disease"
+        "Owner",
+        "Patent",
+        "Target"
       ],
       "relationships": [
         "BELONGS_TO",
-        "HAS_OWNER",
+        "CITES",
         "HAS_CLAIM",
+        "HAS_OWNER",
         "HAS_SUBCLAIM",
         "MENTIONS_TARGET",
-        "CITES"
+        "TREATS"
       ],
       "narrative": {
         "tagline": "Navigate recursive patent claim trees and freedom-to-operate citations.",
@@ -1528,7 +1545,7 @@
         "kpiValue": "5 tiers",
         "kpiLabel": "Claim Tree Resolved"
       },
-      "cypherQuery": "MATCH p = (pat:Patent)-[:HAS_CLAIM]->(:Claim)-[:HAS_SUBCLAIM*0..3]->(c:Claim)-[:MENTIONS_TARGET]->(t:Target)\nRETURN p LIMIT 25\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What diseases is a company working on based on their patents?\nWITH \"Pfizer Inc.\" AS companyName\nMATCH (company:Owner {name: companyName})<-[:HAS_OWNER]-(patent:Patent)-[:TREATS]->(disease:Disease)\nRETURN company.name, collect(DISTINCT disease.name) AS diseases\n",
       "sqlContrast": {
         "joinCount": 5,
         "estimatedSqlMs": 3400,
@@ -1575,16 +1592,19 @@
       "labels": [
         "Case",
         "Drug",
+        "DrugCase",
+        "Manufacturer",
         "MedDraTerm",
-        "Outcome",
-        "Manufacturer"
+        "Outcome"
       ],
       "relationships": [
-        "PRIMARY_SUSPECT_DRUG",
         "CONCOMITANT_DRUG",
-        "HAS_REACTION",
+        "HAS_DRUG",
         "HAS_OUTCOME",
-        "REPORTED_BY"
+        "HAS_REACTION",
+        "PRIMARY_SUSPECT_DRUG",
+        "REPORTED_BY",
+        "SECONDARY_SUSPECT_DRUG"
       ],
       "narrative": {
         "tagline": "Surface polypharmacy adverse-event signals across FDA FAERS reports.",
@@ -1595,7 +1615,7 @@
         "kpiValue": "3.4x",
         "kpiLabel": "Co-Drug Signal Ratio"
       },
-      "cypherQuery": "MATCH p = (d1:Drug)<-[:PRIMARY_SUSPECT_DRUG]-(c:Case)-[:CONCOMITANT_DRUG]->(d2:Drug),\n      p2 = (c)-[:HAS_REACTION]->(r:MedDraTerm)\nRETURN p, p2 LIMIT 25\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What Drugs have the most side effects (MedDraTerm)?\nOPTIONAL MATCH (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH \n    d,\n    COLLECT(DISTINCT m.name) AS primaryReactions,\n    d.name AS drugName, \n    d.activeIngredient AS activeIngredient\nOPTIONAL MATCH (d)<--(:DrugCase)<-[:SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH \n    d, primaryReactions,\n    COLLECT(DISTINCT m.name) AS secondaryReactions,\n    drugName, \n    activeIngredient\nRETURN \n    drugName,\n    activeIngredient, \n    size(primaryReactions) + size(secondaryReactions) AS numReactions, \n    primaryReactions, \n    secondaryReactions\nORDER BY numReactions DESC\n",
       "sqlContrast": {
         "joinCount": 5,
         "estimatedSqlMs": 4900,
@@ -1647,21 +1667,25 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/medical-care/patient-journey/",
       "labels": [
-        "Patient",
-        "Encounter",
+        "ClinicalTrial",
         "Condition",
-        "Drug",
-        "Observation",
+        "Encounter",
+        "LabResult",
+        "Medication",
+        "Patient",
         "Provider",
-        "Speciality"
+        "SDOH"
       ],
       "relationships": [
-        "HAS_ENCOUNTER",
-        "NEXT",
-        "DIAGNOSED",
-        "PRESCRIBED",
         "ATTENDED_BY",
-        "HAS_SPECIALITY"
+        "DIAGNOSED",
+        "ELIGIBLE_FOR",
+        "HAS_BARRIER",
+        "HAS_ENCOUNTER",
+        "NEXT_ENCOUNTER",
+        "PRESCRIBED",
+        "PRODUCED_LAB",
+        "SIMILAR_TRAJECTORY"
       ],
       "rbacPersonas": [
         {
@@ -1688,7 +1712,7 @@
         "kpiValue": "-28%",
         "kpiLabel": "Readmission Gap Found"
       },
-      "cypherQuery": "MATCH p = (pt:Patient {id: 'PAT-402'})-[:HAS_ENCOUNTER]->(e1:Encounter)-[:NEXT*1..5]->(eLast:Encounter)\nOPTIONAL MATCH p2 = (eLast)-[:DIAGNOSED|PRESCRIBED|ATTENDED_BY]->(ctx)\nRETURN p, p2, pt.fullName AS patientName, pt.mrn AS mrn, pt.dob AS dob\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Given a Patient and their Condition - what are the comorbidities of other Patients with the same Condition?\nMATCH \n    (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c:Condition),\n    (c)<-[:DIAGNOSED]-(:Encounter)<-[:HAS_ENCOUNTER]-(other:Patient)-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c2:Condition)\nWHERE c <> c2\nRETURN c2.code AS Code, c2.description AS Description, count(DISTINCT other) AS PatientCount\nORDER BY PatientCount DESC;\n",
       "gdsQuery": "gds.page_rank.stream(G) # Referral hub centrality on pooled AGA\n",
       "sqlContrast": {
         "joinCount": 7,
@@ -1718,21 +1742,21 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/research-development/single-omics/",
       "labels": [
-        "Project",
-        "Experiment",
-        "Sample",
-        "Tissue",
         "Comparison",
-        "Gene",
-        "Protein",
         "Disease",
-        "GO"
+        "Experiment",
+        "GO",
+        "Gene",
+        "Project",
+        "Protein",
+        "Sample",
+        "Tissue"
       ],
       "relationships": [
+        "CODES",
+        "FOUND_DIFFERENTIAL",
         "HAS_EXPERIMENT",
         "HAS_SAMPLE",
-        "FOUND_DIFFERENTIAL",
-        "CODES",
         "INTERACTS_WITH",
         "STUDIES_DISEASE"
       ],
@@ -1745,7 +1769,7 @@
         "kpiValue": "400 -> 6",
         "kpiLabel": "Druggable PPI Hubs"
       },
-      "cypherQuery": "MATCH p = (comp:Comparison)-[:FOUND_DIFFERENTIAL]->(g:Gene)-[:CODES]->(pr:Protein)-[:INTERACTS_WITH*1..2]-(hub:Protein)\nRETURN p LIMIT 30\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Find all genes that are overexpressed in multiple comparisons\nWITH \n  0.05 AS adjPValueThreshold,\n  \"up\" AS regulationDirection\nMATCH (gene:Gene)<-[r:FOUND_DIFFERENTIAL]-(comp:Comparison)\nWHERE r.regulated = regulationDirection AND r.adjPValue < adjPValueThreshold\nWITH gene, count(DISTINCT comp) AS compCount, collect(comp.name) AS comparisons\nWHERE compCount >= 2\nRETURN \n  gene.symbol AS Gene,\n  compCount AS TimesOverexpressed,\n  comparisons AS OverexpressedInComparisons\nORDER BY compCount DESC;\n",
       "sqlContrast": {
         "joinCount": 5,
         "estimatedSqlMs": 4400,
@@ -1790,19 +1814,21 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/research-development/multi-omics/",
       "labels": [
-        "Gene",
-        "Protein",
-        "Pathway",
         "Disease",
         "Drug",
+        "GO",
+        "Gene",
+        "Pathway",
+        "Protein",
         "Tissue"
       ],
       "relationships": [
-        "CODES",
-        "INVOLVES_PATHWAY",
         "ASSOCIATED_WITH",
-        "TARGETS",
-        "INTERACTS_WITH"
+        "CODES",
+        "INTERACTS_WITH",
+        "INVOLVES_PATHWAY",
+        "RELATED_TO",
+        "TARGETS"
       ],
       "narrative": {
         "tagline": "Triangulate genomics, proteomics, and pathways for target validation.",
@@ -1813,7 +1839,7 @@
         "kpiValue": "4 layers",
         "kpiLabel": "Mechanistic Proof"
       },
-      "cypherQuery": "MATCH p = (g:Gene)-[:CODES]->(pr:Protein)-[:INVOLVES_PATHWAY]->(pw:Pathway)-[:ASSOCIATED_WITH]->(d:Disease)<-[:TREATS]-(dr:Drug)\nRETURN p LIMIT 25\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Among candidate targets for a disease, which have the strongest support from multiple evidence types (genetics, expression, pathway involvement, literature, etc.)?\n// Find novel candidate genes for Type 2 Diabetes through shared GO pathways\n// with known disease-associated genes\nWITH \"Type 2 Diabetes\" AS diseaseName\nMATCH \n  (disease:Disease {name: diseaseName})<-[:RELATED_TO]-(known:Gene)-[:CODES]->(kp:Protein)-[:ASSOCIATED_WITH]->(go:GO),\n  (go)<-[:ASSOCIATED_WITH]-(cp:Protein)<-[:CODES]-(candidate:Gene)\nWHERE \n  NOT (candidate)-[:RELATED_TO]->(disease)\n  AND candidate <> known\nWITH \n  candidate, disease, count(DISTINCT go) AS sharedPathways, collect(DISTINCT go.name) AS pathways\nWHERE sharedPathways >= 1  // Reduced from 2 to 1 due to smaller demo dataset\nRETURN \n  candidate.symbol AS `Novel Candidate`,\n  candidate.name AS `Candidate Name`,\n  sharedPathways AS `Shared Pathway Count`,\n  pathways AS `Shared Pathways`\nORDER BY `Shared Pathways Count` DESC\nLIMIT 10;\n",
       "sqlContrast": {
         "joinCount": 6,
         "estimatedSqlMs": 6100,
@@ -1860,17 +1886,17 @@
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/chemicals-of-concern/",
       "labels": [
         "Chemical",
-        "Synonym",
         "Material",
         "Product",
-        "Site"
+        "Site",
+        "Synonym"
       ],
       "relationships": [
         "ALIAS_OF",
-        "CONTAINED_IN",
         "COMPONENT_OF",
-        "USED_IN",
-        "MADE_AT"
+        "CONTAINED_IN",
+        "MADE_AT",
+        "USED_IN"
       ],
       "narrative": {
         "tagline": "Find every SKU containing a newly banned PFAS substance under any alias.",
@@ -1881,7 +1907,7 @@
         "kpiValue": "4 tiers",
         "kpiLabel": "Exploded in 2.1 ms"
       },
-      "cypherQuery": "MATCH p = (syn:Synonym)-[:ALIAS_OF]->(ch:Chemical)-[:CONTAINED_IN]->(:Material)-[:COMPONENT_OF*0..4]->(:Material)-[:USED_IN]->(prod:Product)-[:MADE_AT]->(s:Site)\nRETURN p LIMIT 30\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 One query, any depth\n// Every product a chemical reaches, at any depth in the formulation\nWITH 'Erythrosine' AS chemicalName\nMATCH \n      (c:Chemical {name: chemicalName})-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)\nRETURN \n      c.name AS Chemical, \n      collect(DISTINCT p.name) AS `Products Containing Chemical`;\n",
       "sqlContrast": {
         "joinCount": 7,
         "estimatedSqlMs": 9500,
@@ -1926,16 +1952,16 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/deviation-root-cause/",
       "labels": [
-        "Deviation",
         "Batch",
+        "CAPA",
+        "Deviation",
         "Equipment",
-        "RootCause",
-        "CAPA"
+        "RootCause"
       ],
       "relationships": [
         "AFFECTS",
-        "ON",
         "CAUSED_BY",
+        "ON",
         "RESOLVED_BY"
       ],
       "narrative": {
@@ -1947,7 +1973,7 @@
         "kpiValue": "3 plants",
         "kpiLabel": "1 Shared Root Cause"
       },
-      "cypherQuery": "MATCH p = (d:Deviation)-[:ON]->(eq:Equipment)<-[:ON]-(d2:Deviation),\n      p2 = (d)-[:CAUSED_BY]->(rc:RootCause)<-[:RESOLVED_BY]-(ca:CAPA)\nRETURN p, p2 LIMIT 25\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Trace a failure to its full context\n// Full context of an end-of-line failure\nWITH 'DEV-02' AS deviationId\nMATCH (d:Deviation {id: deviationId})\nOPTIONAL MATCH (d)-[:AFFECTS]->(b:Batch)\nOPTIONAL MATCH (d)-[:ON]->(e:Equipment)\nOPTIONAL MATCH (d)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nRETURN \n    d.description AS Deviation, \n    b.id AS Batch, \n    e.name AS Equipment,\n    rc.description AS `Root Cause``, \n    c.description AS CAPA, \n    c.effective AS `CAPA Effective``;\n",
       "sqlContrast": {
         "joinCount": 5,
         "estimatedSqlMs": 3100,
@@ -1993,20 +2019,20 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/recall-traceability/",
       "labels": [
-        "Supplier",
-        "Material",
         "Batch",
+        "Distributor",
+        "Material",
         "Product",
         "Site",
-        "Distributor"
+        "Supplier"
       ],
       "relationships": [
-        "SUPPLIES",
         "COMPONENT_OF",
-        "USED_IN",
-        "PRODUCES",
         "MADE_AT",
-        "SHIPPED_TO"
+        "PRODUCES",
+        "SHIPPED_TO",
+        "SUPPLIES",
+        "USED_IN"
       ],
       "narrative": {
         "tagline": "Scope a product recall to the exact contaminated batches\u2014no more, no less.",
@@ -2017,7 +2043,7 @@
         "kpiValue": "94% saved",
         "kpiLabel": "Surgical Recall Scope"
       },
-      "cypherQuery": "MATCH p = (sup:Supplier)-[:SUPPLIES]->(m:Material {lot: 'LOT-992'})-[:COMPONENT_OF*0..3]->(:Material)-[:USED_IN]->(b:Batch)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN p LIMIT 30\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Recall scope for an implicated Material\n// Recall scope for an implicated material\nWITH 'MAT-API-01' AS materialId\nMATCH (m:Material {id: materialId})-[:USED_IN]->(b:Batch)\nOPTIONAL MATCH (b)-[:PRODUCES]->(p:Product)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN \n      b.id AS Batch,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors\nORDER BY Batch;\n",
       "sqlContrast": {
         "joinCount": 6,
         "estimatedSqlMs": 7200,
@@ -2065,31 +2091,28 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/unified-quality-graph/",
       "labels": [
-        "Complaint",
-        "Product",
         "Batch",
-        "Deviation",
-        "Equipment",
-        "RootCause",
         "CAPA",
-        "Material",
-        "Chemical",
-        "Supplier",
+        "Complaint",
+        "Deviation",
         "Distributor",
-        "Site"
+        "Document",
+        "Equipment",
+        "Material",
+        "RootCause",
+        "Supplier"
       ],
       "relationships": [
         "ABOUT",
-        "PRODUCES",
-        "AFFECTS",
-        "ON",
         "CAUSED_BY",
+        "COMPONENT_OF",
+        "LINKED_TO",
+        "PRODUCED_ON",
         "RESOLVED_BY",
-        "USED_IN",
-        "CONTAINED_IN",
-        "SUPPLIES",
+        "REVISES_DOC",
         "SHIPPED_TO",
-        "MADE_AT"
+        "SUPPLIES",
+        "USED_IN"
       ],
       "rbacPersonas": [
         {
@@ -2116,7 +2139,7 @@
         "kpiValue": "6 hops",
         "kpiLabel": "4 Silos Unified in 3 ms"
       },
-      "cypherQuery": "MATCH p1 = (cmp:Complaint {id: 'CMP-701'})-[:ABOUT]->(b:Batch)<-[:AFFECTS]-(dev:Deviation)-[:CAUSED_BY]->(rc:RootCause)<-[:RESOLVED_BY]-(capa:CAPA)\nOPTIONAL MATCH p2 = (sup:Supplier)-[:SUPPLIES]->(m:Material)-[:USED_IN]->(b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN p1, p2\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What else does this Complaint touch?\n// Full blast radius of a complaint\nWITH 'CMP-01' AS complaintId\nMATCH (cmp:Complaint {id: complaintId})-[:ABOUT]->(b:Batch)\nOPTIONAL MATCH (cmp)-[:LINKED_TO]->(d:Deviation)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nOPTIONAL MATCH (m:Material)-[:USED_IN]->(b)\nOPTIONAL MATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN \n      cmp.description AS Complaint, b.id AS Batch, d.id AS Deviation,\n      rc.description AS RootCause, c.id AS CAPA, c.effective AS CAPAEffective,\n      collect(DISTINCT m.name) AS Materials,\n      collect(DISTINCT s.name) AS Suppliers,\n      collect(DISTINCT dist.name) AS Distributors;\n",
       "sqlContrast": {
         "joinCount": 9,
         "estimatedSqlMs": 16200,
@@ -2145,14 +2168,14 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/supply-chain-management/ev-route-planning/",
       "labels": [
-        "City",
-        "Geo",
+        "Car",
         "ChargingStation",
-        "Car"
+        "City",
+        "Geo"
       ],
       "relationships": [
-        "ROAD",
-        "CHARGE"
+        "CHARGE",
+        "ROAD"
       ],
       "narrative": {
         "tagline": "Optimize range-constrained EV charging routes with Quantified Path Patterns.",
@@ -2208,10 +2231,10 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/product-design-and-engineering/configurable-bom/",
       "labels": [
-        "Product",
-        "ConfigGroup",
         "Assembly",
-        "Part"
+        "ConfigGroup",
+        "Part",
+        "Product"
       ],
       "relationships": [
         "REQUIRES",
@@ -2226,7 +2249,7 @@
         "kpiValue": "150% -> 100%",
         "kpiLabel": "Variant Resolved Live"
       },
-      "cypherQuery": "MATCH p = (prod:Product {id: 'MB1'})-[:REQUIRES*1..4]->(part:Part)\nRETURN p LIMIT 40\n",
+      "cypherQuery": "CYPHER 25\n// Official Neo4j Industry Use Case Query \u2014 5.3. Resolve Undecided Branches\n\n// Converge before 10 iterations unless height of ConfigGroups tree is > 10\nUNWIND range(1, 10) AS _\nCALL (_) {\n\n// Find unresolved ConfigGroups with no unresolved ConfigGroups underneath\nMATCH (cf:ConfigGroup)\nWHERE count{(cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\nAND NOT EXISTS {\n  (cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->+(cf_below:ConfigGroup)\n  WHERE count{(cf_below)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\n}\nRETURN cf\n\nNEXT\n\n// Compute costs and weight for all options of a given ConfigGroup\nMATCH path = (leaf)<-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(opt)\n    <-[opt_link:RESOLVED_LINK {id_variant: $id_variant}]-(cf)\nWHERE NOT EXISTS {(leaf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()}\nWITH cf, opt_link, opt, leaf, reduce(acc=1,r IN rs | acc * coalesce(r.qty, 1)) AS times\nWITH cf, opt_link, opt, leaf, {cost: leaf.cost * times, weight: leaf.weight * times} AS vals\nWITH cf, opt_link, opt, collect(vals) AS vals_list\nWITH cf, opt_link, opt, reduce (acc= {cost: 0.0, weight:0.0}, vals In vals_list|\n    {cost: acc.cost + vals.cost, weight: acc.weight + vals.weight}) AS vals\n\n// Apply scoring strategy set as parameter to select the best option\nUNWIND $scoring AS field_factor\nWITH cf, opt_link, opt, vals[field_factor.field] * field_factor.factor AS score\nWITH cf, opt_link, opt, sum (score) AS score\nORDER BY cf, score DESC\n\n// Detach unselected branch\nWITH cf, collect(opt_link) AS opt_links\nUNWIND opt_links[1..] AS del_opt_link\nDELETE del_opt_link\n\n}\n",
       "sqlContrast": {
         "joinCount": 6,
         "estimatedSqlMs": 8900,
@@ -2273,14 +2296,14 @@
       "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/product-design-and-engineering/engineering-traceability/",
       "labels": [
         "CustomerRequest",
-        "Requirement",
         "Design",
+        "Requirement",
         "TestCase"
       ],
       "relationships": [
-        "SATISFIES",
         "DEPENDS_ON",
         "IMPLEMENTED_BY",
+        "SATISFIES",
         "TESTED_BY"
       ],
       "narrative": {
@@ -2292,7 +2315,7 @@
         "kpiValue": "100%",
         "kpiLabel": "Audit Coverage Verified"
       },
-      "cypherQuery": "MATCH p = (cr:CustomerRequest)<-[:SATISFIES]-(req:Requirement)-[:DEPENDS_ON*0..4]->(dep:Requirement)-[:IMPLEMENTED_BY]->(des:Design)-[:TESTED_BY]->(tc:TestCase)\nRETURN p LIMIT 35\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.3. Upstream Dependencies from Customer Request\nMATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\nOPTIONAL MATCH opt1_path=(y)\n  (()-[:IMPLEMENTED_BY|DEPENDS_ON]->(d:Design))*\n  ()-[:TESTED_BY]->{0,1}(t)\nRETURN path, opt1_path\n",
       "sqlContrast": {
         "joinCount": 7,
         "estimatedSqlMs": 7400,
@@ -2341,19 +2364,21 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/production-planning-and-optimization/process-monitoring-and-cpa/",
       "labels": [
-        "Process",
-        "KickOff",
+        "IoTSensor",
         "Job",
-        "Start",
-        "End",
-        "Machine"
+        "Operation",
+        "Order",
+        "Process",
+        "Supplier"
       ],
       "relationships": [
         "DEPENDS_ON",
-        "RUNS_ON",
-        "STARTS",
-        "ENDS",
-        "TIME",
+        "FULFILLS",
+        "IS_INSTANCE_OF",
+        "MAINTAINS",
+        "MONITORS",
+        "PRECEDES",
+        "SUPPLIES",
         "WAITS"
       ],
       "whatIfScenario": {
@@ -2372,7 +2397,7 @@
         "kpiValue": "42.5 hrs",
         "kpiLabel": "Critical Path (0 Slack)"
       },
-      "cypherQuery": "MATCH p = (start:WorkflowStep {id: 'st_start'})-[:PRECEDES*1..6]->(step:WorkflowStep)\nWHERE step.onCriticalPath = true\nRETURN p, step.id AS step, step.durationHrs AS duration, step.slackHrs AS slack\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.5. Critical Path Analysis of a Process\nMATCH (n:Process {process_id:\"Prod3\"})<-[i:IS_INSTANCE_OF]-(j:Job WHERE j.status <> \"Completed\")\nOPTIONAL MATCH path = (j)(()-[:DEPENDS_ON|WAITS]->(jobs))*(x WHERE x.status <> \"Completed\")\n// the *duration* property in this context means *expected_duration* because tasks are not completed yet\nWITH n, i, path, reduce(duration=0, job IN [j]+jobs |\n    duration + job.duration * (1.0-job.completion_progress)) AS total_duration\nORDER BY total_duration DESC LIMIT 1\nRETURN n, i, path, total_duration\n",
       "gdsQuery": "CALL gds.dag.longestPath.stream('process-monitoring-cpa-proj', { relationshipWeightProperty: 'weight' })\n",
       "sqlContrast": {
         "joinCount": 8,
@@ -2420,20 +2445,20 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/vulnerability-prioritization-exposure-management/",
       "labels": [
-        "CVE",
-        "CISA_KEV",
-        "Library",
         "Application",
-        "Identity",
+        "CISA_KEV",
+        "CVE",
+        "CloudService",
         "IAMPolicy",
-        "CloudService"
+        "Identity",
+        "Library"
       ],
       "relationships": [
-        "LISTED_IN",
         "AFFECTS",
-        "AUTHENTICATES_VIA",
         "ASSUMES",
-        "HAS_ACCESS_TO"
+        "AUTHENTICATES_VIA",
+        "HAS_ACCESS_TO",
+        "LISTED_IN"
       ],
       "narrative": {
         "tagline": "Crush CVSS alert fatigue by isolating internet-reachable crown-jewel CVEs.",
@@ -2444,7 +2469,7 @@
         "kpiValue": "1,240 -> 3",
         "kpiLabel": "Actionable P0 CVEs"
       },
-      "cypherQuery": "MATCH p = (kev:CISA_KEV)<-[:LISTED_IN]-(cve:CVE)-[:AFFECTS]->(app:Application {publicFacing: true})\n          -[:AUTHENTICATES_VIA]->(:Identity)-[:ASSUMES]->(:IAMPolicy)-[:HAS_ACCESS_TO]->(cs:CloudService {tier: 'P0'})\nRETURN p\n",
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (kev:CISA_KEV)<-[:LISTED_IN]-(cve:CVE)-[:AFFECTS]->(app:Application {publicFacing: true})\n          -[:AUTHENTICATES_VIA]->(:Identity)-[:ASSUMES]->(:IAMPolicy)-[:HAS_ACCESS_TO]->(cs:CloudService {tier: 'P0'})\nRETURN p\n",
       "sqlContrast": {
         "joinCount": 7,
         "estimatedSqlMs": 8100,
@@ -2495,19 +2520,23 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/attack-path-analysis/",
       "labels": [
-        "Endpoint",
         "CVE",
+        "CloudService",
         "ComputeInstance",
-        "Identity",
+        "Endpoint",
         "IAMPolicy",
-        "CloudService"
+        "Identity"
       ],
       "relationships": [
-        "EXPLOITS",
-        "CAN_REACH",
+        "ALLOWS_ASSUME",
+        "CAN_DECRYPT",
+        "HAS_POLICY",
+        "READS_FROM",
+        "ROUTES_TO",
         "RUNS_AS",
-        "ASSUMES",
-        "HAS_ACCESS_TO"
+        "TRUSTS_ROLE",
+        "VULNERABLE_TO",
+        "WRITES_TO"
       ],
       "whatIfScenario": {
         "id": "patch-chokepoint",
@@ -2541,7 +2570,7 @@
         "kpiValue": "92% Cut",
         "kpiLabel": "1 Choke Point Patched"
       },
-      "cypherQuery": "MATCH p = SHORTEST 5 (ep:Endpoint {internetFacing: true})\n          -[:EXPLOITS|CAN_REACH|RUNS_AS|ASSUMES|HAS_ACCESS_TO*1..6]->(cj:CloudService {tier: 'P0'})\nWHERE NONE(n IN nodes(p) WHERE n.id IN $excludedNodeIds)\nRETURN p\n",
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = SHORTEST 5 (ep:Endpoint {internetFacing: true})\n          -[:ROUTES_TO|VULNERABLE_TO|RUNS_AS|TRUSTS_ROLE|HAS_POLICY|ALLOWS_ASSUME|READS_FROM|CAN_DECRYPT*1..6]->(cj:CloudService {tier: 'P0'})\nWHERE NONE(n IN nodes(p) WHERE n.id IN $excludedNodeIds)\nRETURN p\n",
       "gdsQuery": "gds.betweenness.stream(G) # Choke-point disruption ranking on AGA\n",
       "sqlContrast": {
         "joinCount": 8,
@@ -2573,16 +2602,16 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/software-supply-chain-security/",
       "labels": [
-        "CVE",
-        "Library",
         "Artifact",
-        "Repository",
-        "ComputeInstance"
+        "CVE",
+        "ComputeInstance",
+        "Library",
+        "Repository"
       ],
       "relationships": [
         "AFFECTS",
-        "DEPENDENCY_OF",
         "BUILT_FROM",
+        "DEPENDENCY_OF",
         "RUNNING_AS"
       ],
       "narrative": {
@@ -2594,7 +2623,7 @@
         "kpiValue": "1 lib -> 48",
         "kpiLabel": "Services Patched Together"
       },
-      "cypherQuery": "MATCH p = (cve:CVE {id: 'CVE-2026-0042'})-[:AFFECTS]->(:Library)-[:DEPENDENCY_OF*1..5]->(art:Artifact)-[:RUNNING_AS]->(ci:ComputeInstance)\nRETURN p LIMIT 30\n",
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (cve:CVE {id: 'CVE-2026-0042'})-[:AFFECTS]->(:Library)-[:DEPENDENCY_OF*1..5]->(art:Artifact)-[:RUNNING_AS]->(ci:ComputeInstance)\nRETURN p LIMIT 30\n",
       "sqlContrast": {
         "joinCount": 7,
         "estimatedSqlMs": 13200,
@@ -2646,8 +2675,8 @@
         "Entity"
       ],
       "relationships": [
-        "SIMILAR_ADDRESS",
-        "LOCATED_AT"
+        "LOCATED_AT",
+        "SIMILAR_ADDRESS"
       ],
       "narrative": {
         "tagline": "Link noisy real-world addresses with geospatial + fuzzy text evidence.",
@@ -2658,7 +2687,7 @@
         "kpiValue": "98.6%",
         "kpiLabel": "Resolution Precision"
       },
-      "cypherQuery": "MATCH p = (a1:Address)-[r:SIMILAR_ADDRESS]->(a2:Address)\nWHERE r.score >= 0.85\nRETURN p LIMIT 30\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 4.2. Similarity Score Address Nodes\n// Parallel Similarity Scoring Version\nMATCH (a:Address)\nWITH COLLECT(DISTINCT(left(a.RegAddressPostCode, 3))) AS postcodes\nCALL apoc.cypher.mapParallel2(\"\n    MATCH (a:Address), (b:Address)\n        WHERE id(a) > id(b) AND a.RegAddressPostCode STARTS WITH _ AND b.RegAddressPostCode STARTS WITH _\n        // Pass Variables\n        WITH a, b,\n        // Build similarity scores\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine1, b.RegAddressAddressLine1) AS line_1_sim,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine2, b.RegAddressAddressLine2) AS line_2_sim,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine1, b.RegAddressAddressLine2) AS a_b_line_1,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine2, b.RegAddressAddressLine1) AS b_a_line_1,\n        apoc.text.levenshteinSimilarity(a.RegAddressPostCode, b.RegAddressPostCode) AS post_sim,\n        apoc.text.levenshteinSimilarity(a.FullAddress, b.FullAddress) AS full_address_sim\n        WITH a, b, line_1_sim, line_2_sim, a_b_line_1, b_a_line_1, post_sim, full_address_sim, ((line_1_sim + line_2_sim) / 2) as add_1_2_calculation\n\n        // Selection logic //\n\n        // Limit the similarity of the full address\n        WHERE full_address_sim > 0.6\n\n        // Postcodes can not be too far apart\n            AND post_sim > 0.7\n            // Looks at addresses that have prefixes, e.g. 37 ALBYN PLACE vs COMPANY NAME 37 ALBYN PLACE\n            // This addition pushes the address into Line 2\n            AND ((line_1_sim = 1 OR a_b_line_1 = 1 OR b_a_line_1 = 1) AND post_sim > 0.85)\n            AND NOT (add_1_2_calculation > 0.6 AND full_address_sim > 0.91 AND post_sim > 0.9)\n\n        RETURN id(a) as a_id, a.FullAddress as a_FullAddress,id(b) as b_id, b.FullAddress as b_FullAddress, full_address_sim;\n    \",\n    {parallel:True, batchSize:1000, concurrency:6}, postcodes, 6) YIELD value\nRETURN value.a_id AS a_id, value.a_FullAddress AS a_full_address, value.b_id AS b_id, value.b_FullAddress AS b_full_address, value.full_address_sim AS full_address_similarity;\n",
       "gdsQuery": "gds.wcc.stream(G)\n",
       "sqlContrast": {
         "joinCount": 3,
@@ -2704,20 +2733,20 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/it-service-graph/it-service-graph/",
       "labels": [
+        "Customer",
         "Datacenter",
-        "Section",
         "Rack",
+        "Section",
         "Server",
-        "Software",
         "Service",
-        "Customer"
+        "Software"
       ],
       "relationships": [
-        "LOCATED_IN",
-        "IN_SECTION",
-        "IN_RACK",
+        "DELIVERS",
         "INSTALLED_ON",
-        "RUNS",
+        "IN_RACK",
+        "IN_SECTION",
+        "LOCATED_IN",
         "USED_BY"
       ],
       "narrative": {
@@ -2729,7 +2758,7 @@
         "kpiValue": "6 layers",
         "kpiLabel": "SLA Impact in 2.1 ms"
       },
-      "cypherQuery": "MATCH p = (r:Rack {id: 'RACK-04'})<-[:IN_RACK]-(:Server)<-[:INSTALLED_ON]-(:Software)<-[:RUNS]-(:Service)-[:USED_BY*1..3]->(c:Customer)\nRETURN p\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Identify a complete service chain of a particular software\n// Match a complete service chain\nMATCH path=(:Rack)<-[:IN_RACK]-(:Section)<-[:IN_SECTION]-(:Datacenter)<-[:LOCATED_IN]-(:Server)<-[:INSTALLED_ON]-(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;\n",
       "sqlContrast": {
         "joinCount": 8,
         "estimatedSqlMs": 9600,
@@ -2776,18 +2805,19 @@
       ],
       "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/iam/access-and-authorization/effective-access-analysis/",
       "labels": [
-        "Identity",
-        "Group",
-        "Role",
         "Entitlement",
-        "Resource"
+        "Group",
+        "Identity",
+        "Resource",
+        "Role"
       ],
       "relationships": [
-        "MEMBER_OF",
+        "APPLIES_TO",
         "GRANTS_ROLE",
-        "ASSIGNED_ROLE",
-        "GRANTS",
-        "APPLIES_TO"
+        "HAS_ROLE",
+        "INCLUDES",
+        "MEMBER_OF",
+        "NESTED_IN"
       ],
       "rbacPersonas": [
         {
@@ -2814,7 +2844,7 @@
         "kpiValue": "1.9 ms",
         "kpiLabel": "5-Hop Access Proof"
       },
-      "cypherQuery": "MATCH p = SHORTEST 1 (i:Identity {id: 'bob'})\n          -[:MEMBER_OF|GRANTS_ROLE|ASSIGNED_ROLE|GRANTS*1..6]->(e:Entitlement {action: 'edit'})\n          -[:APPLIES_TO]->(r:Resource {id: 'doc-vendor-contracts'})\nRETURN p, [n IN nodes(p) | coalesce(n.name, n.id, n.action)] AS accessPath\n",
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Shortest explanation path\nMATCH path = SHORTEST 1 (i:Identity {id:\"bob\"})-->{1,}(e:Entitlement {action:\"edit\"})-[:APPLIES_TO]->(r:Resource {id:\"doc-vendor-contracts\"})\nRETURN path\n",
       "sqlContrast": {
         "joinCount": 7,
         "estimatedSqlMs": 11200,

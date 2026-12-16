@@ -48,12 +48,16 @@ OPTIONAL MATCH (root)-[r:${relList}]-(neighbor)
 RETURN root, r, neighbor
 LIMIT 25`;
 
-  const discoveryCypher = `// 2 · Multi-Hop Discovery — Primary Traversal (${useCase.database})
-${useCase.cypherQuery.trim()}`;
+  const discoveryCypher = useCase.cypherQuery.trim();
 
-  const isTxRing = useCase.id === "transaction-ring";
-  const ahaCypher = isTxRing
-    ? useCase.cypherQuery.trim()
+  const isSignatureAha =
+    useCase.id === "transaction-ring" ||
+    /\bSHORTEST\b/i.test(discoveryCypher) ||
+    /\)\s*[\*\+]|\)\{\d/.test(discoveryCypher) ||
+    /^CYPHER\s+25/m.test(discoveryCypher);
+
+  const ahaCypher = isSignatureAha
+    ? discoveryCypher
     : `// 3 · Aha! Moment — Explainability Critical Path (${graph.explainabilityPath.length - 1} Hops)
 MATCH p = (start:${rootLabel} {id: '${graph.rootId}'})-[:${relList}*1..${Math.max(
         2,

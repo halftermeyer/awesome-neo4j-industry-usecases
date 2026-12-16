@@ -26,14 +26,14 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/deposit-analysis/",
     "labels": [
-      "Customer",
       "Account",
+      "Customer",
       "Transaction"
     ],
     "relationships": [
+      "BENEFITS_TO",
       "HAS_ACCOUNT",
-      "PERFORMS",
-      "BENEFITS_TO"
+      "PERFORMS"
     ],
     "narrative": {
       "tagline": "Spot coordinated deposit flight and liquidity hubs before outflows spike.",
@@ -44,7 +44,7 @@
       "kpiValue": "3 hubs",
       "kpiLabel": "Drive 61% Outflow"
     },
-    "cypherQuery": "MATCH p = (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(dest:Account)\nWHERE coalesce(a.pagerank, 0) > 0.5\nRETURN p ORDER BY tx.amount DESC LIMIT 30\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Consistent High-Value Depositor Identification\n// Find consistent high-value depositors for retention and premium pricing\nMATCH (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.type = \"CASH_DEPOSIT\" \nAND t.timestamp > datetime()-duration('P3M')\n\nWITH c, a, t,\n  CASE \n    WHEN t.timestamp > datetime()-duration('P1M') THEN 'current'\n    ELSE 'prior_two_months' \n  END AS period\n\nWITH c, period, SUM(t.amount) AS total_deposits, COUNT(t) AS transaction_count\nWHERE total_deposits > 0\n\nWITH c, \n  COALESCE(SUM(CASE WHEN period = 'current' THEN total_deposits END), 0) AS current_month,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN total_deposits END), 0) AS prior_two_months,\n  COALESCE(SUM(CASE WHEN period = 'current' THEN transaction_count END), 0) AS current_txn_count,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN transaction_count END), 0) AS prior_txn_count\n\n// Filter for consistent depositors (maintained at least 50% of deposit level)\nWHERE current_month > 0 \nAND prior_two_months > 0\nAND (current_month / prior_two_months) >= 0.5\n\n// Return customer analysis with retention priority scoring\nMATCH (c)-[:HAS_ACCOUNT]->(a:Account)\nRETURN \n    c.customerId,\n    current_month,\n    prior_two_months,\n    current_month + prior_two_months AS total_deposits_3m,\n    current_txn_count + prior_txn_count AS total_transactions,\n    (current_month + prior_two_months) / (current_txn_count + prior_txn_count) AS avg_deposit_size,\n    current_month / prior_two_months AS consistency_ratio,\n    count(DISTINCT a) AS account_count,\n    // Priority score for retention campaigns\n    (current_month + prior_two_months) * (current_month / prior_two_months) AS retention_priority_score\nORDER BY retention_priority_score DESC\n",
     "gdsQuery": "gds.louvain.stream(G, relationship_weight_property=\"totalAmount\")\n",
     "sqlContrast": {
       "joinCount": 5,

@@ -29,18 +29,25 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/insurance/claims-fraud/",
     "labels": [
-      "Claimant",
+      "Address",
+      "Attorney",
       "Claim",
-      "Vehicle",
+      "Claimant",
       "MedicalProfessional",
-      "BodyShop"
+      "Phone",
+      "RepairShop",
+      "Vehicle"
     ],
     "relationships": [
-      "HAS_CLAIM",
-      "OWNS",
-      "INVOLVED_IN",
+      "DRIVER_IN",
+      "INVOLVED_VEHICLE",
+      "LIVES_AT",
+      "PASSENGER_IN",
+      "REPAIRED_AT",
+      "REPRESENTED_BY",
       "TREATED_BY",
-      "REPAIRED_AT"
+      "USES_PHONE",
+      "WITNESS_IN"
     ],
     "rbacPersonas": [
       {
@@ -67,7 +74,7 @@
       "kpiValue": "$312K",
       "kpiLabel": "Staged Ring Exposed"
     },
-    "cypherQuery": "MATCH p = (cl:Claimant)-[:HAS_CLAIM]->(c:Claim)<-[:INVOLVED_IN]-(v:Vehicle),\n      p2 = (cl)-[:TREATED_BY]->(m:MedicalProfessional)\nWHERE coalesce(m.betweenness, 0) > 10.0 OR c.amount > 25000\nRETURN p, p2, m.name AS provider, c.amount AS claimAmount\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.5. Weakly Connected Components\n// First identify the components\nCALL gds.wcc.stream('fraud-graph')\nYIELD nodeId, componentId\nWITH gds.util.asNode(nodeId) as node, componentId\n// Group by component and collect node information\nWITH componentId,\n     collect(DISTINCT labels(node)[0]) as nodeTypes,\n     count(*) as componentSize,\n     collect(DISTINCT \n        CASE labels(node)[0]\n            WHEN 'Claimant' THEN node.name\n            WHEN 'MedicalProfessional' THEN node.name\n            WHEN 'Claim' THEN node.claimID\n            WHEN 'Vehicle' THEN node.VIN\n            ELSE null\n        END\n     ) as entities\n// Filter out null values and return meaningful information\nWITH componentId,\n     componentSize,\n     nodeTypes,\n     [x IN entities WHERE x IS NOT NULL] as connectedEntities\nRETURN \n    componentId,\n    componentSize as size,\n    nodeTypes as types,\n    connectedEntities as entities\nORDER BY size DESC\nLIMIT 10;\n",
     "gdsQuery": "gds.louvain.stream(G) # + gds.betweenness.stream(G) on pooled Aura Graph Analytics\n",
     "sqlContrast": {
       "joinCount": 6,

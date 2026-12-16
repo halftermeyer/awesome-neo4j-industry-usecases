@@ -29,18 +29,18 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/ieee-cis-fraud-graphs/",
     "labels": [
-      "Transaction",
+      "Address",
       "Card",
       "Device",
       "Email",
-      "Address",
-      "Identity"
+      "Identity",
+      "Transaction"
     ],
     "relationships": [
-      "USED_CARD",
       "FROM_DEVICE",
+      "HAS_ADDRESS",
       "HAS_EMAIL",
-      "HAS_ADDRESS"
+      "USED_CARD"
     ],
     "narrative": {
       "tagline": "Supercharge fraud ML classifiers with serverless FastRP graph embeddings.",
@@ -51,7 +51,7 @@
       "kpiValue": "+19% AUC",
       "kpiLabel": "Graph-ML Lift"
     },
-    "cypherQuery": "MATCH p = (c:Card)<-[:USED_CARD]-(tx:Transaction)-[:FROM_DEVICE]->(d:Device)\nWHERE tx.isFraud = true OR coalesce(d.pagerank, 0) > 0.7\nRETURN p LIMIT 35\n",
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (c:Card)<-[:USED_CARD]-(tx:Transaction)-[:FROM_DEVICE]->(d:Device)\nWHERE tx.isFraud = true OR coalesce(d.pagerank, 0) > 0.7\nRETURN p LIMIT 35\n",
     "gdsQuery": "gds.fast_rp.stream(G, embedding_dimension=64, result_as_vector=True)\n",
     "sqlContrast": {
       "joinCount": 6,

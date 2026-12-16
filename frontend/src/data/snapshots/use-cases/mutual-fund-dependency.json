@@ -38,7 +38,7 @@
       "kpiValue": "23.4%",
       "kpiLabel": "Hidden Overlap Found"
     },
-    "cypherQuery": "MATCH p = (f:Fund)-[:HOLDINGS|INVESTED_IN*1..4]->(s:Stock {ticker: 'NVDA'})\nRETURN p, f.name AS fund, s.ticker AS stock, length(p) AS hops\nORDER BY hops ASC LIMIT 25\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Show all funds that have a 100% overlap in stocks\n// Return fund with 100% overlap of stocks\nMATCH path = (f1:Fund)-[:HOLDINGS]->(:Holdings)-[i1:INVESTED_IN]->(:Stock)<-[i2:INVESTED_IN]-(:Holdings)<-[:HOLDINGS]-(f2:Fund)\nWHERE ID(f1) > ID(f2)\nWITH f1, f2, COUNT(i1) AS fund1Count, COUNT(i2) AS fund2Count\nWHERE fund1Count = fund2Count\nRETURN f1.name AS fund1Name, fund1Count, fund2Count, f2.name AS fund2Name\n",
     "sqlContrast": {
       "joinCount": 4,
       "estimatedSqlMs": 1850,

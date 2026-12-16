@@ -23,18 +23,19 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/iam/access-and-authorization/effective-access-analysis/",
     "labels": [
-      "Identity",
-      "Group",
-      "Role",
       "Entitlement",
-      "Resource"
+      "Group",
+      "Identity",
+      "Resource",
+      "Role"
     ],
     "relationships": [
-      "MEMBER_OF",
+      "APPLIES_TO",
       "GRANTS_ROLE",
-      "ASSIGNED_ROLE",
-      "GRANTS",
-      "APPLIES_TO"
+      "HAS_ROLE",
+      "INCLUDES",
+      "MEMBER_OF",
+      "NESTED_IN"
     ],
     "rbacPersonas": [
       {
@@ -61,7 +62,7 @@
       "kpiValue": "1.9 ms",
       "kpiLabel": "5-Hop Access Proof"
     },
-    "cypherQuery": "MATCH p = SHORTEST 1 (i:Identity {id: 'bob'})\n          -[:MEMBER_OF|GRANTS_ROLE|ASSIGNED_ROLE|GRANTS*1..6]->(e:Entitlement {action: 'edit'})\n          -[:APPLIES_TO]->(r:Resource {id: 'doc-vendor-contracts'})\nRETURN p, [n IN nodes(p) | coalesce(n.name, n.id, n.action)] AS accessPath\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Shortest explanation path\nMATCH path = SHORTEST 1 (i:Identity {id:\"bob\"})-->{1,}(e:Entitlement {action:\"edit\"})-[:APPLIES_TO]->(r:Resource {id:\"doc-vendor-contracts\"})\nRETURN path\n",
     "sqlContrast": {
       "joinCount": 7,
       "estimatedSqlMs": 11200,
@@ -225,7 +226,8 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "scope": "Production Finance"
+        "scope": "Production Finance",
+        "action": "edit"
       },
       "hop": 5,
       "x": 228.6,
@@ -242,7 +244,8 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "scope": "Public Wiki"
+        "scope": "Public Wiki",
+        "action": "read"
       },
       "hop": 3,
       "x": 294.2,
@@ -387,7 +390,7 @@
       "id": "e6",
       "source": "ent_write",
       "target": "res_erp",
-      "type": "ACCESSES",
+      "type": "APPLIES_TO",
       "properties": {
         "permission": "WRITE"
       },
@@ -398,7 +401,7 @@
       "id": "e7",
       "source": "ent_write",
       "target": "res_ma",
-      "type": "ACCESSES",
+      "type": "APPLIES_TO",
       "properties": {
         "permission": "READ+EXPORT"
       },
@@ -427,7 +430,7 @@
       "id": "e10",
       "source": "ent_read",
       "target": "res_wiki",
-      "type": "ACCESSES",
+      "type": "APPLIES_TO",
       "properties": {
         "permission": "READ"
       },
@@ -438,7 +441,7 @@
       "id": "e11",
       "source": "ent_read",
       "target": "res_sandbox",
-      "type": "ACCESSES",
+      "type": "APPLIES_TO",
       "properties": {
         "permission": "READ"
       },

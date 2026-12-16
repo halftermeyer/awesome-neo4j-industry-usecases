@@ -28,21 +28,25 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/medical-care/patient-journey/",
     "labels": [
-      "Patient",
-      "Encounter",
+      "ClinicalTrial",
       "Condition",
-      "Drug",
-      "Observation",
+      "Encounter",
+      "LabResult",
+      "Medication",
+      "Patient",
       "Provider",
-      "Speciality"
+      "SDOH"
     ],
     "relationships": [
-      "HAS_ENCOUNTER",
-      "NEXT",
-      "DIAGNOSED",
-      "PRESCRIBED",
       "ATTENDED_BY",
-      "HAS_SPECIALITY"
+      "DIAGNOSED",
+      "ELIGIBLE_FOR",
+      "HAS_BARRIER",
+      "HAS_ENCOUNTER",
+      "NEXT_ENCOUNTER",
+      "PRESCRIBED",
+      "PRODUCED_LAB",
+      "SIMILAR_TRAJECTORY"
     ],
     "rbacPersonas": [
       {
@@ -69,7 +73,7 @@
       "kpiValue": "-28%",
       "kpiLabel": "Readmission Gap Found"
     },
-    "cypherQuery": "MATCH p = (pt:Patient {id: 'PAT-402'})-[:HAS_ENCOUNTER]->(e1:Encounter)-[:NEXT*1..5]->(eLast:Encounter)\nOPTIONAL MATCH p2 = (eLast)-[:DIAGNOSED|PRESCRIBED|ATTENDED_BY]->(ctx)\nRETURN p, p2, pt.fullName AS patientName, pt.mrn AS mrn, pt.dob AS dob\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Given a Patient and their Condition - what are the comorbidities of other Patients with the same Condition?\nMATCH \n    (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c:Condition),\n    (c)<-[:DIAGNOSED]-(:Encounter)<-[:HAS_ENCOUNTER]-(other:Patient)-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c2:Condition)\nWHERE c <> c2\nRETURN c2.code AS Code, c2.description AS Description, count(DISTINCT other) AS PatientCount\nORDER BY PatientCount DESC;\n",
     "gdsQuery": "gds.page_rank.stream(G) # Referral hub centrality on pooled AGA\n",
     "sqlContrast": {
       "joinCount": 7,
@@ -128,7 +132,7 @@
     },
     {
       "id": "dx_t2d",
-      "label": "Diagnosis",
+      "label": "Condition",
       "title": "Type 2 Diabetes (ICD-10 E11.9)",
       "role": "entity",
       "risk": 0.62,
@@ -137,6 +141,8 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
+        "code": "E11.9",
+        "description": "Type 2 Diabetes",
         "snomed": "44054006",
         "severity": "Uncontrolled"
       },
@@ -192,7 +198,7 @@
     },
     {
       "id": "dx_ckd",
-      "label": "Diagnosis",
+      "label": "Condition",
       "title": "CKD Stage 3a (ICD-10 N18.31)",
       "role": "alert",
       "risk": 0.89,
@@ -201,12 +207,14 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
+        "code": "N18.31",
+        "description": "CKD Stage 3a",
         "egfr": 52,
         "biomarker": "uACR 142 mg/g"
       },
-      "hop": 2,
-      "x": 282.3,
-      "y": 356.5,
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -226,8 +234,8 @@
         "line": "Cardiorenal Escalation"
       },
       "hop": 2,
-      "x": 433.9,
-      "y": 175.5,
+      "x": 282.3,
+      "y": 356.5,
       "extraLabels": [
         "RegulatedMaterial"
       ]
@@ -248,8 +256,29 @@
         "preventable": true
       },
       "hop": 3,
-      "x": 940.0,
-      "y": 269.5,
+      "x": 669.4,
+      "y": 536.7,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "enc_4",
+      "label": "Encounter",
+      "title": "Cohort Consult (Patient #P-4119)",
+      "role": "entity",
+      "risk": 0.71,
+      "community": 1,
+      "centrality": 0.62,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "setting": "Specialty",
+        "date": "2025-04-12"
+      },
+      "hop": 2,
+      "x": 433.9,
+      "y": 175.5,
       "extraLabels": [
         "ClinicalOrQualityEvent"
       ]
@@ -316,8 +345,8 @@
         "cohort": "T2D Controlled"
       },
       "hop": 3,
-      "x": 484.5,
-      "y": 541.9,
+      "x": 180.0,
+      "y": 410.5,
       "extraLabels": [
         "Actor"
       ]
@@ -354,8 +383,8 @@
         "department": "Endocrinology"
       },
       "hop": 3,
-      "x": 264.3,
-      "y": 185.2,
+      "x": 450.6,
+      "y": 143.3,
       "extraLabels": [
         "Actor"
       ]
@@ -383,7 +412,7 @@
       "id": "e1",
       "source": "pat_01",
       "target": "enc_1",
-      "type": "HAD_ENCOUNTER",
+      "type": "HAS_ENCOUNTER",
       "properties": {
         "day": 0
       },
@@ -394,7 +423,7 @@
       "id": "e2",
       "source": "enc_1",
       "target": "dx_t2d",
-      "type": "DIAGNOSED_WITH",
+      "type": "DIAGNOSED",
       "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
@@ -423,7 +452,7 @@
       "id": "e5",
       "source": "enc_2",
       "target": "dx_ckd",
-      "type": "DIAGNOSED_WITH",
+      "type": "DIAGNOSED",
       "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
@@ -478,17 +507,26 @@
     {
       "id": "e11",
       "source": "pat_02",
+      "target": "enc_4",
+      "type": "HAS_ENCOUNTER",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e11b",
+      "source": "enc_4",
       "target": "dx_t2d",
-      "type": "DIAGNOSED_WITH",
+      "type": "DIAGNOSED",
       "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
       "id": "e12",
-      "source": "pat_02",
+      "source": "enc_4",
       "target": "dx_ckd",
-      "type": "DIAGNOSED_WITH",
+      "type": "DIAGNOSED",
       "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
@@ -517,7 +555,7 @@
       "id": "e15",
       "source": "pat_03",
       "target": "dx_t2d",
-      "type": "DIAGNOSED_WITH",
+      "type": "DIAGNOSED",
       "properties": {},
       "onCriticalPath": false,
       "weight": 1.0

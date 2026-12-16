@@ -21,20 +21,20 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/it-service-graph/it-service-graph/",
     "labels": [
+      "Customer",
       "Datacenter",
-      "Section",
       "Rack",
+      "Section",
       "Server",
-      "Software",
       "Service",
-      "Customer"
+      "Software"
     ],
     "relationships": [
-      "LOCATED_IN",
-      "IN_SECTION",
-      "IN_RACK",
+      "DELIVERS",
       "INSTALLED_ON",
-      "RUNS",
+      "IN_RACK",
+      "IN_SECTION",
+      "LOCATED_IN",
       "USED_BY"
     ],
     "narrative": {
@@ -46,7 +46,7 @@
       "kpiValue": "6 layers",
       "kpiLabel": "SLA Impact in 2.1 ms"
     },
-    "cypherQuery": "MATCH p = (r:Rack {id: 'RACK-04'})<-[:IN_RACK]-(:Server)<-[:INSTALLED_ON]-(:Software)<-[:RUNS]-(:Service)-[:USED_BY*1..3]->(c:Customer)\nRETURN p\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Identify a complete service chain of a particular software\n// Match a complete service chain\nMATCH path=(:Rack)<-[:IN_RACK]-(:Section)<-[:IN_SECTION]-(:Datacenter)<-[:LOCATED_IN]-(:Server)<-[:INSTALLED_ON]-(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;\n",
     "sqlContrast": {
       "joinCount": 8,
       "estimatedSqlMs": 9600,
@@ -362,9 +362,9 @@
     },
     {
       "id": "it5",
-      "source": "it_svc1",
-      "target": "it_sw1",
-      "type": "RUNS",
+      "source": "it_sw1",
+      "target": "it_svc1",
+      "type": "DELIVERS",
       "properties": {
         "dependency": "hard"
       },
@@ -422,9 +422,9 @@
     },
     {
       "id": "it11",
-      "source": "it_svc2",
-      "target": "it_sw2",
-      "type": "RUNS",
+      "source": "it_sw2",
+      "target": "it_svc2",
+      "type": "DELIVERS",
       "properties": {
         "dependency": "soft"
       },

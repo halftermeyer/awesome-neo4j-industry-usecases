@@ -26,23 +26,27 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/account-takeover-fraud/",
     "labels": [
-      "Customer",
       "Account",
+      "AddExternalAccount",
+      "Authentication",
+      "ChangeEmail",
+      "Customer",
       "Device",
       "IP",
-      "Session",
-      "Authentication",
-      "ChangePhone",
-      "AddExternalAccount",
-      "Transfer"
+      "Location",
+      "Transaction",
+      "Wallet"
     ],
     "relationships": [
-      "HAS_ACCOUNT",
-      "HAS_SESSION",
+      "CASHED_OUT_TO",
+      "CONNECTED_FROM",
       "CONNECTS",
+      "CREDITED_TO",
+      "INITIATED",
+      "LOCATED_IN",
+      "LOGGED_IN_WITH",
       "NEXT",
-      "PERFORMS",
-      "BENEFITS_TO"
+      "OWNS"
     ],
     "rbacPersonas": [
       {
@@ -69,7 +73,7 @@
       "kpiValue": "$48.5K",
       "kpiLabel": "Blocked in 2.4 ms"
     },
-    "cypherQuery": "MATCH p = (d:Device {riskLevel: 'CRITICAL'})<-[:USES_DEVICE]-(s:Session)-[:HAS_EVENT]->(a:Authentication)\n          -[:NEXT*1..5]->(t:Transfer)-[:BENEFITS_TO]->(mule:Account)\nOPTIONAL MATCH (c:Customer)-[:HAS_SESSION]->(s)\nRETURN p, c.name AS victim, c.email AS email, c.phone AS phone, t.amount AS stolenAmount\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Event Velocity Analysis\n// Find sessions with rapid event sequences (multiple events within 30 minutes)\nMATCH (c:Customer)-[:CONNECTS]->(firstEvent)\nWHERE firstEvent:Authentication\nMATCH path = (firstEvent)-[:NEXT*]->(lastEvent)\nWITH c, firstEvent, lastEvent,\n     duration.inSeconds(firstEvent.createdAt, lastEvent.createdAt).seconds AS durationSeconds,\n     length(path) + 1 AS eventCount\nWHERE durationSeconds <= 1800 AND eventCount >= 3\nRETURN c.customerId AS CustomerID,\n       firstEvent.createdAt AS FirstEventTime,\n       lastEvent.createdAt AS LastEventTime,\n       eventCount AS NumberOfEvents,\n       durationSeconds / 60.0 AS DurationMinutes,\n       eventCount / (durationSeconds / 60.0) AS EventsPerMinute\nORDER BY EventsPerMinute DESC\n",
     "sqlContrast": {
       "joinCount": 7,
       "estimatedSqlMs": 6400,
@@ -117,8 +121,8 @@
         "segment": "HNW"
       },
       "hop": 1,
-      "x": 663.2,
-      "y": 206.5,
+      "x": 651.3,
+      "y": 221.9,
       "extraLabels": [
         "Party"
       ]
@@ -139,8 +143,8 @@
         "accountsSeen": 6
       },
       "hop": 1,
-      "x": 785.6,
-      "y": 326.5,
+      "x": 759.6,
+      "y": 328.0,
       "extraLabels": [
         "IdentityCredential"
       ]
@@ -161,8 +165,8 @@
         "velocity1h": 19
       },
       "hop": 2,
-      "x": 835.5,
-      "y": 197.4,
+      "x": 792.0,
+      "y": 219.9,
       "extraLabels": [
         "IdentityCredential"
       ]
@@ -183,8 +187,8 @@
         "timestamp": "02:14:09 UTC"
       },
       "hop": 1,
-      "x": 708.5,
-      "y": 458.4,
+      "x": 691.4,
+      "y": 444.7,
       "extraLabels": [
         "FinancialEvent"
       ]
@@ -205,8 +209,8 @@
         "timestamp": "02:15:41 UTC"
       },
       "hop": 1,
-      "x": 467.5,
-      "y": 459.6,
+      "x": 478.2,
+      "y": 445.8,
       "extraLabels": [
         "FinancialEvent"
       ]
@@ -227,8 +231,8 @@
         "timestamp": "Yesterday"
       },
       "hop": 1,
-      "x": 308.2,
-      "y": 355.1,
+      "x": 337.3,
+      "y": 353.4,
       "extraLabels": [
         "FinancialEvent"
       ]
@@ -249,8 +253,8 @@
         "kycRisk": "High"
       },
       "hop": 2,
-      "x": 846.8,
-      "y": 436.1,
+      "x": 825.3,
+      "y": 390.2,
       "extraLabels": [
         "Party"
       ]
@@ -271,8 +275,8 @@
         "kycRisk": "High"
       },
       "hop": 2,
-      "x": 482.3,
-      "y": 548.9,
+      "x": 624.1,
+      "y": 516.1,
       "extraLabels": [
         "Party"
       ]
@@ -293,8 +297,8 @@
         "status": "ATO Alert"
       },
       "hop": 2,
-      "x": 230.2,
-      "y": 359.6,
+      "x": 352.1,
+      "y": 447.6,
       "extraLabels": [
         "Party"
       ]
@@ -316,8 +320,8 @@
         "segment": "Retail"
       },
       "hop": 3,
-      "x": 1023.4,
-      "y": 254.0,
+      "x": 940.0,
+      "y": 269.5,
       "extraLabels": [
         "Party"
       ]
@@ -339,8 +343,8 @@
         "segment": "Synthetic ID"
       },
       "hop": 3,
-      "x": 693.4,
-      "y": 579.9,
+      "x": 769.3,
+      "y": 507.5,
       "extraLabels": [
         "Party"
       ]
@@ -362,8 +366,8 @@
         "segment": "Synthetic ID"
       },
       "hop": 3,
-      "x": 96.6,
-      "y": 426.0,
+      "x": 324.3,
+      "y": 526.0,
       "extraLabels": [
         "Party"
       ]
@@ -384,8 +388,8 @@
         "label": "High-Risk Exchange"
       },
       "hop": 3,
-      "x": 426.6,
-      "y": 100.1
+      "x": 220.2,
+      "y": 275.5
     },
     {
       "id": "dev_clean",
@@ -403,8 +407,8 @@
         "accountsSeen": 1
       },
       "hop": 1,
-      "x": 426.9,
-      "y": 233.9,
+      "x": 442.2,
+      "y": 246.2,
       "extraLabels": [
         "IdentityCredential"
       ]
@@ -423,8 +427,71 @@
         "usual": true
       },
       "hop": 2,
-      "x": 410.3,
-      "y": 144.6
+      "x": 263.9,
+      "y": 284.0
+    },
+    {
+      "id": "evt_auth1",
+      "label": "Authentication",
+      "title": "Login #AUTH-991 (02:13:51)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 1,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "createdAt": "2026-02-14T02:13:51Z",
+        "mfaBypass": true
+      },
+      "hop": 2,
+      "x": 502.6,
+      "y": 182.2,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "evt_email1",
+      "label": "ChangeEmail",
+      "title": "ChangeEmail (02:14:02)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.8,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "createdAt": "2026-02-14T02:14:02Z",
+        "deltaSec": 11
+      },
+      "hop": 3,
+      "x": 561.3,
+      "y": 109.5,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "evt_ext1",
+      "label": "AddExternalAccount",
+      "title": "AddExternalAccount (02:14:08)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 1,
+      "centrality": 0.83,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "createdAt": "2026-02-14T02:14:08Z",
+        "deltaSec": 6
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     }
   ],
   "edges": [
@@ -434,6 +501,37 @@
       "target": "acct_9941",
       "type": "OWNS",
       "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e1b",
+      "source": "cust_sarah",
+      "target": "evt_auth1",
+      "type": "CONNECTS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e1c",
+      "source": "evt_auth1",
+      "target": "evt_email1",
+      "type": "NEXT",
+      "properties": {
+        "deltaSec": 11
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e1d",
+      "source": "evt_email1",
+      "target": "evt_ext1",
+      "type": "NEXT",
+      "properties": {
+        "deltaSec": 6
+      },
       "onCriticalPath": false,
       "weight": 1.0
     },

@@ -36,7 +36,7 @@
       "kpiValue": "6 quotes",
       "kpiLabel": "In 18 min \u00b7 0 DB Drift"
     },
-    "cypherQuery": "MATCH p = (q1:Quote)-[:NEXT_QUOTE*1..6]->(qLast:Quote)\nOPTIONAL MATCH s = (q1)-[:SIMILARITY]-(qLast)\nRETURN p, s LIMIT 20\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.5. Static Scoring\n// Calculate static Fraud Score\nMATCH path=(a)-[r:SIMILARITY]->(b)\nWHERE a.created_date > datetime() - Duration({days: 1000})\nRETURN sum(r.similarity_score)/COUNT(relationships(path)) AS Similarity,\nCASE\n    WHEN COUNT(relationships(p)) = 0 THEN 'Additional Quote Needs Adding'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) > 70 THEN 'LOW'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) < 70 AND toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) > 50 THEN 'MEDIUM'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) < 50 THEN 'HIGH'\nEND AS Fraud_Level\n",
     "sqlContrast": {
       "joinCount": 5,
       "estimatedSqlMs": 3200,
