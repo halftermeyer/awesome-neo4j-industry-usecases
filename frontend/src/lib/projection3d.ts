@@ -92,9 +92,9 @@ export function project3D(
   const sx = cx + rx * scale;
   const sy = cy + ry * scale;
 
-  // Smooth depth-of-field fog factor (0.28 far -> 1.0 near)
-  const normDepth = (zCam - (cam.distance - 420)) / 920;
-  const fog = Math.max(0.24, Math.min(1.0, 1.08 - normDepth * 0.72));
+  // Gentle depth attenuation (keeps distant nodes crisp like neo4j.com/sitemap/#graph)
+  const normDepth = (zCam - (cam.distance - 420)) / 980;
+  const fog = Math.max(0.48, Math.min(1.0, 1.06 - normDepth * 0.48));
 
   return { sx, sy, zCam, scale, fog, visible: true };
 }
@@ -238,7 +238,7 @@ export function screenDeltaToWorld3D(
   };
 }
 
-/** Draw a true 3D specular-shaded crystal/plasma orb with Fresnel rim and refined volumetric halo. */
+/** Draw a pure additive starlight / soft-bokeh orb of light matching neo4j.com/sitemap/#graph. */
 export function draw3DSphere(
   ctx: CanvasRenderingContext2D,
   sx: number,
@@ -250,54 +250,94 @@ export function draw3DSphere(
   glowBoost = 1.0,
   selected = false
 ): void {
-  if (radius < 1.5) return;
+  if (radius < 1.2 || alpha <= 0.01) return;
   ctx.save();
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = Math.min(1, alpha);
 
-  // Refined volumetric outer plasma bloom (compact so dense graphs stay crisp)
-  const haloR = radius * (1.78 * glowBoost);
-  const halo = ctx.createRadialGradient(sx, sy, radius * 0.25, sx, sy, haloR);
-  halo.addColorStop(0, color);
-  halo.addColorStop(0.42, `${color}48`);
-  halo.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(sx, sy, haloR, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 3D shaded sphere body (upper-left key light -> deep shadow terminator -> Fresnel rim)
-  const specX = sx - radius * 0.34;
-  const specY = sy - radius * 0.34;
-  const body = ctx.createRadialGradient(specX, specY, radius * 0.08, sx, sy, radius);
   if (isLight) {
+    // Crisp high-contrast jewel node for Boardroom Light projector mode
+    const haloR = radius * (1.85 * glowBoost);
+    const halo = ctx.createRadialGradient(sx, sy, radius * 0.3, sx, sy, haloR);
+    halo.addColorStop(0, `${color}55`);
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(sx, sy, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    const body = ctx.createRadialGradient(
+      sx - radius * 0.25,
+      sy - radius * 0.25,
+      radius * 0.08,
+      sx,
+      sy,
+      radius
+    );
     body.addColorStop(0, "#ffffff");
-    body.addColorStop(0.32, color);
-    body.addColorStop(0.85, "#1e293b");
+    body.addColorStop(0.35, color);
     body.addColorStop(1, color);
-  } else {
-    body.addColorStop(0, "#ffffff");
-    body.addColorStop(0.26, color);
-    body.addColorStop(0.76, "#07142b");
-    body.addColorStop(1, color);
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (selected) {
+      ctx.strokeStyle = "#0b162e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, radius + 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
   }
 
-  ctx.fillStyle = body;
+  // Nocturnal cosmic mode: pure additive bloom — white-hot core fading seamlessly into colored starlight
+  ctx.globalCompositeOperation = "lighter";
+
+  // 1. Wide soft bokeh outer nebula halo
+  const outerR = radius * (3.1 * glowBoost);
+  const outer = ctx.createRadialGradient(sx, sy, 0, sx, sy, outerR);
+  outer.addColorStop(0, `${color}99`);
+  outer.addColorStop(0.28, `${color}48`);
+  outer.addColorStop(0.62, `${color}16`);
+  outer.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = outer;
   ctx.beginPath();
-  ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+  ctx.arc(sx, sy, outerR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Crisp Fresnel rim ring
-  ctx.strokeStyle = selected ? "#ffffff" : color;
-  ctx.lineWidth = selected ? 2.4 : Math.max(1.1, radius * 0.11);
+  // 2. Luminous saturated orb body (no dark outline, no hard plastic edge)
+  const midR = radius * 1.25;
+  const mid = ctx.createRadialGradient(sx, sy, 0, sx, sy, midR);
+  mid.addColorStop(0, "#ffffff");
+  mid.addColorStop(0.32, `${color}ee`);
+  mid.addColorStop(0.75, `${color}66`);
+  mid.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = mid;
   ctx.beginPath();
-  ctx.arc(sx, sy, radius, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Tiny crisp specular catchlight dot
-  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-  ctx.beginPath();
-  ctx.arc(sx - radius * 0.32, sy - radius * 0.32, Math.max(1.4, radius * 0.2), 0, Math.PI * 2);
+  ctx.arc(sx, sy, midR, 0, Math.PI * 2);
   ctx.fill();
+
+  // 3. Pure white-hot pinpoint star core
+  const coreR = Math.max(1.5, radius * (selected ? 0.62 : 0.46));
+  const core = ctx.createRadialGradient(sx, sy, 0, sx, sy, coreR);
+  core.addColorStop(0, "#ffffff");
+  core.addColorStop(0.6, "rgba(255,255,255,0.85)");
+  core.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(sx, sy, coreR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle crisp halo ring only when explicitly selected or hovered
+  if (selected) {
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(sx, sy, radius * 1.65, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   ctx.restore();
 }

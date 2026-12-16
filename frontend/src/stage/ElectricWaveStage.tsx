@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { buildLabelColorMap } from "../lib/labelColors";
 import {
   createOrbitCamera,
-  draw3DFloorGrid,
   draw3DOrbitalRing,
   draw3DSphere,
   eval3DArc,
@@ -12,12 +11,14 @@ import {
   type ProjectedPoint,
   type Vec3,
 } from "../lib/projection3d";
+import type { QueryTriggerId } from "../lib/scenarioQueries";
 import type { GraphNode, UseCaseGraphPayload } from "../types/demo";
 
 interface ElectricWaveStageProps {
   graph: UseCaseGraphPayload;
   theme: "nocturnal" | "boardroom";
   industryColor: string;
+  activeBeat: QueryTriggerId;
   speedMode: "story" | "lightning";
   xrayMode: boolean;
   whatIfActive: boolean;
@@ -206,6 +207,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
   graph,
   theme,
   industryColor,
+  activeBeat,
   speedMode,
   xrayMode,
   whatIfActive,
@@ -269,6 +271,28 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
   const whatIfSet = useMemo(() => new Set(graph.whatIf?.affectedNodeIds || []), [graph]);
   const explainSet = useMemo(() => new Set(graph.explainabilityPath || []), [graph]);
 
+  // Sequential step index along explainabilityPath for deterministic Aha! wave choreography
+  const explainIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    (graph.explainabilityPath || []).forEach((id, idx) => {
+      if (!map.has(id)) map.set(id, idx);
+    });
+    return map;
+  }, [graph]);
+
+  // Map consecutive explainabilityPath edges (source->target or target->source) to their exact wave step
+  const explainEdgeStepMap = useMemo(() => {
+    const map = new Map<string, { step: number; forward: boolean }>();
+    const path = graph.explainabilityPath || [];
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i];
+      const b = path[i + 1];
+      map.set(`${a}->${b}`, { step: i, forward: true });
+      map.set(`${b}->${a}`, { step: i, forward: false });
+    }
+    return map;
+  }, [graph]);
+
   // Smooth 3D fly-in choreography on use case switch
   useEffect(() => {
     waveStartRef.current = performance.now();
@@ -281,7 +305,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
 
   useEffect(() => {
     waveStartRef.current = performance.now();
-  }, [waveTrigger, speedMode]);
+  }, [waveTrigger, speedMode, activeBeat]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -290,6 +314,19 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
     if (!ctx) return;
 
     let rafId = 0;
+
+    // Subtle cosmic starfield for neo4j.com/sitemap/#graph atmosphere
+    const stageStars = Array.from({ length: 110 }, (_, i) => {
+      const theta = i * 2.39996;
+      const u = ((i * 0.6180339) % 1) * 2 - 1;
+      const r = 680 + (i % 5) * 130;
+      const s = Math.sqrt(1 - u * u);
+      return {
+        pos: { x: r * s * Math.cos(theta), y: r * u * 0.72, z: r * s * Math.sin(theta) },
+        size: 0.7 + (i % 3) * 0.45,
+        phase: i * 0.8,
+      };
+    });
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -328,43 +365,39 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
       }
       stepOrbitCamera(cam, 0.11);
 
-      const hopRate = speedMode === "lightning" ? 7.5 : 1.35;
+      const isAhaMode = activeBeat === "aha" && explainIndexMap.size >= 2;
+      const hopRate = speedMode === "lightning" ? 7.5 : isAhaMode ? 1.55 : 1.35;
       const elapsedSec = Math.max(0, (now - waveStartRef.current) / 1000);
       const waveFront = elapsedSec * hopRate;
 
       ctx.clearRect(0, 0, w, h);
 
-      // 1. 3D Perspective Holographic Floor Grid
-      const floorY = 190;
-      draw3DFloorGrid(ctx, cam, cx, cy, floorY, 390, 97.5, isLight);
+      // Subtle multi-hue cosmic starfield matching neo4j.com/sitemap/#graph
+      if (!isLight) {
+        const starColors = ["180,218,255", "255,215,150", "160,240,215", "210,225,255"];
+        for (let si = 0; si < stageStars.length; si++) {
+          const s = stageStars[si];
+          const p = project3D(s.pos, cam, cx, cy);
+          if (!p.visible) continue;
+          const twinkle = 0.12 + 0.15 * Math.sin(t * 0.85 + s.phase);
+          ctx.fillStyle = `rgba(${starColors[si % starColors.length]}, ${(twinkle * p.fog).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, Math.max(0.5, s.size * p.scale * 0.9), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
-      // 2. Concentric 3D Hop Rings + Expanding Geodesic Shockwave
+      // Subtle expanding shockwave pulse only at the root on wave start
       const rootPos = posMap.get(activeRootId) || { x: 0, y: 0, z: 0 };
-      for (let r = 1; r <= maxHop; r++) {
-        draw3DOrbitalRing(
-          ctx,
-          cam,
-          cx,
-          cy,
-          { x: 0, y: floorY - 1, z: 0 },
-          85 + r * 72,
-          0,
-          0,
-          isLight ? "#0284c7" : "#5dd8ff",
-          0.09,
-          1
-        );
+      if (!isAhaMode && waveFront <= maxHop + 1.1 && !reducedMotion) {
+        const waveR = Math.max(12, waveFront * 82);
+        const alpha = Math.max(0, 0.28 * (1 - waveFront / (maxHop + 1.2)));
+        draw3DOrbitalRing(ctx, cam, cx, cy, rootPos, waveR, 0, 0, "#5dd8ff", alpha, 1.4);
       }
 
-      if (waveFront <= maxHop + 1.5 && !reducedMotion) {
-        const waveR = Math.max(12, waveFront * 86);
-        const alpha = Math.max(0, 0.42 * (1 - waveFront / (maxHop + 1.6)));
-        draw3DOrbitalRing(ctx, cam, cx, cy, rootPos, waveR, 0, 0, "#5dd8ff", alpha, 1.8);
-        draw3DOrbitalRing(ctx, cam, cx, cy, rootPos, waveR, Math.PI / 2, 0.35, "#4fe39a", alpha * 0.55, 1.2);
-      }
-
-      // Spotlight focus set
-      const focusId = selectedNodeId || hoveredIdRef.current;
+      // Hover / manual selection spotlight (NEVER suppresses active Aha! critical-path wave)
+      const hoverId = hoveredIdRef.current;
+      const focusId = hoverId || (!isAhaMode ? selectedNodeId : null);
       const litSet = new Set<string>();
       if (focusId) {
         litSet.add(focusId);
@@ -374,7 +407,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         }
       }
 
-      // Pre-project all nodes with refined, crisp ~45% smaller radii
+      // Pre-project all nodes with crisp sitemap-style radii
       const projMap = new Map<string, ProjectedPoint>();
       const projectedList: Array<{ node: GraphNode; proj: ProjectedPoint; radius: number }> = [];
       for (const n of graph.nodes) {
@@ -384,8 +417,8 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         if (proj.visible) {
           const isRoot = n.id === activeRootId;
           const baseR =
-            (isRoot ? 11 : n.role === "alert" ? 9.5 : 8) +
-            (gdsActive ? n.centrality * 4.5 : 0);
+            (isRoot ? 10.5 : n.role === "alert" ? 9 : 7.5) +
+            (gdsActive ? n.centrality * 4.2 : 0);
           projectedList.push({
             node: n,
             proj,
@@ -394,7 +427,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         }
       }
 
-      // 3. Draw Curved 3D Plasma Arcs & Traveling Electric Wave Bolts
+      // 3. Draw Razor-Sharp Filaments & High-Contrast Electric Wave Bolts
       for (const e of graph.edges) {
         const src = nodeMap.get(e.source);
         const tgt = nodeMap.get(e.target);
@@ -406,27 +439,59 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         if (!p3S || !p3T || !prS?.visible || !prT?.visible) continue;
 
         const prunedEdge = Boolean(src.prunedByRbac || tgt.prunedByRbac);
-        const hS = hopMap.get(src.id) ?? 0;
-        const hT = hopMap.get(tgt.id) ?? 0;
-        const from3 = hS <= hT ? p3S : p3T;
-        const to3 = hS <= hT ? p3T : p3S;
-        const startHop = Math.min(hS, hT);
-        const edgeProg = Math.max(0, Math.min(1, waveFront - startHop));
-
+        const pathEntry = explainEdgeStepMap.get(`${src.id}->${tgt.id}`);
         const isExplainEdge =
-          e.onCriticalPath || (explainSet.has(src.id) && explainSet.has(tgt.id));
+          Boolean(pathEntry) ||
+          Boolean(e.onCriticalPath) ||
+          (explainSet.has(src.id) && explainSet.has(tgt.id));
         const isWhatIfEdge = whatIfActive && whatIfSet.has(src.id) && whatIfSet.has(tgt.id);
+
+        // Determine traversal direction and wave progress along this edge
+        let from3: Vec3;
+        let to3: Vec3;
+        let startStep: number;
+        let edgeProg: number;
+
+        if (isAhaMode) {
+          if (pathEntry) {
+            from3 = pathEntry.forward ? p3S : p3T;
+            to3 = pathEntry.forward ? p3T : p3S;
+            startStep = pathEntry.step;
+            edgeProg = Math.max(0, Math.min(1, waveFront - startStep));
+          } else if (isExplainEdge) {
+            const idxS = explainIndexMap.get(src.id) ?? hopMap.get(src.id) ?? 0;
+            const idxT = explainIndexMap.get(tgt.id) ?? hopMap.get(tgt.id) ?? 0;
+            from3 = idxS <= idxT ? p3S : p3T;
+            to3 = idxS <= idxT ? p3T : p3S;
+            startStep = Math.min(idxS, idxT);
+            edgeProg = Math.max(0, Math.min(1, waveFront - startStep));
+          } else {
+            // Non-path background edge during Aha! beat stays softly dimmed so the critical path pops
+            from3 = p3S;
+            to3 = p3T;
+            startStep = 99;
+            edgeProg = 0;
+          }
+        } else {
+          const hS = hopMap.get(src.id) ?? 0;
+          const hT = hopMap.get(tgt.id) ?? 0;
+          from3 = hS <= hT ? p3S : p3T;
+          to3 = hS <= hT ? p3T : p3S;
+          startStep = Math.min(hS, hT);
+          edgeProg = Math.max(0, Math.min(1, waveFront - startStep));
+        }
+
         const isSpotlight = !focusId || (litSet.has(src.id) && litSet.has(tgt.id));
         const avgFog = (prS.fog + prT.fog) * 0.5;
-        const archH = isExplainEdge ? 38 : 18;
+        const archH = isExplainEdge ? 22 : 12;
 
         if (prunedEdge) {
           ctx.save();
-          ctx.strokeStyle = "rgba(255, 77, 94, 0.28)";
+          ctx.strokeStyle = "rgba(255, 77, 94, 0.32)";
           ctx.setLineDash([4, 6]);
-          ctx.lineWidth = 1.1;
+          ctx.lineWidth = 1.0;
           ctx.beginPath();
-          const mid = project3D(eval3DArc(from3, to3, 14, 0.5), cam, cx, cy);
+          const mid = project3D(eval3DArc(from3, to3, 10, 0.5), cam, cx, cy);
           ctx.moveTo(prS.sx, prS.sy);
           ctx.quadraticCurveTo(mid.sx, mid.sy, prT.sx, prT.sy);
           ctx.stroke();
@@ -434,11 +499,21 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           continue;
         }
 
-        // Base subtle edge
+        // Base hair-thin additive filament
         ctx.save();
-        ctx.globalAlpha = (xrayMode ? 0.8 : isSpotlight ? 0.34 : 0.08) * avgFog;
-        ctx.strokeStyle = isLight ? "#64748b" : "#7cb2e8";
-        ctx.lineWidth = 1.1;
+        if (!isLight) ctx.globalCompositeOperation = "lighter";
+        const baseEdgeAlpha = isAhaMode
+          ? isExplainEdge
+            ? 0.24
+            : 0.14
+          : xrayMode
+          ? 0.6
+          : isSpotlight
+          ? 0.3
+          : 0.08;
+        ctx.globalAlpha = baseEdgeAlpha * avgFog;
+        ctx.strokeStyle = isLight ? "#64748b" : "#93c5fd";
+        ctx.lineWidth = 0.85;
         ctx.beginPath();
         const midBase = project3D(eval3DArc(from3, to3, archH, 0.5), cam, cx, cy);
         const pFrom = project3D(from3, cam, cx, cy);
@@ -448,66 +523,118 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         ctx.stroke();
         ctx.restore();
 
-        // Energized 3D Plasma Arc
+        // Energized Electric Wave Beam — explicitly turns ON full visibility (alpha = 1.0) once traversed!
         if (edgeProg > 0) {
+          const isPathHighlight = isExplainEdge || isWhatIfEdge;
           const strokeColor = isWhatIfEdge
             ? "#ff4d5e"
+            : isAhaMode && isExplainEdge
+            ? "#ffd36b"
             : isExplainEdge
             ? "#4fe39a"
             : industryColor;
 
+          // Never crush traversed path visibility under focusId/fog!
+          const beamAlpha =
+            isAhaMode && isExplainEdge
+              ? 1.0
+              : isWhatIfEdge
+              ? 1.0
+              : isSpotlight
+              ? isPathHighlight
+                ? 0.96
+                : 0.72 * avgFog
+              : 0.2;
+
+          const steps = 16;
+          const tracePath = () => {
+            ctx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+              const u = (i / steps) * edgeProg;
+              const pp = project3D(eval3DArc(from3, to3, archH, u), cam, cx, cy);
+              if (i === 0) ctx.moveTo(pp.sx, pp.sy);
+              else ctx.lineTo(pp.sx, pp.sy);
+            }
+          };
+
           ctx.save();
           if (!isLight) ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha =
-            (isSpotlight ? (isExplainEdge || isWhatIfEdge ? 0.92 : 0.6) : 0.14) * avgFog;
+
+          // Outer luminous plasma bloom for path / traveling edges
+          if (isPathHighlight || edgeProg < 0.99) {
+            ctx.globalAlpha = beamAlpha * (isAhaMode ? 0.42 : 0.28);
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = (isAhaMode ? 6.5 : 4.8) * Math.max(0.75, (prS.scale + prT.scale) * 0.5);
+            ctx.lineCap = "round";
+            tracePath();
+            ctx.stroke();
+          }
+
+          // Razor-sharp vivid core beam
+          ctx.globalAlpha = beamAlpha;
           ctx.strokeStyle = strokeColor;
           ctx.lineWidth =
-            (isWhatIfEdge ? 2.6 : isExplainEdge ? 2.3 : 1.5) *
-            Math.max(0.7, (prS.scale + prT.scale) * 0.5);
-
-          const steps = 14;
-          ctx.beginPath();
-          for (let i = 0; i <= steps; i++) {
-            const u = (i / steps) * edgeProg;
-            const pp = project3D(eval3DArc(from3, to3, archH, u), cam, cx, cy);
-            if (i === 0) ctx.moveTo(pp.sx, pp.sy);
-            else ctx.lineTo(pp.sx, pp.sy);
-          }
+            (isWhatIfEdge ? 2.8 : isAhaMode && isExplainEdge ? 2.8 : isExplainEdge ? 2.2 : 1.5) *
+            Math.max(0.75, (prS.scale + prT.scale) * 0.5);
+          ctx.lineCap = "round";
+          tracePath();
           ctx.stroke();
 
+          // White-hot traveling plasma head while wave is crossing this edge
           if (edgeProg < 0.99) {
             const head = project3D(eval3DArc(from3, to3, archH, edgeProg), cam, cx, cy);
             if (head.visible) {
+              const boltR = Math.max(3.5, 5.5 * head.scale);
+              const boltGrad = ctx.createRadialGradient(head.sx, head.sy, 0.5, head.sx, head.sy, boltR * 2.4);
+              boltGrad.addColorStop(0, "#ffffff");
+              boltGrad.addColorStop(0.4, strokeColor);
+              boltGrad.addColorStop(1, "rgba(0,0,0,0)");
+              ctx.globalAlpha = 1.0;
+              ctx.fillStyle = boltGrad;
+              ctx.beginPath();
+              ctx.arc(head.sx, head.sy, boltR * 2.4, 0, Math.PI * 2);
+              ctx.fill();
+
               ctx.fillStyle = "#ffffff";
               ctx.beginPath();
-              ctx.arc(head.sx, head.sy, Math.max(2, 3.2 * head.scale), 0, Math.PI * 2);
+              ctx.arc(head.sx, head.sy, Math.max(2.2, 3.4 * head.scale), 0, Math.PI * 2);
               ctx.fill();
             }
           }
 
-          if (edgeProg >= 0.99 && (isExplainEdge || isWhatIfEdge) && !reducedMotion) {
-            const p = (t * 0.6 + startHop * 0.23) % 1;
+          // Sustained flowing pulse beads along illuminated critical/what-if path
+          if (edgeProg >= 0.99 && isPathHighlight && !reducedMotion) {
+            const p = (t * 0.72 + startStep * 0.21) % 1;
             const pp = project3D(eval3DArc(from3, to3, archH, p), cam, cx, cy);
             if (pp.visible) {
-              ctx.fillStyle = isWhatIfEdge ? "#ffd5da" : "#e3fff1";
+              ctx.globalAlpha = 0.95;
+              ctx.fillStyle = "#ffffff";
               ctx.beginPath();
-              ctx.arc(pp.sx, pp.sy, Math.max(1.8, 2.8 * pp.scale), 0, Math.PI * 2);
+              ctx.arc(pp.sx, pp.sy, Math.max(2.2, 3.1 * pp.scale), 0, Math.PI * 2);
               ctx.fill();
             }
           }
           ctx.restore();
         }
 
-        if (xrayMode || (focusId && isSpotlight && (src.id === focusId || tgt.id === focusId))) {
+        // Edge relationship labels on X-Ray, hover neighborhood, or lit Aha! path
+        const showEdgeLabel =
+          xrayMode ||
+          (isAhaMode && isExplainEdge && edgeProg >= 0.85) ||
+          (focusId && isSpotlight && (src.id === focusId || tgt.id === focusId));
+        if (showEdgeLabel) {
           const apex = project3D(eval3DArc(from3, to3, archH, 0.5), cam, cx, cy);
           if (apex.visible) {
             ctx.save();
-            ctx.globalAlpha = apex.fog;
+            ctx.globalAlpha = isAhaMode && isExplainEdge ? 0.95 : apex.fog;
             ctx.font = '600 9px "Fira Code", monospace';
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillStyle = isLight ? "#0f172a" : "#a8dcff";
-            ctx.fillText(e.type, apex.sx, apex.sy - 5);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(4,8,18,0.88)";
+            ctx.strokeText(e.type, apex.sx, apex.sy - 6);
+            ctx.fillStyle = isAhaMode && isExplainEdge ? "#ffd36b" : isLight ? "#0f172a" : "#a8dcff";
+            ctx.fillText(e.type, apex.sx, apex.sy - 6);
             ctx.restore();
           }
         }
@@ -520,9 +647,13 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
       for (const item of projectedList) {
         const { node: n, proj, radius } = item;
         const p3 = posMap.get(n.id) || { x: 0, y: 0, z: 0 };
-        const hop = hopMap.get(n.id) ?? 0;
-        const activated = waveFront >= hop;
-        const justHit = waveFront >= hop && waveFront < hop + 0.85;
+        const isPathNode = explainIndexMap.has(n.id) || Boolean(n.onCriticalPath);
+        const stepIdx = isAhaMode
+          ? explainIndexMap.get(n.id) ?? (n.onCriticalPath ? hopMap.get(n.id) ?? 0 : 99)
+          : hopMap.get(n.id) ?? 0;
+
+        const activated = isAhaMode ? isPathNode && waveFront >= stepIdx : waveFront >= stepIdx;
+        const justHit = activated && waveFront >= stepIdx && waveFront < stepIdx + 0.85;
         const isRoot = n.id === activeRootId;
         const isSelected = n.id === selectedNodeId;
         const isHover = n.id === hoveredIdRef.current;
@@ -537,36 +668,6 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         const nodeColor = gdsActive
           ? COMMUNITY_PALETTE[n.community % COMMUNITY_PALETTE.length]
           : labelColor;
-
-        // Subtle vertical drop-line to 3D floor plane
-        if (!isPruned && (isRoot || n.onCriticalPath || isSelected || isDragged)) {
-          const floorPt = project3D({ x: p3.x, y: floorY, z: p3.z }, cam, cx, cy);
-          if (floorPt.visible) {
-            ctx.save();
-            ctx.strokeStyle = nodeColor;
-            ctx.globalAlpha = (isSpotlight ? 0.2 : 0.05) * proj.fog;
-            ctx.setLineDash([2, 4]);
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(proj.sx, proj.sy + radius);
-            ctx.lineTo(floorPt.sx, floorPt.sy);
-            ctx.stroke();
-            ctx.fillStyle = nodeColor;
-            ctx.globalAlpha = (isSpotlight ? 0.3 : 0.07) * floorPt.fog;
-            ctx.beginPath();
-            ctx.ellipse(
-              floorPt.sx,
-              floorPt.sy,
-              Math.max(2.5, 5 * floorPt.scale),
-              Math.max(1.2, 2.2 * floorPt.scale),
-              0,
-              0,
-              Math.PI * 2
-            );
-            ctx.fill();
-            ctx.restore();
-          }
-        }
 
         // Pruned by Neo4j PBAC / ABAC -> compact 3D red dashed wireframe cage
         if (isPruned) {
@@ -586,28 +687,57 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           continue;
         }
 
-        const nodeAlpha = (!activated ? 0.28 : isSpotlight ? 1 : 0.22) * proj.fog;
+        // Explicit visibility rule:
+        //  - In Aha! mode: reached path nodes turn ON full alpha = 1.0 (unreached / off-path dim softly to 0.22)
+        //  - In standard wave mode: reached nodes turn ON full visibility (hover spotlight dims non-neighbors to 0.22)
+        const nodeAlpha = isAhaMode
+          ? activated || isHover
+            ? 1.0
+            : 0.22 * proj.fog
+          : !activated
+          ? 0.24 * proj.fog
+          : isSpotlight || isWhatIfHit
+          ? Math.min(1, proj.fog + 0.14)
+          : 0.22 * proj.fog;
 
-        // 3D wave activation shockwave ring
+        // Bright arrival flash ring the moment the electric wave ignites this node!
         if (justHit && !reducedMotion) {
-          const frac = (waveFront - hop) / 0.85;
+          const frac = (waveFront - stepIdx) / 0.85;
+          const ringColor = isAhaMode ? "#ffd36b" : isWhatIfHit ? "#ff4d5e" : nodeColor;
           draw3DOrbitalRing(
             ctx,
             cam,
             cx,
             cy,
             p3,
-            13 + frac * 34,
+            12 + frac * 34,
             0.35,
             0.2,
-            nodeColor,
-            (1 - frac) * 0.75 * proj.fog,
-            1.8
+            ringColor,
+            (1 - frac) * 0.92,
+            2.2
+          );
+        }
+
+        // Sustained golden critical-path halo ring on lit Aha! path nodes
+        if (isAhaMode && activated) {
+          draw3DOrbitalRing(
+            ctx,
+            cam,
+            cx,
+            cy,
+            p3,
+            15 + Math.sin(t * 3 + stepIdx) * 1.2,
+            0.45,
+            t * 0.5,
+            "#ffd36b",
+            0.85,
+            1.6
           );
         }
 
         // Alert or What-If crimson outer indicator ring (keeps inner orb color faithful to :Label!)
-        if (isWhatIfHit || n.role === "alert") {
+        if ((isWhatIfHit || n.role === "alert") && (!isAhaMode || activated)) {
           draw3DOrbitalRing(
             ctx,
             cam,
@@ -618,31 +748,38 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
             0.65,
             t * 0.7,
             "#ff4d5e",
-            (isWhatIfHit ? 0.9 : 0.55) * proj.fog,
+            isWhatIfHit ? 0.92 : 0.55 * proj.fog,
             isWhatIfHit ? 1.7 : 1.2,
             true
           );
         }
 
-        // Root 3D gyroscopic ring
+        // Root subtle gyroscopic ring
         if (isRoot) {
-          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 18, 0.55, t * 0.7, "#5dd8ff", 0.75 * proj.fog, 1.3);
+          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 17, 0.55, t * 0.7, "#5dd8ff", 0.72 * proj.fog, 1.3);
         }
 
-        // Refined smaller 3D specular sphere orb
+        // Crisp Neo4j sitemap-style luminous orb
+        const litBoost =
+          isAhaMode && activated
+            ? 1.45
+            : isRoot || isWhatIfHit || isSelected || isHover || isDragged
+            ? 1.25
+            : 0.95;
+
         draw3DSphere(
           ctx,
           proj.sx,
           proj.sy,
-          radius,
+          isAhaMode && activated ? radius * 1.14 : radius,
           nodeColor,
           nodeAlpha,
           isLight,
-          isRoot || isWhatIfHit || isSelected || isHover || isDragged ? 1.2 : 0.95,
-          isSelected || isHover || isDragged
+          litBoost,
+          isSelected || isHover || isDragged || (isAhaMode && activated)
         );
 
-        // X-Ray hop badge or GDS centrality score beside/above orb so small orbs stay clean
+        // X-Ray hop badge or GDS centrality score above orb
         if (xrayMode || gdsActive) {
           ctx.save();
           ctx.globalAlpha = Math.min(1, nodeAlpha + 0.15);
@@ -650,7 +787,11 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           ctx.textAlign = "center";
           ctx.textBaseline = "bottom";
           ctx.fillStyle = nodeColor;
-          ctx.fillText(xrayMode ? `H${hop}` : n.centrality.toFixed(2), proj.sx, proj.sy - radius - 4);
+          ctx.fillText(
+            xrayMode ? `H${hopMap.get(n.id) ?? 0}` : n.centrality.toFixed(2),
+            proj.sx,
+            proj.sy - radius - 4
+          );
           ctx.restore();
         }
 
@@ -659,7 +800,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           const bx = proj.sx + radius * 0.85;
           const by = proj.sy - radius * 0.85;
           ctx.save();
-          ctx.globalAlpha = proj.fog;
+          ctx.globalAlpha = Math.max(0.45, nodeAlpha);
           ctx.fillStyle = "#ffa24d";
           ctx.beginPath();
           ctx.arc(bx, by, Math.max(4.5, 5.5 * proj.scale), 0, Math.PI * 2);
@@ -672,26 +813,36 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           ctx.restore();
         }
 
-        // Crisp Depth-Scaled Node Title + color-matched :Label
+        // Crisp Depth-Scaled Node Title + color-matched :Label with clean canvas text halo
         ctx.save();
-        ctx.globalAlpha = Math.min(1, !activated ? 0.35 : isSpotlight ? proj.fog + 0.15 : 0.2);
+        ctx.globalAlpha = isAhaMode
+          ? activated || isHover
+            ? 1.0
+            : 0.22
+          : Math.min(1, !activated ? 0.28 : isSpotlight ? proj.fog + 0.2 : 0.2);
         const fontSize = Math.max(
           9.5,
-          Math.round(10.5 * Math.min(1.12, Math.max(0.84, proj.scale * 1.05)))
+          Math.round(10.5 * Math.min(1.12, Math.max(0.86, proj.scale * 1.05)))
         );
         ctx.font =
-          isRoot || isSelected || isHover || isDragged
+          (isAhaMode && activated) || isRoot || isSelected || isHover || isDragged
             ? `700 ${fontSize}px "Public Sans", sans-serif`
             : `600 ${fontSize}px "Public Sans", sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillStyle = isLight ? "#0b162e" : activated ? "#f1f6ff" : "#7e95bc";
         const displayTitle = n.title.length > 24 ? `${n.title.slice(0, 22)}…` : n.title;
-        ctx.fillText(displayTitle, proj.sx, proj.sy + radius + 5);
+        const labelY = proj.sy + radius + 6;
+        ctx.lineWidth = 3;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(4,8,18,0.88)";
+        ctx.strokeText(displayTitle, proj.sx, labelY);
+        ctx.fillStyle = isLight ? "#0b162e" : activated ? "#ffffff" : "#8ea4c8";
+        ctx.fillText(displayTitle, proj.sx, labelY);
 
         ctx.font = '600 8.5px "Fira Code", monospace';
+        ctx.strokeText(`:${n.label}`, proj.sx, labelY + fontSize + 2);
         ctx.fillStyle = labelColor;
-        ctx.fillText(`:${n.label}`, proj.sx, proj.sy + radius + 5 + fontSize + 2);
+        ctx.fillText(`:${n.label}`, proj.sx, labelY + fontSize + 2);
         ctx.restore();
       }
 
@@ -707,6 +858,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
     graph,
     theme,
     industryColor,
+    activeBeat,
     labelColorMap,
     speedMode,
     xrayMode,
@@ -719,6 +871,8 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
     nodeMap,
     whatIfSet,
     explainSet,
+    explainIndexMap,
+    explainEdgeStepMap,
     autoOrbit,
     reducedMotion,
   ]);

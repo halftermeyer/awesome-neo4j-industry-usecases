@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   createOrbitCamera,
-  draw3DFloorGrid,
-  draw3DOrbitalRing,
   draw3DSphere,
   eval3DArc,
   project3D,
@@ -34,13 +32,24 @@ interface AtlasNode3D extends AtlasNode {
 
 function build3DAtlasNodes(catalog: CatalogPayload): AtlasNode3D[] {
   const industries = catalog.industries;
-  const indAngleMap = new Map<string, number>();
-  const indElevMap = new Map<string, number>();
+  // Place the 6 industry hubs as organic 3D starburst clusters at varied radial distances & depths
+  // (some nearer with lush bokeh, others deeper & crystalline — just like neo4j.com/sitemap/#graph)
+  const hubPosMap = new Map<string, Vec3>();
+  const hubSpecs: Array<{ theta: number; radius: number; y: number }> = [
+    { theta: -0.25, radius: 310, y: 78 },    // Foreground-right warm cluster
+    { theta: 0.85, radius: 320, y: -115 },   // Upper-right cobalt cluster
+    { theta: 1.95, radius: 305, y: 120 },    // Lower-left emerald cluster
+    { theta: 2.95, radius: 345, y: -28 },    // Far-left amber dandelion
+    { theta: -2.2, radius: 315, y: -135 },   // Upper-left ice-cyan cluster
+    { theta: -1.15, radius: 325, y: 105 },   // Lower-right violet/mint cluster
+  ];
   industries.forEach((ind, idx) => {
-    const theta = (idx / industries.length) * Math.PI * 2 - Math.PI / 4;
-    indAngleMap.set(ind.id, theta);
-    // Alternate vertical elevation so the 6 constellations form a true 3D tilted galaxy
-    indElevMap.set(ind.id, idx % 2 === 0 ? -78 : 74);
+    const spec = hubSpecs[idx % hubSpecs.length];
+    hubPosMap.set(ind.id, {
+      x: Math.cos(spec.theta) * spec.radius,
+      y: spec.y,
+      z: Math.sin(spec.theta) * spec.radius,
+    });
   });
 
   const membersByIndustry = new Map<string, AtlasNode[]>();
@@ -57,38 +66,28 @@ function build3DAtlasNodes(catalog: CatalogPayload): AtlasNode3D[] {
       return { ...n, pos3d: { x: 0, y: 0, z: 0 } };
     }
     if (n.kind === "industry" && n.industryId) {
-      const theta = indAngleMap.get(n.industryId) ?? 0;
-      const elev = indElevMap.get(n.industryId) ?? 0;
-      const r = 205;
-      return {
-        ...n,
-        pos3d: {
-          x: Math.cos(theta) * r,
-          y: elev,
-          z: Math.sin(theta) * r,
-        },
-      };
+      const hp = hubPosMap.get(n.industryId) ?? { x: 200, y: 0, z: 0 };
+      return { ...n, pos3d: hp };
     }
     const indId = n.industryId || "";
-    const baseTheta = indAngleMap.get(indId) ?? 0;
-    const baseElev = indElevMap.get(indId) ?? 0;
+    const hub = hubPosMap.get(indId) ?? { x: 0, y: 0, z: 0 };
     const siblings = membersByIndustry.get(indId) || [n];
     const idx = Math.max(0, siblings.findIndex((s) => s.id === n.id));
     const count = siblings.length;
 
-    // Distribute use cases on a spherical constellation shell around their industry hub
-    const azSpan = count > 6 ? 1.05 : 0.72;
-    const az = baseTheta + ((idx - (count - 1) / 2) / Math.max(count - 1, 1)) * azSpan;
-    const shellR = 355 + (idx % 3 === 1 ? 48 : idx % 3 === 2 ? -32 : 0);
-    const phi = ((idx % 4) - 1.5) * 0.34;
-    const yOffset = baseElev * 1.15 + Math.sin(phi) * 145;
+    // Radiate each industry's use cases in a spherical 3D dandelion starburst around its industry hub
+    const goldenAngle = 2.399963229728653;
+    const tFrac = (idx + 0.5) / Math.max(count, 1);
+    const phi = Math.acos(1 - 2 * tFrac);
+    const theta = idx * goldenAngle + indId.length * 0.7;
+    const burstR = (n.isFlagship ? 102 : 76) + (idx % 3) * 18;
 
     return {
       ...n,
       pos3d: {
-        x: Math.cos(az) * shellR,
-        y: yOffset,
-        z: Math.sin(az) * shellR,
+        x: hub.x + Math.sin(phi) * Math.cos(theta) * burstR,
+        y: hub.y + Math.cos(phi) * burstR * 0.85,
+        z: hub.z + Math.sin(phi) * Math.sin(theta) * burstR,
       },
     };
   });
@@ -114,7 +113,7 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
     [catalog]
   );
 
-  const camRef = useRef(createOrbitCamera(0.56, 0.34, 960, 780));
+  const camRef = useRef(createOrbitCamera(0.42, 0.24, 780, 780));
   const dragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
   const hoveredIdRef = useRef<string | null>(null);
   const projectedRef = useRef<Array<{ node: AtlasNode3D; proj: ProjectedPoint; radius: number }>>([]);
@@ -181,43 +180,50 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
 
       ctx.clearRect(0, 0, w, h);
 
-      // 1. 3D Parallax Starfield
+      // Subtle multi-hue cosmic starfield matching neo4j.com/sitemap/#graph
       if (!isLight) {
-        for (const s of stars3D) {
+        const starColors = ["180,218,255", "255,215,150", "160,240,215", "210,225,255"];
+        for (let si = 0; si < stars3D.length; si++) {
+          const s = stars3D[si];
           const p = project3D(s.pos, cam, cx, cy);
           if (!p.visible) continue;
-          const twinkle = 0.18 + 0.22 * Math.sin(t * 1.1 + s.phase);
-          ctx.fillStyle = `rgba(180, 218, 255, ${(twinkle * p.fog).toFixed(3)})`;
+          const twinkle = 0.14 + 0.18 * Math.sin(t * 0.85 + s.phase);
+          ctx.fillStyle = `rgba(${starColors[si % starColors.length]}, ${(twinkle * p.fog).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(p.sx, p.sy, Math.max(0.6, s.size * p.scale * 1.2), 0, Math.PI * 2);
+          ctx.arc(p.sx, p.sy, Math.max(0.55, s.size * p.scale * 0.95), 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 2. 3D Holographic Perspective Floor Grid
-      draw3DFloorGrid(ctx, cam, cx, cy, 245, 480, 120, isLight);
+      // Effortless hover-neighborhood set (neo4j.com/sitemap/#graph interaction)
+      const hoverId = hoveredIdRef.current;
+      const hoverNeighbors = new Set<string>();
+      if (hoverId) {
+        hoverNeighbors.add(hoverId);
+        for (const e of catalog.atlas.edges) {
+          if (e.source === hoverId) hoverNeighbors.add(e.target);
+          if (e.target === hoverId) hoverNeighbors.add(e.source);
+        }
+      }
 
-      // 3. 3D Tilted Gyroscope Orbital Rings around the Neo4j Aura core
-      draw3DOrbitalRing(ctx, cam, cx, cy, { x: 0, y: 0, z: 0 }, 205, 0.22, 0.14, "#5dd8ff", 0.2, 1.3);
-      draw3DOrbitalRing(ctx, cam, cx, cy, { x: 0, y: 0, z: 0 }, 355, -0.18, 0.08, "#5dd8ff", 0.14, 1.1, true);
-      draw3DOrbitalRing(ctx, cam, cx, cy, { x: 0, y: 0, z: 0 }, 118, 0.95, 0.55 + t * 0.12, "#4fe39a", 0.22, 1.1);
-
-      // Project all 3D nodes
+      // Project all 3D nodes — small glowing star orbs (central hub glows white-hot, leaves are delicate stars)
       const projectedList: Array<{ node: AtlasNode3D; proj: ProjectedPoint; radius: number }> = [];
       const projMap = new Map<string, ProjectedPoint>();
       for (const n of nodes3D) {
         const proj = project3D(n.pos3d, cam, cx, cy);
         projMap.set(n.id, proj);
         if (proj.visible) {
+          const baseR =
+            n.kind === "core" ? 13 : n.kind === "industry" ? 8.5 : n.isFlagship ? 5.6 : 3.8;
           projectedList.push({
             node: n,
             proj,
-            radius: Math.max(4, n.radius * proj.scale * 1.18),
+            radius: Math.max(2.6, baseR * proj.scale * 1.12),
           });
         }
       }
 
-      // 4. Draw 3D Edges & Curved Cross-Industry Plasma Arcs
+      // Draw hair-thin additive luminous filaments (overlapping spokes near hubs naturally glow white-hot!)
       for (const e of catalog.atlas.edges) {
         const src = nodeMap.get(e.source);
         const tgt = nodeMap.get(e.target);
@@ -227,159 +233,121 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
         if (!pS?.visible || !pT?.visible) continue;
 
         const active = matchesFilter(src) && matchesFilter(tgt);
-        const isHot = hoveredIdRef.current === src.id || hoveredIdRef.current === tgt.id;
+        const isHot = hoverId ? hoverId === src.id || hoverId === tgt.id : false;
+        const dimmedByHover = Boolean(hoverId) && !isHot;
         const avgFog = (pS.fog + pT.fog) * 0.5;
 
         if (e.kind === "cross-pattern") {
           ctx.save();
           if (!isLight) ctx.globalCompositeOperation = "lighter";
-          ctx.strokeStyle = isHot ? "#5dd8ff" : isLight ? "rgba(2,132,199,0.28)" : "rgba(93,216,255,0.26)";
-          ctx.globalAlpha = !active ? 0.06 : isHot ? 0.85 : 0.42 * avgFog;
-          ctx.lineWidth = isHot ? 2.2 : 1.3;
-          ctx.setLineDash([5, 6]);
-          ctx.lineDashOffset = -t * 18;
+          ctx.strokeStyle = isHot
+            ? "#ffffff"
+            : isLight
+            ? "rgba(2,132,199,0.2)"
+            : "rgba(130,210,255,0.26)";
+          ctx.globalAlpha = !active ? 0.03 : dimmedByHover ? 0.04 : isHot ? 0.9 : 0.24 * avgFog;
+          ctx.lineWidth = isHot ? 1.5 : 0.7;
           ctx.beginPath();
-          const steps = 18;
-          for (let i = 0; i <= steps; i++) {
-            const pt = eval3DArc(src.pos3d, tgt.pos3d, 95, i / steps);
-            const pp = project3D(pt, cam, cx, cy);
-            if (i === 0) ctx.moveTo(pp.sx, pp.sy);
-            else ctx.lineTo(pp.sx, pp.sy);
-          }
+          const midPt = project3D(eval3DArc(src.pos3d, tgt.pos3d, 55, 0.5), cam, cx, cy);
+          ctx.moveTo(pS.sx, pS.sy);
+          ctx.quadraticCurveTo(midPt.sx, midPt.sy, pT.sx, pT.sy);
           ctx.stroke();
-
-          // Traveling 3D plasma spark along cross-industry arc
-          if (active && !reducedMotion) {
-            const sparkT = (t * 0.25 + (src.pos3d.x + tgt.pos3d.z) * 0.001) % 1;
-            const sp = project3D(eval3DArc(src.pos3d, tgt.pos3d, 95, sparkT), cam, cx, cy);
-            if (sp.visible) {
-              ctx.setLineDash([]);
-              ctx.globalAlpha = 0.9 * sp.fog;
-              ctx.fillStyle = "#ffffff";
-              ctx.beginPath();
-              ctx.arc(sp.sx, sp.sy, Math.max(1.8, 2.8 * sp.scale), 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
           ctx.restore();
           continue;
         }
 
-        // Curved 3D structural filament
+        // Hair-thin additive light filament with subtle gradient from hub to leaf
         ctx.save();
-        ctx.strokeStyle = e.color || "#5dd8ff";
+        if (!isLight) ctx.globalCompositeOperation = "lighter";
+        const edgeColor = e.color || "#5dd8ff";
+        const grad = ctx.createLinearGradient(pS.sx, pS.sy, pT.sx, pT.sy);
+        if (e.kind === "core-industry" && !isLight) {
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.35, edgeColor);
+          grad.addColorStop(1, edgeColor);
+        } else {
+          grad.addColorStop(0, isLight ? "#94a3b8" : "#ffffff");
+          grad.addColorStop(0.25, edgeColor);
+          grad.addColorStop(1, edgeColor);
+        }
+        ctx.strokeStyle = isHot ? "#ffffff" : grad;
         ctx.globalAlpha = !active
+          ? 0.03
+          : dimmedByHover
           ? 0.06
-          : (isHot ? 0.9 : e.kind === "core-industry" ? 0.45 : 0.3) * avgFog;
-        ctx.lineWidth = isHot ? 2.4 : e.kind === "core-industry" ? 1.8 : 1.15;
+          : isHot
+          ? 0.95
+          : (e.kind === "core-industry" ? 0.42 : 0.48) * avgFog;
+        ctx.lineWidth = isHot ? 1.8 : e.kind === "core-industry" ? 1.15 : 0.85;
         ctx.beginPath();
-        const arch = e.kind === "core-industry" ? 32 : 18;
+        const arch = e.kind === "core-industry" ? 14 : 6;
         const midPt = project3D(eval3DArc(src.pos3d, tgt.pos3d, arch, 0.5), cam, cx, cy);
         ctx.moveTo(pS.sx, pS.sy);
         ctx.quadraticCurveTo(midPt.sx, midPt.sy, pT.sx, pT.sy);
         ctx.stroke();
-
-        // Traveling spark on core-to-industry 3D spokes
-        if (e.kind === "core-industry" && active && !reducedMotion) {
-          const prog = (t * 0.32 + Math.abs(tgt.pos3d.x) * 0.003) % 1;
-          const sp = project3D(eval3DArc(src.pos3d, tgt.pos3d, arch, prog), cam, cx, cy);
-          if (sp.visible) {
-            ctx.globalAlpha = 0.9 * sp.fog;
-            ctx.fillStyle = e.color || "#5dd8ff";
-            ctx.beginPath();
-            ctx.arc(sp.sx, sp.sy, Math.max(2, 3 * sp.scale), 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
         ctx.restore();
       }
 
-      // 5. Painter's Algorithm Depth Sort (back-to-front by zCam)
+      // Painter's Algorithm Depth Sort (back-to-front by zCam)
       projectedList.sort((a, b) => b.proj.zCam - a.proj.zCam);
       projectedRef.current = projectedList;
 
       for (const item of projectedList) {
         const { node: n, proj, radius } = item;
         const active = matchesFilter(n);
-        const isHover = hoveredIdRef.current === n.id;
-        const alpha = active ? proj.fog : 0.14;
+        const isHover = hoverId === n.id;
+        const inNeighborhood = !hoverId || hoverNeighbors.has(n.id);
+        const alpha = !active ? 0.08 : !inNeighborhood ? 0.16 : Math.min(1, proj.fog + 0.15);
 
-        // Subtle vertical 3D drop-pin to floor plane for the 8 Flagships & Core
-        if ((n.isFlagship || n.kind === "core") && active) {
-          const floorPt = project3D({ x: n.pos3d.x, y: 245, z: n.pos3d.z }, cam, cx, cy);
-          if (floorPt.visible) {
-            ctx.save();
-            ctx.strokeStyle = n.color;
-            ctx.globalAlpha = 0.14 * proj.fog;
-            ctx.setLineDash([2, 4]);
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(proj.sx, proj.sy + radius);
-            ctx.lineTo(floorPt.sx, floorPt.sy);
-            ctx.stroke();
-            ctx.fillStyle = n.color;
-            ctx.globalAlpha = 0.25 * proj.fog;
-            ctx.beginPath();
-            ctx.ellipse(floorPt.sx, floorPt.sy, 5 * floorPt.scale, 2.2 * floorPt.scale, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          }
-        }
-
-        // Pulsing 3D tilted equatorial beacon ring for the 8 Flagships
-        if (n.isFlagship && active) {
-          draw3DOrbitalRing(
-            ctx,
-            cam,
-            cx,
-            cy,
-            n.pos3d,
-            n.radius + 9 + Math.sin(t * 2.4 + n.pos3d.x) * 1.6,
-            0.75,
-            t * 0.6,
-            n.color,
-            (isHover ? 0.95 : 0.65) * proj.fog,
-            isHover ? 2.0 : 1.4
-          );
-        }
-
-        // True 3D specular sphere orb
+        // Pure additive starlight orb (central Neo4j Aura star glows extra bright white-cyan!)
         draw3DSphere(
           ctx,
           proj.sx,
           proj.sy,
-          radius,
-          n.color,
+          isHover ? radius * 1.25 : radius,
+          n.kind === "core" ? "#bae6fd" : n.color,
           alpha,
           isLight,
-          isHover ? 1.35 : n.isFlagship || n.kind === "core" ? 1.15 : 0.85,
+          n.kind === "core" ? 1.95 : isHover ? 1.65 : n.kind === "industry" ? 1.35 : n.isFlagship ? 1.15 : 0.9,
           isHover
         );
 
-        // Depth-scaled labels
+        // Whisper-quiet, minimal typography (core + 6 industry hubs + hovered/filtered nodes only!)
         const showLabel =
           n.kind === "core" ||
           n.kind === "industry" ||
-          n.isFlagship ||
           isHover ||
+          (hoverId !== null && inNeighborhood) ||
           filter !== "ALL";
         if (showLabel && active) {
           const fontSize = Math.max(
-            9,
-            Math.round((n.kind === "core" ? 13.5 : n.kind === "industry" ? 12 : 11) * Math.min(1.18, Math.max(0.8, proj.scale * 1.1)))
+            9.5,
+            Math.round(
+              (n.kind === "core" ? 12.5 : n.kind === "industry" ? 11 : 10) *
+                Math.min(1.12, Math.max(0.84, proj.scale * 1.05))
+            )
           );
           ctx.save();
-          ctx.globalAlpha = Math.min(1, proj.fog + 0.15);
+          ctx.globalAlpha = !inNeighborhood ? 0.14 : Math.min(0.95, proj.fog + 0.18);
           ctx.font =
             n.kind === "core" || n.kind === "industry"
-              ? `700 ${fontSize}px "Syne", sans-serif`
-              : `600 ${fontSize}px "Public Sans", sans-serif`;
+              ? `600 ${fontSize}px "Public Sans", sans-serif`
+              : `500 ${fontSize}px "Public Sans", sans-serif`;
           ctx.textAlign = "center";
           ctx.textBaseline = "top";
-          ctx.fillStyle = isLight ? "#0b162e" : n.isFlagship || isHover ? "#ffffff" : "#cfe0fb";
           const label =
             n.title.length > 26 && n.kind === "use_case" ? `${n.title.slice(0, 24)}…` : n.title;
-          ctx.fillText(label, proj.sx, proj.sy + radius + 6);
+          const ly = proj.sy + radius + 5;
+          ctx.lineWidth = 2.5;
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.88)" : "rgba(2,5,13,0.85)";
+          ctx.strokeText(label, proj.sx, ly);
+          ctx.fillStyle = isLight
+            ? "#0b162e"
+            : isHover || n.kind === "core"
+            ? "#ffffff"
+            : "rgba(232, 242, 255, 0.88)";
+          ctx.fillText(label, proj.sx, ly);
           ctx.restore();
         }
       }
@@ -503,9 +471,9 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
           <span className="kbd">3D Orbit</span>
         </div>
         <div style={{ fontSize: 11.5, color: "var(--text-secondary)", lineHeight: 1.45 }}>
-          37 Neo4j use cases across 6 spherical industry constellations. Orbital rings mark the{" "}
+          37 Neo4j use cases across 6 3D industry starbursts. Brighter stars mark the{" "}
           <strong style={{ color: "var(--accent-cyan)" }}>8 live flagships</strong>. Drag to orbit,
-          scroll to zoom, or click any orb to fly in.
+          scroll to zoom, or click any star to fly in.
         </div>
         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
           <button
@@ -519,9 +487,9 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
             className="icon-btn"
             style={{ padding: "4px 9px", fontSize: 11, boxShadow: "none" }}
             onClick={() => {
-              camRef.current.targetYaw = 0.56;
-              camRef.current.targetPitch = 0.34;
-              camRef.current.targetDistance = 960;
+              camRef.current.targetYaw = 0.42;
+              camRef.current.targetPitch = 0.24;
+              camRef.current.targetDistance = 780;
               camRef.current.targetCenter = { x: 0, y: 0, z: 0 };
             }}
           >

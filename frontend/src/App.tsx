@@ -246,10 +246,9 @@ export const App: React.FC = () => {
     }
     setCodeTab("cypher");
     setWaveTrigger((v) => v + 1);
-    if (trigger === "aha" && graph) {
-      const targetId = graph.explainabilityPath[graph.explainabilityPath.length - 1];
-      const targetNode = graph.nodes.find((n) => n.id === targetId && !n.prunedByRbac) || null;
-      setSelectedNode(targetNode);
+    if (trigger === "aha") {
+      // Let the full sequential Electric Wave illuminate the entire critical/explainability path unobstructed
+      setSelectedNode(null);
     } else if (trigger === "hook" && graph) {
       const rootNode = graph.nodes.find((n) => n.id === graph.rootId) || null;
       setSelectedNode(rootNode);
@@ -445,6 +444,7 @@ export const App: React.FC = () => {
             graph={graph}
             theme={theme}
             industryColor={activeIndustry?.color || "#5dd8ff"}
+            activeBeat={activeQueryId}
             speedMode={speedMode}
             xrayMode={xrayMode}
             whatIfActive={whatIfActive}
