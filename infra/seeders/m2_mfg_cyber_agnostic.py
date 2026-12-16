@@ -154,6 +154,11 @@ def build_configurable_bom() -> dict[str, Any]:
         _e("bm10", "bm_cg2", "bm_p5", "RESOLVED_LINK", {"qty": 12, "id_variant": "ev_suv_awd"}),
         _e("bm11", "bm_cg3", "bm_asm3", "HAS_OPTION", {"note": "Select RWD"}),
         _e("bm12", "bm_asm3", "bm_p4", "HAS_PART", {"qty": 4}),
+        _e("bm13", "bm_asm1", "bm_asm2", "REQUIRES", {"note": "Sub-assembly: inverter requires thermal management"}),
+        _e("bm14", "bm_prod", "bm_asm1", "REQUIRES", {"qty": 1}),
+        _e("bm15", "bm_asm1", "bm_cg2", "REQUIRES", {"note": "Assembly config selection"}),
+        _e("bm16", "bm_cg1", "bm_p3", "HAS_OPTION", {"note": "Direct part alternative"}),
+        _e("bm17", "bm_prod", "bm_p5", "HAS_PART", {"qty": 12}),
     ]
     apply_radial_layout(nodes, edges, "bm_prod", seed_angle=-math.pi / 2)
     return {

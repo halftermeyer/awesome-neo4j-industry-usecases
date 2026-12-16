@@ -67,6 +67,38 @@
         "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO regulatory_viewer;\nDENY READ {reporterId, patientAge} ON GRAPH lifesci_cq NODES Case TO regulatory_viewer;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "consumer_drug_reports",
+        "label": "Consumer Drug Reports",
+        "writeMode": "read_only",
+        "cypher": "// Get all the drugs reported by a consumer (excluding the drugs that weren't administered) and return the names,\n// active ingredients and the number of times they were reported.\nMATCH (:Case {reporterOccupation:'Consumer'})-[:!DRUG_NOT_ADMINISTERED]->(:DrugCase)-[:CONCERNS_DRUG]->(d:Drug)\nRETURN d.name AS Name, d.activeIngredient AS `Active Ingredient`, count(d) AS `Num times Reported`\nORDER BY `Num times Reported` DESC;"
+      },
+      {
+        "id": "suspect_drug_reactions",
+        "label": "Primary Suspect Drug Reactions",
+        "writeMode": "read_only",
+        "cypher": "MATCH (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH d.name AS drugName, d.activeIngredient AS activeIngredient, COLLECT(DISTINCT m.name) AS Reactions\nRETURN drugName, activeIngredient, size(Reactions) AS numReactions, Reactions\nORDER BY numReactions DESC"
+      },
+      {
+        "id": "drug_reaction_demographics",
+        "label": "Drug-Reaction Demographics",
+        "writeMode": "read_only",
+        "cypher": "MATCH\n    (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG|SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH d.name AS drugName, d.activeIngredient AS activeIngredient, COLLECT(DISTINCT m.name) AS Reactions\nRETURN drugName, activeIngredient, size(Reactions) AS numReactions, Reactions\nORDER BY numReactions DESC"
+      },
+      {
+        "id": "drug_safety_comparison",
+        "label": "Drug Safety Comparison (Multi-Drug)",
+        "writeMode": "read_only",
+        "cypher": "OPTIONAL MATCH (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH\n    d,\n    COLLECT(DISTINCT m.name) AS primaryReactions,\n    d.name AS drugName,\n    d.activeIngredient AS activeIngredient\nOPTIONAL MATCH (d)<--(:DrugCase)<-[:SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH\n    d, primaryReactions,\n    COLLECT(DISTINCT m.name) AS secondaryReactions,\n    drugName,\n    activeIngredient\nRETURN\n    drugName,\n    activeIngredient,\n    size(primaryReactions) + size(secondaryReactions) AS numReactions,\n    primaryReactions,\n    secondaryReactions\nORDER BY numReactions DESC"
+      },
+      {
+        "id": "drug_search_analytics",
+        "label": "Drug Search Analytics",
+        "writeMode": "read_only",
+        "cypher": "WITH \"Aspirin\" AS searchTerm\nOPTIONAL MATCH\n    (d:Drug {name:searchTerm})<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH\n    d,\n    COLLECT(DISTINCT m.name) AS primaryReactions,\n    d.name AS drugName,\n    d.activeIngredient AS activeIngredient\nOPTIONAL MATCH\n    (d)<--(:DrugCase)<-[:SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH\n    d, primaryReactions,\n    COLLECT(DISTINCT m.name) AS secondaryReactions,\n    drugName,\n    activeIngredient\nRETURN\n    drugName,\n    activeIngredient,\n    size(primaryReactions) AS numPrimaryReactions,\n    primaryReactions, size(secondaryReactions) AS numSecondaryReactions,\n    secondaryReactions\nORDER BY numReactions DESC"
+      }
     ]
   },
   "rootId": "ds_case1",

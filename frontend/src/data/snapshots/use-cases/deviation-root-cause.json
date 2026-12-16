@@ -63,6 +63,32 @@
         "summary": "Internal cost metrics and individual QA names redacted via RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO fda_inspector;\nDENY READ {qaLead} ON GRAPH lifesci_cq NODES Deviation TO fda_inspector;\nDENY READ {costSavingsUsdK} ON GRAPH lifesci_cq NODES CAPA TO fda_inspector;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "recurring_equipment_deviations",
+        "label": "Equipment with Recurring Deviations",
+        "writeMode": "read_only",
+        "cypher": "// Equipment with recurring deviations\nMATCH (d:Deviation)-[:ON]->(e:Equipment)\nWITH e, collect(d) AS devs\nWHERE size(devs) > 1\nUNWIND devs AS d\nRETURN\n    e.name AS Equipment,\n    d.id AS Deviation,\n    d.date AS Date,\n    d.description AS Description\nORDER BY Equipment, Date;"
+      },
+      {
+        "id": "root_cause_frequency",
+        "label": "Deviation Root Cause Frequency",
+        "writeMode": "read_only",
+        "cypher": "// How many deviations share each root cause\nMATCH (rc:RootCause)<-[:CAUSED_BY]-(d:Deviation)\nRETURN\n    rc.description AS RootCause,\n    count(d) AS DeviationCount,\n    collect(d.id) AS Deviations\nORDER BY DeviationCount DESC;"
+      },
+      {
+        "id": "fix_recurrence_check",
+        "label": "Fix Recurrence Check",
+        "writeMode": "read_only",
+        "cypher": "// Did the first fix hold, or did the root cause recur?\nMATCH (rc:RootCause)<-[:CAUSED_BY]-(d:Deviation)-[:RESOLVED_BY]->(c:CAPA)\nWITH rc, d, c\nORDER BY d.date\nRETURN\n    rc.description AS RootCause,\n    collect(d.id) AS DeviationsOverTime,\n    collect(c.id + ' (effective=' + c.effective + ')') AS CAPAs;"
+      },
+      {
+        "id": "endofline_failure_context",
+        "label": "End-of-Line Failure Full Context",
+        "writeMode": "read_only",
+        "cypher": "// Full context of an end-of-line failure\nWITH 'DEV-02' AS deviationId\nMATCH (d:Deviation {id: deviationId})\nOPTIONAL MATCH (d)-[:AFFECTS]->(b:Batch)\nOPTIONAL MATCH (d)-[:ON]->(e:Equipment)\nOPTIONAL MATCH (d)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nRETURN\n    d.description AS Deviation,\n    b.id AS Batch,\n    e.name AS Equipment,\n    rc.description AS `Root Cause``,\n    c.description AS CAPA,\n    c.effective AS `CAPA Effective``;"
+      }
     ]
   },
   "rootId": "dv_1",

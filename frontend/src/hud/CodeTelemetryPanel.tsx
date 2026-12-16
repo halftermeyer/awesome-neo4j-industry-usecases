@@ -1,5 +1,6 @@
 import React from "react";
 import type { ActiveQuerySpec } from "../lib/scenarioQueries";
+import { NO_OFFICIAL_QUERY } from "../lib/scenarioQueries";
 import type { SchemaScope } from "../lib/schemaArtifacts";
 import type { SchemaSelection } from "../stage/GraphModelStage";
 import type { UseCaseGraphPayload } from "../types/demo";
@@ -160,15 +161,44 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
             onSelect={onSelectSchema}
           />
         </div>
-      ) : (
-        <pre key={`code-${queryPulseKey}-${activeTab}`} className="code-block query-pulse">
-          {activeTab === "cypher" && highlightCypher(activeQuery.cypher.trim())}
-          {activeTab === "sql" &&
-            (useCase.sqlContrast?.sqlQuery || "-- Equivalent recursive SQL JOINs").trim()}
-          {activeTab === "rbac" && highlightCypher(rbacQuery.trim())}
-          {activeTab === "gds" && highlightCypher(gdsQuery.trim())}
-        </pre>
-      )}
+      ) : (() => {
+        const cypherText = activeTab === "cypher" ? activeQuery.cypher.trim() : "";
+        const gdsText = activeTab === "gds" ? gdsQuery.trim() : "";
+        const isHidden =
+          (activeTab === "cypher" && cypherText === NO_OFFICIAL_QUERY.trim()) ||
+          (activeTab === "gds" && gdsText === NO_OFFICIAL_QUERY.trim());
+
+        if (isHidden) {
+          return (
+            <div
+              key={`code-${queryPulseKey}-${activeTab}`}
+              className="query-pulse"
+              style={{
+                padding: "18px 14px",
+                borderRadius: 10,
+                background: "rgba(93, 216, 255, 0.04)",
+                border: "1px solid var(--panel-border)",
+                textAlign: "center",
+                fontSize: 12,
+                color: "var(--text-muted)",
+                fontStyle: "italic",
+              }}
+            >
+              No official Neo4j query for this use case yet.
+            </div>
+          );
+        }
+
+        return (
+          <pre key={`code-${queryPulseKey}-${activeTab}`} className="code-block query-pulse">
+            {activeTab === "cypher" && highlightCypher(cypherText)}
+            {activeTab === "sql" &&
+              (useCase.sqlContrast?.sqlQuery || "-- Equivalent recursive SQL JOINs").trim()}
+            {activeTab === "rbac" && highlightCypher(rbacQuery.trim())}
+            {activeTab === "gds" && highlightCypher(gdsText)}
+          </pre>
+        );
+      })()}
 
       {/* Live PROFILE vs RDBMS Telemetry Comparison */}
       <div className="telemetry-grid">

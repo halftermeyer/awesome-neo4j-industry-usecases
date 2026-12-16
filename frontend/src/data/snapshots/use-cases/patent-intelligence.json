@@ -68,6 +68,38 @@
         "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO rd_scientist;\nDENY READ {legalCounselNote} ON GRAPH lifesci_rd NODES Patent TO rd_scientist;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "company_patent_portfolio",
+        "label": "Company Patent Portfolio",
+        "writeMode": "read_only",
+        "cypher": "WITH \"Pfizer Inc.\" AS companyName\nMATCH (company:Owner {name: companyName})<-[:HAS_OWNER]-(patent:Patent)-[:TREATS]->(disease:Disease)\nRETURN company.name, collect(DISTINCT disease.name) AS diseases"
+      },
+      {
+        "id": "patent_landscape_analysis",
+        "label": "Patent Landscape Analysis",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"Pfizer Inc.\" AS companyName,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pfizer:Owner {name: companyName})<-[:HAS_OWNER]-(pfizerPatent:Patent)-[:TREATS]->(ad:Disease {name: targetDisease}),\n  (pfizerPatent)-[:TARGETS]->(target:Target),\n  (competitorPatent:Patent)-[:TARGETS]->(target),\n  (competitorPatent)-[:TREATS]->(ad),\n  (competitorPatent)-[:HAS_OWNER]->(competitor:Owner)\nWHERE competitor <> pfizer\nRETURN\n  target.name AS SharedTarget,\n  collect(DISTINCT competitor.name) AS Competitors,\n  count(DISTINCT competitorPatent) AS CompetingPatents"
+      },
+      {
+        "id": "target_patent_coverage",
+        "label": "Target Patent Coverage",
+        "writeMode": "read_only",
+        "cypher": "WITH 'BACE1' AS targetName\nMATCH\n  (patent:Patent)-[:TARGETS]->(target:Target {name: targetName}),\n  (patent)-[:HAS_OWNER]->(company:Owner),\n  (patent)-[:TREATS]->(disease:Disease)\nRETURN\n  company.name AS Company,\n  collect(DISTINCT disease.name) AS Diseases,\n  count(patent) AS PatentCount"
+      },
+      {
+        "id": "competitor_patent_map",
+        "label": "Competitor Patent Map",
+        "writeMode": "read_only",
+        "cypher": "MATCH\n  (p1:Patent)-[:HAS_OWNER]->(c1:Owner),\n  (p1)-[:TARGETS]->(target:Target),\n  (p1)-[:TREATS]->(disease:Disease),\n  (p2:Patent)-[:HAS_OWNER]->(c2:Owner),\n  (p2)-[:TARGETS]->(target),\n  (p2)-[:TREATS]->(disease)\nWHERE c1.name < c2.name\nRETURN\n  c1.name AS Company1,\n  c2.name AS Company2,\n  target.name AS SharedTarget,\n  disease.name AS SharedDisease,\n  count(*) AS OverlapScore\nORDER BY OverlapScore DESC"
+      },
+      {
+        "id": "patent_citation_network",
+        "label": "Patent Citation Network",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"Alzheimer's Disease\" AS diseaseName,\n  ['TREM2', 'TNF-alpha', 'IL-6'] AS inflammatoryTargets\nMATCH\n  (patent:Patent)-[:TREATS]->(ad:Disease {name: diseaseName}),\n  (patent)-[:TARGETS|MENTIONS_TARGET]->(target:Target)\nWHERE target.name IN inflammatoryTargets\nMATCH (patent)-[:HAS_OWNER]->(company:Owner)\nRETURN\n  company.name AS Company,\n  patent.id AS PatentID,\n  collect(target.name) AS InflammatoryTargets"
+      }
     ]
   },
   "rootId": "pat_1",

@@ -69,6 +69,38 @@
         "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_partner;\nDENY READ {dealBudgetUsdM} ON GRAPH lifesci_rd NODES Company TO external_partner;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role external_partner"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "target_pipeline_status",
+        "label": "Target Pipeline Status",
+        "writeMode": "read_only",
+        "cypher": "WITH 'BACE1' AS targetName\nMATCH\n  (drug:Drug)-[tg:TARGETS]->(target:Protein {name: targetName}),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(trial:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase),\n  (drug)-[:TREATS]->(disease:Disease)\nRETURN\n  company.name AS Company,\n  drug.name AS Drug,\n  tg.mechanism AS Mechanism,\n  phase.name AS CurrentPhase,\n  trial.status AS TrialStatus,\n  disease.name AS Disease,\n  trial.nct_id AS ClinicalTrialID\nORDER BY phase.number DESC;"
+      },
+      {
+        "id": "disease_pipeline_landscape",
+        "label": "Disease Pipeline Landscape",
+        "writeMode": "read_only",
+        "cypher": "WITH \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (:Disease {name: targetDisease})<-[:TREATS]-(drug:Drug),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase)\nWITH\n  company,\n  count(DISTINCT drug) AS PipelineAssets,\n  collect(DISTINCT phase.name) AS Phases,\n  max(phase.number) AS HighestPhase\nMATCH (phase:Phase {number: HighestPhase})\nRETURN\n  company.name AS Company,\n  PipelineAssets,\n  Phases AS DevelopmentPhases,\n  phase.name AS MostAdvancedPhase\nORDER BY HighestPhase DESC, PipelineAssets DESC;"
+      },
+      {
+        "id": "disease_trial_overview",
+        "label": "Disease Trial Overview",
+        "writeMode": "read_only",
+        "cypher": "WITH \"Alzheimer's Disease\" AS diseaseName\nMATCH\n  (company:Company)-[:IN_PIPELINE]->(drug:Drug)-[:TARGETS]->(target:Protein),\n  (drug)-[:TREATS]->(disease:Disease {name: diseaseName})\nWITH\n  company.name AS Company,\n  collect(\"'\" + drug.name + \"' targeting: '\" + target.name + \"'\") AS DrugTargetting\nRETURN\n  Company, DrugTargetting, size(DrugTargetting) AS PipelineAssets\nORDER BY PipelineAssets DESC;"
+      },
+      {
+        "id": "competitive_pipeline",
+        "label": "Competitive Pipeline Analysis",
+        "writeMode": "read_only",
+        "cypher": "WITH \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (:Disease {name: targetDisease})<-[:TREATS]-(drug:Drug),\n  (drug)-[:TARGETS]->(target:Protein),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase)\nWHERE phase.number >= 2  // Phase 2 or later\nRETURN\n  target.name AS Target,\n  target.function AS TargetFunction,\n  count(DISTINCT company) AS CompaniesTargeting,\n  collect(DISTINCT company.name) AS Companies,\n  count(DISTINCT drug) AS Drugs,\n  avg(phase.number) AS AvgPhase\nORDER BY CompaniesTargeting DESC, AvgPhase DESC;"
+      },
+      {
+        "id": "company_portfolio_analysis",
+        "label": "Company Portfolio Analysis",
+        "writeMode": "read_only",
+        "cypher": "MATCH (company:Company)\nWHERE company.market_cap < 5000000000  // Less than $5B market cap\nMATCH\n  (company)-[:IN_PIPELINE]->(drug:Drug),\n  (drug)-[:INVESTIGATED_IN]->(trial:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase),\n  (drug)-[:TREATS]->(disease:Disease),\n  (drug)-[:TARGETS]->(target)\nWHERE 1 <= phase.number <= 2 // Phase 1 or 2\nRETURN\n  company.name AS PotentialTarget,\n  company.market_cap / 1000000 AS MarketCapMillions,\n  company.focus AS Focus,\n  count(DISTINCT drug) AS PipelineSize,\n  collect(DISTINCT drug.name) AS Drugs,\n  collect(DISTINCT target.name) AS Targets,\n  collect(DISTINCT disease.name) AS Diseases,\n  max(phase.number) AS HighestPhase\nORDER BY MarketCapMillions ASC, PipelineSize DESC;"
+      }
     ]
   },
   "rootId": "pi_co1",

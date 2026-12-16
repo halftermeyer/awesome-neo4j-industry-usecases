@@ -62,6 +62,20 @@
         "summary": "Customer SSN and email masked by Neo4j property RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO tier1_onboarding;\nDENY READ {ssn, email} ON GRAPH finserv_tx NODES Customer TO tier1_onboarding;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "face_embedding_creation",
+        "label": "Create Face Embeddings",
+        "writeMode": "write_preview",
+        "cypher": "CREATE (:Face {faceId: \"FACE001\", embedding:[0.153, 0.254, 0.255, 0.0, 0.0, 0.253, 0.200, 0.252, 0.254, 0.100, 0.253]})\nCREATE (:Face {faceId: \"FACE002\", embedding:[0.253, 0.254, 0.252, 0.005, 0.252, 0.253, 0.253, 0.253, 0.255, 0.253, 0.252]})"
+      },
+      {
+        "id": "face_similarity_match",
+        "label": "Face Similarity Match",
+        "writeMode": "read_only",
+        "cypher": "MATCH (f1:Face), (f2:Face)\nWHERE id(f1) > id(f2)\nRETURN f1.faceId AS face1, f2.faceId AS face2,\n       vector.similarity.cosine(f1.embedding, f2.embedding) as similarity\nORDER BY similarity DESC"
+      }
     ]
   },
   "rootId": "c_oliver",

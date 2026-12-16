@@ -299,6 +299,38 @@
           "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO retail_advisor;\nDENY READ {portfolioCode} ON GRAPH finserv_corp NODES Fund TO retail_advisor;\nDENY READ {positions} ON GRAPH finserv_corp NODES Holdings TO retail_advisor;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role retail_advisor"
         }
+      ],
+      "officialQueries": [
+        {
+          "id": "fund_stock_holdings",
+          "label": "Fund Stock Holdings",
+          "writeMode": "read_only",
+          "cypher": "// Match all stocks Fundsmith has invested in\nMATCH path = (:Fund {name: \"Fundsmith Equity I Acc\"})-[:HOLDINGS]->(:Holdings)-[:INVESTED_IN]->(:Stock)\nRETURN path"
+        },
+        {
+          "id": "highest_invested_stock_path",
+          "label": "Highest Invested Stock (Path)",
+          "writeMode": "read_only",
+          "cypher": "// Return path showing single highest invested stock by fund\nMATCH path = (:Fund {name: \"Fundsmith Equity I Acc\"})-[:HOLDINGS]->(:Holdings)-[rel:INVESTED_IN]->(:Stock)\nRETURN path\nORDER BY rel.pct DESC\nLIMIT 1"
+        },
+        {
+          "id": "highest_invested_stock_table",
+          "label": "Highest Invested Stock (Table)",
+          "writeMode": "read_only",
+          "cypher": "// Return table with single highest invested stock by fund\nMATCH (f:Fund {name: \"Fundsmith Equity I Acc\"})-[:HOLDINGS]->(:Holdings)-[rel:INVESTED_IN]->(:Stock)\nRETURN f.name AS fundName, rel.pct AS pctInvestment\nORDER BY rel.pct DESC\nLIMIT 1"
+        },
+        {
+          "id": "overlapping_positions",
+          "label": "Overlapping Fund Positions",
+          "writeMode": "read_only",
+          "cypher": "// Return paths showing all overlapping position\nMATCH path = (:Fund)-[:HOLDINGS]->(:Holdings)-[:INVESTED_IN]->(:Stock)<-[:INVESTED_IN]-(:Holdings)<-[:HOLDINGS]-(:Fund)\nRETURN path"
+        },
+        {
+          "id": "full_overlap_funds",
+          "label": "Funds with 100% Stock Overlap",
+          "writeMode": "read_only",
+          "cypher": "// Return fund with 100% overlap of stocks\nMATCH path = (f1:Fund)-[:HOLDINGS]->(:Holdings)-[i1:INVESTED_IN]->(:Stock)<-[i2:INVESTED_IN]-(:Holdings)<-[:HOLDINGS]-(f2:Fund)\nWHERE ID(f1) > ID(f2)\nWITH f1, f2, COUNT(i1) AS fund1Count, COUNT(i2) AS fund2Count\nWHERE fund1Count = fund2Count\nRETURN f1.name AS fund1Name, fund1Count, fund2Count, f2.name AS fund2Name"
+        }
       ]
     },
     {
@@ -364,6 +396,38 @@
           "neo4jRole": "external_auditor",
           "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO external_auditor;\nDENY READ {internalOwner} ON GRAPH finserv_corp NODES Standard TO external_auditor;\nDENY READ {auditNote} ON GRAPH finserv_corp NODES Section TO external_auditor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_auditor"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "handbook_sections",
+          "label": "Handbook Sections",
+          "writeMode": "read_only",
+          "cypher": "// Show all sections in a handbook\nMATCH path=(:Standard {id: 'MIFIDPRU'})<-[:DEPENDS_ON*..4]-(:Section)\nRETURN path"
+        },
+        {
+          "id": "gds_projection",
+          "label": "GDS Graph Projection",
+          "writeMode": "write_preview",
+          "cypher": "// Create projection\nCALL gds.graph.project(\n   'pageRank',\n   'Section',\n   'RELATED'\n)"
+        },
+        {
+          "id": "pagerank_stream",
+          "label": "PageRank Stream Results",
+          "writeMode": "read_only",
+          "cypher": "// Stream results\nCALL gds.pageRank.stream('pageRank')\nYIELD nodeId, score\nRETURN gds.util.asNode(nodeId).id AS name, score\nORDER BY score DESC, name ASC"
+        },
+        {
+          "id": "pagerank_writeback",
+          "label": "PageRank Write-Back",
+          "writeMode": "read_only",
+          "cypher": "// Write PageRank score back to graph\nCALL gds.pageRank.write('pageRank', {\n    maxIterations: 20,\n    dampingFactor: 0.85,\n    writeProperty: 'pagerank'\n})\nYIELD nodePropertiesWritten, ranIterations"
+        },
+        {
+          "id": "community_detection",
+          "label": "Community Detection",
+          "writeMode": "read_only",
+          "cypher": "// Project graph\nCALL gds.graph.project(\n    'wcc',\n    'Section',\n    'RELATED'\n)"
         }
       ]
     },
@@ -446,7 +510,39 @@
         "joinCount": 7,
         "estimatedSqlMs": 6400,
         "sqlQuery": "SELECT c.name, t.amount FROM devices d\nJOIN sessions s ON s.device_id = d.id\nJOIN auth_events a ON a.session_id = s.id\nJOIN phone_changes pc ON pc.session_id = s.id AND pc.ts > a.ts\nJOIN ext_accounts ea ON ea.session_id = s.id AND ea.ts > pc.ts\nJOIN transfers t ON t.session_id = s.id AND t.ts > ea.ts\nJOIN customers c ON c.id = s.customer_id\nWHERE d.risk_level = 'CRITICAL';\n"
-      }
+      },
+      "officialQueries": [
+        {
+          "id": "multi_device_login",
+          "label": "Multi-Device Login Detection",
+          "writeMode": "read_only",
+          "cypher": "// Find all devices and the customers who use them MATCH (d:Device)-[:USED_BY]\u2192(c:Customer)\nMATCH (d:Device)-[:USED_BY]->(c:Customer)\n\n// Count how many different customers use each device WITH d, count(DISTINCT c) as customerCount\nWITH d, count(DISTINCT c) as customerCount\n\n// Flag devices used by more than one customer WHERE customerCount > 1\nWHERE customerCount > 1\n\n// Retrieve the full network: device \u2192 customers \u2192 accounts MATCH path=(d)-[:USED_BY]\u2192(c:Customer)-[:HAS_ACCOUNT]\u2192(a:Account)\nMATCH path=(d)-[:USED_BY]->(c:Customer)-[:HAS_ACCOUNT]->(a:Account)\n\n// Return the suspicious pattern for investigation RETURN path\nRETURN path"
+        },
+        {
+          "id": "device_access_stats",
+          "label": "Device Access Statistics",
+          "writeMode": "read_only",
+          "cypher": "// Get detailed statistics about devices accessing multiple accounts\nMATCH (d:Device)-[:USED_BY]->(c:Customer)-[:HAS_ACCOUNT]->(a:Account)\nWITH d, \n     count(c) as uniqueAccounts,\n     collect(c.customerId) as compromisedCustomers,\n     d.deviceType as deviceType,\n     d.userAgent as userAgent\nWHERE uniqueAccounts > 1\nRETURN d.deviceId as DeviceID,\n       deviceType as DeviceType,\n       userAgent as UserAgent,\n       uniqueAccounts as NumberOfAccounts,\n       compromisedCustomers as CompromisedCustomerIDs\nORDER BY uniqueAccounts DESC"
+        },
+        {
+          "id": "failed_login_clusters",
+          "label": "Failed Login Clusters",
+          "writeMode": "read_only",
+          "cypher": "// Show clusters of failed login attempts within a time window\nMATCH (c:Customer)-[:HAS_SESSION]->(s:Session)\nWHERE s.status = 'failed'\nWITH c, s\nORDER BY s.createdAt\nWITH c,\n     collect({\n         sessionId: s.sessionId,\n         sessionTime: s.createdAt,\n         status: s.status\n     }) as attempts\nWHERE size(attempts) >= 3\nRETURN c.customerId as CustomerID,\n       attempts,\n       size(attempts) as FailedAttempts\nORDER BY FailedAttempts DESC"
+        },
+        {
+          "id": "impossible_travel",
+          "label": "Impossible Travel Detection",
+          "writeMode": "read_only",
+          "cypher": "// Detect rapid location changes within sessions (impossible travel)\nMATCH (c:Customer)-[:HAS_SESSION]->(s:Session)-[:USES_IP]->(ip:IP)-[:LOCATED_IN]->(l:Location)\nWITH c, s, l\nORDER BY s.createdAt\nWITH c,\n     collect({\n         location: l.city + ', ' + l.country,\n         sessionTime: s.createdAt\n     }) as locations\nWHERE size(locations) > 1\nRETURN c.customerId as CustomerID,\n       locations,\n       size(locations) as LocationChanges\nORDER BY LocationChanges DESC"
+        },
+        {
+          "id": "session_pattern_analysis",
+          "label": "Session Pattern Analysis",
+          "writeMode": "read_only",
+          "cypher": "// Analyse session patterns over time\nMATCH (c:Customer)-[:HAS_SESSION]->(s:Session)-[:SESSION_USES_DEVICE]->(d:Device)\nWITH c, d, s\nRETURN c.customerId as CustomerID,\n       d.deviceId as DeviceID,\n       d.deviceType as DeviceType,\n       s.createdAt as SessionTime,\n       s.status as SessionStatus\nORDER BY s.createdAt"
+        }
+      ]
     },
     {
       "id": "automated-facial-recognition",
@@ -510,6 +606,20 @@
           "neo4jRole": "tier1_onboarding",
           "summary": "Customer SSN and email masked by Neo4j property RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO tier1_onboarding;\nDENY READ {ssn, email} ON GRAPH finserv_tx NODES Customer TO tier1_onboarding;"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "face_embedding_creation",
+          "label": "Create Face Embeddings",
+          "writeMode": "write_preview",
+          "cypher": "CREATE (:Face {faceId: \"FACE001\", embedding:[0.153, 0.254, 0.255, 0.0, 0.0, 0.253, 0.200, 0.252, 0.254, 0.100, 0.253]})\nCREATE (:Face {faceId: \"FACE002\", embedding:[0.253, 0.254, 0.252, 0.005, 0.252, 0.253, 0.253, 0.253, 0.255, 0.253, 0.252]})"
+        },
+        {
+          "id": "face_similarity_match",
+          "label": "Face Similarity Match",
+          "writeMode": "read_only",
+          "cypher": "MATCH (f1:Face), (f2:Face)\nWHERE id(f1) > id(f2)\nRETURN f1.faceId AS face1, f2.faceId AS face2,\n       vector.similarity.cosine(f1.embedding, f2.embedding) as similarity\nORDER BY similarity DESC"
         }
       ]
     },
@@ -579,6 +689,38 @@
           "neo4jRole": "branch_analyst",
           "summary": "VIP account balances and RM contact info masked via RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_analyst;\nDENY READ {rmContact} ON GRAPH finserv_tx NODES Customer TO branch_analyst;\nDENY READ {balanceUsdM} ON GRAPH finserv_tx NODES Account TO branch_analyst;"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "recent_deposits",
+          "label": "Recent Deposits with Context",
+          "writeMode": "read_only",
+          "cypher": "// Find all deposits in the last month with customer and account context\nMATCH path = (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.timestamp > datetime()-duration('P1M')\nAND t.type = \"CASH_DEPOSIT\"\n\nRETURN path"
+        },
+        {
+          "id": "deposit_tabular_analysis",
+          "label": "Deposit Tabular Analysis",
+          "writeMode": "read_only",
+          "cypher": "// Same query returning tabular data for analysis\nMATCH (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.timestamp > datetime()-duration('P1M')\nAND t.type = \"CASH_DEPOSIT\"\n\nRETURN \n    c.customerId,\n    a.accountNumber,\n    t.amount,\n    t.timestamp\nORDER BY t.timestamp DESC"
+        },
+        {
+          "id": "high_value_depositors",
+          "label": "High-Value Depositor Identification",
+          "writeMode": "read_only",
+          "cypher": "// Find consistent high-value depositors for retention and premium pricing\nMATCH (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.type = \"CASH_DEPOSIT\" \nAND t.timestamp > datetime()-duration('P3M')\n\nWITH c, a, t,\n  CASE \n    WHEN t.timestamp > datetime()-duration('P1M') THEN 'current'\n    ELSE 'prior_two_months' \n  END AS period\n\nWITH c, period, SUM(t.amount) AS total_deposits, COUNT(t) AS transaction_count\nWHERE total_deposits > 0\n\nWITH c, \n  COALESCE(SUM(CASE WHEN period = 'current' THEN total_deposits END), 0) AS current_month,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN total_deposits END), 0) AS prior_two_months,\n  COALESCE(SUM(CASE WHEN period = 'current' THEN transaction_count END), 0) AS current_txn_count,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN transaction_count END), 0) AS prior_txn_count\n\n// Filter for consistent depositors (maintained at least 50% of deposit level)\nWHERE current_month > 0 \nAND prior_two_months > 0\nAND (current_month / prior_two_months) >= 0.5\n\n// Return customer analysis with retention priority scoring\nMATCH (c)-[:HAS_ACCOUNT]->(a:Account)\nRETURN \n    c.customerId,\n    current_month,\n    prior_two_months,\n    current_month + prior_two_months AS total_deposits_3m,\n    current_txn_count + prior_txn_count AS total_transactions,\n    (current_month + prior_two_months) / (current_txn_count + prior_txn_count) AS avg_deposit_size,\n    current_month / prior_two_months AS consistency_ratio,\n    count(DISTINCT a) AS account_count,\n    // Priority score for retention campaigns\n    (current_month + prior_two_months) * (current_month / prior_two_months) AS retention_priority_score\nORDER BY retention_priority_score DESC"
+        },
+        {
+          "id": "household_account_network",
+          "label": "Household Account Network",
+          "writeMode": "read_only",
+          "cypher": "// Visualize household banking relationships and shared account networks\nMATCH path = (c1:Customer)-[:HAS_ACCOUNT]->(a:Account)<-[:HAS_ACCOUNT]-(c2:Customer)\nWHERE c1.customerId < c2.customerId  // Avoid duplicate pairs\n\n// Include transaction paths for shared accounts\nOPTIONAL MATCH txPath = (a)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.timestamp > datetime()-duration('P3M')\nAND t.type = \"CASH_DEPOSIT\"\n\n// Return all paths showing household connections\nWITH path, collect(txPath) as transactionPaths\nLIMIT 25\n\nRETURN path, transactionPaths"
+        },
+        {
+          "id": "relationship_banking_patterns",
+          "label": "Relationship Banking Patterns",
+          "writeMode": "read_only",
+          "cypher": "// Analyze household/relationship banking patterns through shared accounts\nMATCH (c1:Customer)-[:HAS_ACCOUNT]->(a:Account)<-[:HAS_ACCOUNT]-(c2:Customer)\nWHERE c1.customerId < c2.customerId  // Avoid duplicate pairs\nWITH c1, c2, a\n\n// Get deposit activity for shared accounts over last 3 months\nOPTIONAL MATCH (a)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.timestamp > datetime()-duration('P3M')\nAND t.type = \"CASH_DEPOSIT\"\n\n// Calculate household deposit metrics\nWITH c1, c2, a, \n     count(t) as depositCount,\n     coalesce(sum(t.amount), 0) as totalDeposits,\n     coalesce(avg(t.amount), 0) as avgDepositSize\n\n// Aggregate at household level\nWITH c1, c2,\n     collect(a.accountNumber) as sharedAccounts,\n     count(a) as numberOfSharedAccounts,\n     sum(depositCount) as totalTransactions,\n     sum(totalDeposits) as householdDepositValue,\n     avg(avgDepositSize) as avgHouseholdDepositSize\n\n// Calculate household banking potential\nRETURN \n    c1.customerId as primaryCustomer,\n    c2.customerId as relationshipCustomer,\n    numberOfSharedAccounts,\n    householdDepositValue,\n    totalTransactions,\n    avgHouseholdDepositSize,\n    // Household value score for relationship banking offers\n    householdDepositValue * numberOfSharedAccounts as householdValue\nORDER BY householdValue DESC"
         }
       ]
     },
@@ -724,6 +866,38 @@
           "summary": "Raw SSNs masked while preserving graph ring connectivity.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO credit_underwriter;\nDENY READ {ssn} ON GRAPH finserv_tx NODES Customer TO credit_underwriter;\nDENY READ {ocrAnomaly} ON GRAPH finserv_tx NODES Passport TO credit_underwriter;"
         }
+      ],
+      "officialQueries": [
+        {
+          "id": "shared_email_customers",
+          "label": "Customers Sharing Email",
+          "writeMode": "read_only",
+          "cypher": "// Match all customers sharing an email\nMATCH path=(c1:Customer)-[:HAS_EMAIL]->(email)<-[:HAS_EMAIL]-(c2:Customer)\nRETURN path"
+        },
+        {
+          "id": "shared_email_all",
+          "label": "All People Sharing Email",
+          "writeMode": "read_only",
+          "cypher": "// Match all customers sharing an email\nMATCH path=(c1:Customer)-[]->(email:Email)<-[]-(c2:Customer)\nRETURN path"
+        },
+        {
+          "id": "shared_pii_customers",
+          "label": "Customers Sharing PII",
+          "writeMode": "read_only",
+          "cypher": "// Match all people sharing an email\nMATCH path=(c1:Customer)-[:HAS_EMAIL]->(:Email)<-[:HAS_EMAIL]-(c2:Customer)\nRETURN path"
+        },
+        {
+          "id": "identity_cluster_merge",
+          "label": "Identity Cluster Merge",
+          "writeMode": "read_only",
+          "cypher": "// Match all customers sharing an email, phone or passport number\nMATCH path=(c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]->(info)<-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]-(c2:Customer)\nRETURN path"
+        },
+        {
+          "id": "gds_wcc_component",
+          "label": "GDS WCC Component Detection",
+          "writeMode": "write_preview",
+          "cypher": "// Match all customers sharing an email, phone or passport number\nMATCH (c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]->(info)<-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]-(c2:Customer)\nWHERE ID(c1) > ID(c2)\nCREATE (c1)-[:LINKED]->(c2)"
+        }
       ]
     },
     {
@@ -787,6 +961,38 @@
           "neo4jRole": "ops_reviewer",
           "summary": "Customer IBANs and owner names masked by Neo4j RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ops_reviewer;\nDENY READ {iban, owner} ON GRAPH finserv_tx NODES Account TO ops_reviewer;"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "simple_ring_v59",
+          "label": "Simple Transaction Ring (v5.9+)",
+          "writeMode": "read_only",
+          "cypher": "// Neo4j Compatability: v5.9+\n// Identify simple transaction ring\nMATCH path=(a:Account)(()-[:PERFORMS]->()-[:BENEFITS_TO]->()){3,6}(a)\nRETURN path"
+        },
+        {
+          "id": "ring_with_dates",
+          "label": "Ring with Date Ordering",
+          "writeMode": "read_only",
+          "cypher": "// Neo4j Compatability: v5.9+\n// Identify transaction ring with no duplicate accounts\nMATCH path=(a:Account)((a_i)-[:PERFORMS]->(tx)-[:BENEFITS_TO]->(a_j)){3,6}(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet(a_i)) = size(a_i)\n// Return all paths\nRETURN path"
+        },
+        {
+          "id": "ring_with_amounts",
+          "label": "Ring with Amount Constraints",
+          "writeMode": "read_only",
+          "cypher": "// Neo4j Compatability: v5.9+\n// Identify transaction ring where dates are in chronological order\u200b\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx)\n    // Relationship validation\n    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n    )*\n    (last_tx)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path"
+        },
+        {
+          "id": "ring_full_pattern",
+          "label": "Full Ring Detection Pattern",
+          "writeMode": "read_only",
+          "cypher": "// Neo4j Compatability: v5.9+\n// Identify transaction ring where dates are in chronological order\u200b\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx)\n    // Relationship validation\n    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path"
+        },
+        {
+          "id": "ring_qpp_path",
+          "label": "Ring QPP Path Match",
+          "writeMode": "read_only",
+          "cypher": "MATCH path=(a:Account)<-[:PERFORMS]-(first_tx)\n      (last_tx)-[:BENEFITS_TO]->(a)"
         }
       ]
     },
@@ -1070,7 +1276,21 @@
         "joinCount": 6,
         "estimatedSqlMs": 14500,
         "sqlQuery": "WITH RECURSIVE ownership AS (\n  SELECT owner_id, company_id, pct / 100.0 AS eff, ARRAY[company_id] AS visited\n  FROM corporate_ownership WHERE company_id = 'COMP-APEX'\n  UNION ALL\n  SELECT co.owner_id, o.company_id, o.eff * (co.pct / 100.0), visited || co.owner_id\n  FROM corporate_ownership co JOIN ownership o ON co.company_id = o.owner_id\n  WHERE NOT co.owner_id = ANY(visited) AND array_length(visited, 1) < 6\n) SELECT owner_id, SUM(eff)*100 FROM ownership GROUP BY owner_id;\n"
-      }
+      },
+      "officialQueries": [
+        {
+          "id": "ownership_chain",
+          "label": "Ownership Chain (Variable-Length)",
+          "writeMode": "read_only",
+          "cypher": "MATCH p=(:Company {company_number: \"02852924\"})-[:OWNS*]-()\nWHERE all(r IN relationships(p) WHERE coalesce(r.ownership_pct_min, 0) >= 0)\nRETURN p"
+        },
+        {
+          "id": "ultimate_beneficial_owner",
+          "label": "Ultimate Beneficial Owner",
+          "writeMode": "read_only",
+          "cypher": "MATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path"
+        }
+      ]
     },
     {
       "id": "mule-account-mitigation",
@@ -1453,6 +1673,38 @@
           "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_partner;\nDENY READ {dealBudgetUsdM} ON GRAPH lifesci_rd NODES Company TO external_partner;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role external_partner"
         }
+      ],
+      "officialQueries": [
+        {
+          "id": "target_pipeline_status",
+          "label": "Target Pipeline Status",
+          "writeMode": "read_only",
+          "cypher": "WITH 'BACE1' AS targetName\nMATCH\n  (drug:Drug)-[tg:TARGETS]->(target:Protein {name: targetName}),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(trial:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase),\n  (drug)-[:TREATS]->(disease:Disease)\nRETURN\n  company.name AS Company,\n  drug.name AS Drug,\n  tg.mechanism AS Mechanism,\n  phase.name AS CurrentPhase,\n  trial.status AS TrialStatus,\n  disease.name AS Disease,\n  trial.nct_id AS ClinicalTrialID\nORDER BY phase.number DESC;"
+        },
+        {
+          "id": "disease_pipeline_landscape",
+          "label": "Disease Pipeline Landscape",
+          "writeMode": "read_only",
+          "cypher": "WITH \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (:Disease {name: targetDisease})<-[:TREATS]-(drug:Drug),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase)\nWITH\n  company,\n  count(DISTINCT drug) AS PipelineAssets,\n  collect(DISTINCT phase.name) AS Phases,\n  max(phase.number) AS HighestPhase\nMATCH (phase:Phase {number: HighestPhase})\nRETURN\n  company.name AS Company,\n  PipelineAssets,\n  Phases AS DevelopmentPhases,\n  phase.name AS MostAdvancedPhase\nORDER BY HighestPhase DESC, PipelineAssets DESC;"
+        },
+        {
+          "id": "disease_trial_overview",
+          "label": "Disease Trial Overview",
+          "writeMode": "read_only",
+          "cypher": "WITH \"Alzheimer's Disease\" AS diseaseName\nMATCH\n  (company:Company)-[:IN_PIPELINE]->(drug:Drug)-[:TARGETS]->(target:Protein),\n  (drug)-[:TREATS]->(disease:Disease {name: diseaseName})\nWITH\n  company.name AS Company,\n  collect(\"'\" + drug.name + \"' targeting: '\" + target.name + \"'\") AS DrugTargetting\nRETURN\n  Company, DrugTargetting, size(DrugTargetting) AS PipelineAssets\nORDER BY PipelineAssets DESC;"
+        },
+        {
+          "id": "competitive_pipeline",
+          "label": "Competitive Pipeline Analysis",
+          "writeMode": "read_only",
+          "cypher": "WITH \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (:Disease {name: targetDisease})<-[:TREATS]-(drug:Drug),\n  (drug)-[:TARGETS]->(target:Protein),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase)\nWHERE phase.number >= 2  // Phase 2 or later\nRETURN\n  target.name AS Target,\n  target.function AS TargetFunction,\n  count(DISTINCT company) AS CompaniesTargeting,\n  collect(DISTINCT company.name) AS Companies,\n  count(DISTINCT drug) AS Drugs,\n  avg(phase.number) AS AvgPhase\nORDER BY CompaniesTargeting DESC, AvgPhase DESC;"
+        },
+        {
+          "id": "company_portfolio_analysis",
+          "label": "Company Portfolio Analysis",
+          "writeMode": "read_only",
+          "cypher": "MATCH (company:Company)\nWHERE company.market_cap < 5000000000  // Less than $5B market cap\nMATCH\n  (company)-[:IN_PIPELINE]->(drug:Drug),\n  (drug)-[:INVESTIGATED_IN]->(trial:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase),\n  (drug)-[:TREATS]->(disease:Disease),\n  (drug)-[:TARGETS]->(target)\nWHERE 1 <= phase.number <= 2 // Phase 1 or 2\nRETURN\n  company.name AS PotentialTarget,\n  company.market_cap / 1000000 AS MarketCapMillions,\n  company.focus AS Focus,\n  count(DISTINCT drug) AS PipelineSize,\n  collect(DISTINCT drug.name) AS Drugs,\n  collect(DISTINCT target.name) AS Targets,\n  collect(DISTINCT disease.name) AS Diseases,\n  max(phase.number) AS HighestPhase\nORDER BY MarketCapMillions ASC, PipelineSize DESC;"
+        }
       ]
     },
     {
@@ -1525,6 +1777,38 @@
           "summary": "KOL emails and internal advisory ratings masked via RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_agency;\nDENY READ {email} ON GRAPH lifesci_rd NODES Author TO external_agency;\nDENY READ {internalRating} ON GRAPH lifesci_rd NODES Publication TO external_agency;"
         }
+      ],
+      "officialQueries": [
+        {
+          "id": "publication_landscape",
+          "label": "Publication Landscape",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"TREM2\" AS targetGene,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(author:Author)-[:AFFILIATED_WITH]->(inst:Institution)\nRETURN\n  inst.name AS Institution,\n  inst.type AS Type,\n  count(DISTINCT pub) AS Publications,\n  collect(DISTINCT author.name) AS Researchers,\n  avg(pub.citations) AS AvgCitations\nORDER BY Publications DESC, AvgCitations DESC;"
+        },
+        {
+          "id": "author_network",
+          "label": "Author Collaboration Network",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"TREM2\" AS targetGene,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(a1:Author)-[:AFFILIATED_WITH]->(inst1:Institution),\n  (pub)-[:HAS_AUTHOR]->(a2:Author)-[:AFFILIATED_WITH]->(inst2:Institution)\nWHERE inst1.name < inst2.name\nRETURN\n  inst1.name AS Institution1,\n  inst2.name AS Institution2,\n  count(DISTINCT pub) AS SharedPublications,\n  collect(DISTINCT pub.pmid) AS PMIDs\nORDER BY SharedPublications DESC, Institution1, Institution2"
+        },
+        {
+          "id": "gene_publication_links",
+          "label": "Gene-Publication Links",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"TREM2\" AS targetGene,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(author:Author)\nRETURN\n  author.name AS Author,\n  author.h_index AS `H-Index`,\n  count(DISTINCT pub) AS Publications\nORDER BY Publications DESC, `H-Index` DESC;"
+        },
+        {
+          "id": "keyword_trends",
+          "label": "Keyword Research Trends",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"TREM2\" AS targetGene,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_KEYWORD]->(keyword:Keyword)\nRETURN\n  keyword.term AS Keyword,\n  count(DISTINCT pub) AS Publications\nORDER BY Publications DESC;"
+        },
+        {
+          "id": "pathogenic_variants",
+          "label": "Pathogenic Variant Analysis",
+          "writeMode": "read_only",
+          "cypher": "WITH ['Pathogenic', 'Likely pathogenic'] AS significantClasses\nMATCH\n  (snp:SNP)-[:ASSOCIATED_WITH]->(gene:Gene),\n  (pub:Publication)-[:MENTIONS_VARIANT]->(snp),\n  (pub)-[:MENTIONS]->(disease:Disease)\nWHERE snp.clinical_significance IN significantClasses\nRETURN\n  gene.symbol AS Gene,\n  gene.name AS GeneName,\n  snp.rsid AS ClinicalVariant,\n  snp.variant AS Mutation,\n  disease.name AS Disease,\n  count(DISTINCT pub) AS Publications,\n  snp.clinical_significance AS ClinicalSignificance\nORDER BY Publications DESC;"
+        }
       ]
     },
     {
@@ -1596,6 +1880,38 @@
           "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO rd_scientist;\nDENY READ {legalCounselNote} ON GRAPH lifesci_rd NODES Patent TO rd_scientist;"
         }
+      ],
+      "officialQueries": [
+        {
+          "id": "company_patent_portfolio",
+          "label": "Company Patent Portfolio",
+          "writeMode": "read_only",
+          "cypher": "WITH \"Pfizer Inc.\" AS companyName\nMATCH (company:Owner {name: companyName})<-[:HAS_OWNER]-(patent:Patent)-[:TREATS]->(disease:Disease)\nRETURN company.name, collect(DISTINCT disease.name) AS diseases"
+        },
+        {
+          "id": "patent_landscape_analysis",
+          "label": "Patent Landscape Analysis",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"Pfizer Inc.\" AS companyName,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pfizer:Owner {name: companyName})<-[:HAS_OWNER]-(pfizerPatent:Patent)-[:TREATS]->(ad:Disease {name: targetDisease}),\n  (pfizerPatent)-[:TARGETS]->(target:Target),\n  (competitorPatent:Patent)-[:TARGETS]->(target),\n  (competitorPatent)-[:TREATS]->(ad),\n  (competitorPatent)-[:HAS_OWNER]->(competitor:Owner)\nWHERE competitor <> pfizer\nRETURN\n  target.name AS SharedTarget,\n  collect(DISTINCT competitor.name) AS Competitors,\n  count(DISTINCT competitorPatent) AS CompetingPatents"
+        },
+        {
+          "id": "target_patent_coverage",
+          "label": "Target Patent Coverage",
+          "writeMode": "read_only",
+          "cypher": "WITH 'BACE1' AS targetName\nMATCH\n  (patent:Patent)-[:TARGETS]->(target:Target {name: targetName}),\n  (patent)-[:HAS_OWNER]->(company:Owner),\n  (patent)-[:TREATS]->(disease:Disease)\nRETURN\n  company.name AS Company,\n  collect(DISTINCT disease.name) AS Diseases,\n  count(patent) AS PatentCount"
+        },
+        {
+          "id": "competitor_patent_map",
+          "label": "Competitor Patent Map",
+          "writeMode": "read_only",
+          "cypher": "MATCH\n  (p1:Patent)-[:HAS_OWNER]->(c1:Owner),\n  (p1)-[:TARGETS]->(target:Target),\n  (p1)-[:TREATS]->(disease:Disease),\n  (p2:Patent)-[:HAS_OWNER]->(c2:Owner),\n  (p2)-[:TARGETS]->(target),\n  (p2)-[:TREATS]->(disease)\nWHERE c1.name < c2.name\nRETURN\n  c1.name AS Company1,\n  c2.name AS Company2,\n  target.name AS SharedTarget,\n  disease.name AS SharedDisease,\n  count(*) AS OverlapScore\nORDER BY OverlapScore DESC"
+        },
+        {
+          "id": "patent_citation_network",
+          "label": "Patent Citation Network",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"Alzheimer's Disease\" AS diseaseName,\n  ['TREM2', 'TNF-alpha', 'IL-6'] AS inflammatoryTargets\nMATCH\n  (patent:Patent)-[:TREATS]->(ad:Disease {name: diseaseName}),\n  (patent)-[:TARGETS|MENTIONS_TARGET]->(target:Target)\nWHERE target.name IN inflammatoryTargets\nMATCH (patent)-[:HAS_OWNER]->(company:Owner)\nRETURN\n  company.name AS Company,\n  patent.id AS PatentID,\n  collect(target.name) AS InflammatoryTargets"
+        }
       ]
     },
     {
@@ -1665,6 +1981,38 @@
           "neo4jRole": "regulatory_viewer",
           "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO regulatory_viewer;\nDENY READ {reporterId, patientAge} ON GRAPH lifesci_cq NODES Case TO regulatory_viewer;"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "consumer_drug_reports",
+          "label": "Consumer Drug Reports",
+          "writeMode": "read_only",
+          "cypher": "// Get all the drugs reported by a consumer (excluding the drugs that weren't administered) and return the names,\n// active ingredients and the number of times they were reported.\nMATCH (:Case {reporterOccupation:'Consumer'})-[:!DRUG_NOT_ADMINISTERED]->(:DrugCase)-[:CONCERNS_DRUG]->(d:Drug)\nRETURN d.name AS Name, d.activeIngredient AS `Active Ingredient`, count(d) AS `Num times Reported`\nORDER BY `Num times Reported` DESC;"
+        },
+        {
+          "id": "suspect_drug_reactions",
+          "label": "Primary Suspect Drug Reactions",
+          "writeMode": "read_only",
+          "cypher": "MATCH (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH d.name AS drugName, d.activeIngredient AS activeIngredient, COLLECT(DISTINCT m.name) AS Reactions\nRETURN drugName, activeIngredient, size(Reactions) AS numReactions, Reactions\nORDER BY numReactions DESC"
+        },
+        {
+          "id": "drug_reaction_demographics",
+          "label": "Drug-Reaction Demographics",
+          "writeMode": "read_only",
+          "cypher": "MATCH\n    (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG|SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH d.name AS drugName, d.activeIngredient AS activeIngredient, COLLECT(DISTINCT m.name) AS Reactions\nRETURN drugName, activeIngredient, size(Reactions) AS numReactions, Reactions\nORDER BY numReactions DESC"
+        },
+        {
+          "id": "drug_safety_comparison",
+          "label": "Drug Safety Comparison (Multi-Drug)",
+          "writeMode": "read_only",
+          "cypher": "OPTIONAL MATCH (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH\n    d,\n    COLLECT(DISTINCT m.name) AS primaryReactions,\n    d.name AS drugName,\n    d.activeIngredient AS activeIngredient\nOPTIONAL MATCH (d)<--(:DrugCase)<-[:SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH\n    d, primaryReactions,\n    COLLECT(DISTINCT m.name) AS secondaryReactions,\n    drugName,\n    activeIngredient\nRETURN\n    drugName,\n    activeIngredient,\n    size(primaryReactions) + size(secondaryReactions) AS numReactions,\n    primaryReactions,\n    secondaryReactions\nORDER BY numReactions DESC"
+        },
+        {
+          "id": "drug_search_analytics",
+          "label": "Drug Search Analytics",
+          "writeMode": "read_only",
+          "cypher": "WITH \"Aspirin\" AS searchTerm\nOPTIONAL MATCH\n    (d:Drug {name:searchTerm})<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH\n    d,\n    COLLECT(DISTINCT m.name) AS primaryReactions,\n    d.name AS drugName,\n    d.activeIngredient AS activeIngredient\nOPTIONAL MATCH\n    (d)<--(:DrugCase)<-[:SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH\n    d, primaryReactions,\n    COLLECT(DISTINCT m.name) AS secondaryReactions,\n    drugName,\n    activeIngredient\nRETURN\n    drugName,\n    activeIngredient,\n    size(primaryReactions) AS numPrimaryReactions,\n    primaryReactions, size(secondaryReactions) AS numSecondaryReactions,\n    secondaryReactions\nORDER BY numReactions DESC"
         }
       ]
     },
@@ -1748,7 +2096,39 @@
         "joinCount": 7,
         "estimatedSqlMs": 6800,
         "sqlQuery": "WITH RECURSIVE journey AS (\n  SELECT id, patient_id, next_enc_id, 1 AS step FROM encounters WHERE patient_id = 'PAT-402'\n  UNION ALL SELECT e.id, e.patient_id, e.next_enc_id, j.step + 1\n  FROM encounters e JOIN journey j ON e.id = j.next_enc_id\n) SELECT * FROM journey JOIN diagnoses d ON ... JOIN prescriptions rx ON ...;\n"
-      }
+      },
+      "officialQueries": [
+        {
+          "id": "patient_prescriptions",
+          "label": "Patient Prescriptions",
+          "writeMode": "read_only",
+          "cypher": "// Get all the drugs a patient has been prescribed\nMATCH (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:PRESCRIBED]->(d:Drug)\nRETURN p.name AS Name, collect(DISTINCT d.name) AS `Prescribed Drugs`;"
+        },
+        {
+          "id": "patient_diagnoses",
+          "label": "Patient Diagnoses",
+          "writeMode": "read_only",
+          "cypher": "// Get all the conditions a patient has been diagnosed with\nMATCH (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c:Condition)\nRETURN p.name AS Name, collect(DISTINCT c.description) AS conditions;"
+        },
+        {
+          "id": "patient_full_journey",
+          "label": "Full Patient Journey",
+          "writeMode": "read_only",
+          "cypher": "MATCH\n    (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c:Condition),\n    (c)<-[:DIAGNOSED]-(:Encounter)<-[:HAS_ENCOUNTER]-(other:Patient)-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c2:Condition)\nWHERE c <> c2\nRETURN c2.code AS Code, c2.description AS Description, count(DISTINCT other) AS PatientCount\nORDER BY PatientCount DESC;"
+        },
+        {
+          "id": "condition_comorbidities",
+          "label": "Condition Comorbidities",
+          "writeMode": "read_only",
+          "cypher": "// What are the comorbidities associated with particular `Condition`?\nMATCH (c1:Condition {code: '38341003'})<-[:DIAGNOSED]-(:Encounter)-[:DIAGNOSED]->(c2:Condition)\nWHERE c1 <> c2\nRETURN c2.code AS Code, c2.description AS Description, count(*) AS Occurrences\nORDER BY Occurrences DESC;"
+        },
+        {
+          "id": "provider_patients",
+          "label": "Provider Patient List",
+          "writeMode": "read_only",
+          "cypher": "//* Given a provider what patients have they seen?\nMATCH (p:Provider {id: 'prov-002'})<-[:ATTENDED_BY]-(:Encounter)<-[:HAS_ENCOUNTER]-(pt:Patient)\nRETURN pt.id AS PatientId, pt.name AS `Patient Name`, count(*) AS Encounters\nORDER BY Encounters DESC;"
+        }
+      ]
     },
     {
       "id": "single-omics",
@@ -1820,6 +2200,38 @@
           "summary": "Donor identifiers and internal budgets redacted via RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO academic_collaborator;\nDENY READ {donorCode} ON GRAPH lifesci_rd NODES Sample TO academic_collaborator;\nDENY READ {budgetUsdK} ON GRAPH lifesci_rd NODES Project TO academic_collaborator;"
         }
+      ],
+      "officialQueries": [
+        {
+          "id": "differential_expression",
+          "label": "Differential Expression (NAFLD vs Control)",
+          "writeMode": "read_only",
+          "cypher": "// Find all genes differentially expressed in the NAFLD vs Control comparison\nWITH\n  \"COMP001\" AS sid,\n  0.05 AS adjPValueThreshold\nMATCH (comp:Comparison {sid: sid})-[r:FOUND_DIFFERENTIAL]->(gene:Gene)\nWHERE r.adjPValue < adjPValueThreshold\nRETURN\n  gene.symbol AS Gene,\n  r.logFC AS LogFoldChange,\n  r.pValue AS PValue,\n  r.adjPValue AS AdjustedPValue,\n  r.regulated AS Direction\nORDER BY r.adjPValue;"
+        },
+        {
+          "id": "overexpressed_genes",
+          "label": "Overexpressed Genes",
+          "writeMode": "read_only",
+          "cypher": "// Find all genes overexpressed in the NAFLD vs Control comparison\nWITH\n  \"COMP001\" AS sid,\n  0.05 AS adjPValueThreshold,\n  \"up\" AS regulationDirection\nMATCH (comp:Comparison {sid: sid})-[r:FOUND_DIFFERENTIAL]->(gene:Gene)\nWHERE r.adjPValue < adjPValueThreshold AND r.regulated = regulationDirection\nRETURN\n  gene.symbol AS Gene,\n  r.logFC AS LogFoldChange,\n  r.pValue AS PValue,\n  r.adjPValue AS AdjustedPValue,\n  r.regulated AS Direction\nORDER BY r.adjPValue;"
+        },
+        {
+          "id": "tissue_comparison",
+          "label": "Tissue Type Comparison",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  0.05 AS adjPValueThreshold,\n  \"up\" AS regulationDirection\nMATCH (gene:Gene)<-[r:FOUND_DIFFERENTIAL]-(comp:Comparison)\nWHERE r.regulated = regulationDirection AND r.adjPValue < adjPValueThreshold\nWITH gene, count(DISTINCT comp) AS compCount, collect(comp.name) AS comparisons\nWHERE compCount >= 2\nRETURN\n  gene.symbol AS Gene,\n  compCount AS TimesOverexpressed,\n  comparisons AS OverexpressedInComparisons\nORDER BY compCount DESC;"
+        },
+        {
+          "id": "disease_gene_signatures",
+          "label": "Disease Gene Signature Comparison",
+          "writeMode": "read_only",
+          "cypher": "// Compare gene signatures between two diseases\nWITH \"significant\" AS significanceLevel\nMATCH\n  (gene:Gene)<-[r1:FOUND_DIFFERENTIAL]-(comp1:Comparison)-[:STUDIES_DISEASE]->(d1:Disease {name: \"Non-alcoholic fatty liver disease\"}),\n  (gene)<-[r2:FOUND_DIFFERENTIAL]-(comp2:Comparison)-[:STUDIES_DISEASE]->(d2:Disease {name: \"Type 2 Diabetes\"})\nWHERE\n  r1.significance = significanceLevel\n  AND r2.significance = significanceLevel\nRETURN\n  gene.symbol AS SharedGene,\n  r1.logFC AS NAFLD_LogFC,\n  r2.logFC AS T2D_LogFC,\n  r1.regulated AS NAFLD_Direction,\n  r2.regulated AS T2D_Direction;"
+        },
+        {
+          "id": "gene_network_neighborhood",
+          "label": "Gene Network Neighborhood",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"significant\" AS significanceLevel\nMATCH\n  (gene:Gene)<-[r1:FOUND_DIFFERENTIAL]-(comp1:Comparison)-[:STUDIES_DISEASE]->(d1:Disease),\n  (gene)<-[r2:FOUND_DIFFERENTIAL]-(comp2:Comparison)-[:STUDIES_DISEASE]->(d2:Disease)\nWHERE\n  r1.significance = significanceLevel\n  AND r2.significance = significanceLevel\n  AND d1 <> d2\n  AND d1.name < d2.name\nRETURN\n  gene.symbol AS SharedGene,\n  d1.name,\n  r1.logFC AS NAFLD_LogFC,\n  r1.regulated AS NAFLD_Direction,\n  d2.name,\n  r2.logFC AS T2D_LogFC,\n  r2.regulated AS T2D_Direction;"
+        }
       ]
     },
     {
@@ -1890,6 +2302,38 @@
           "summary": "Cohort identifiers masked via Neo4j RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_consortium;\nDENY READ {patientCohort} ON GRAPH lifesci_rd NODES Disease TO external_consortium;"
         }
+      ],
+      "officialQueries": [
+        {
+          "id": "cross_omics_summary",
+          "label": "Cross-Omics Summary Statistics",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"COMP001\" AS sid,\n  0 AS logFCThreshold\nMATCH (c:Comparison {sid: sid})-[fd1:FOUND_DIFFERENTIAL]->(g:Gene)-[:CODES]->(p:Protein)<-[fd2:FOUND_DIFFERENTIAL]-(c)\nRETURN\n  g.symbol AS Gene,\n  g.name AS GeneName,\n  fd1.logFC AS `mRNA Fold Change`,\n  fd2.logFC AS `Protein Fold Change`,\n  CASE WHEN fd1.logFC > logFCThreshold AND fd2.logFC > logFCThreshold THEN 'Concordant (Overexpression)'\n       WHEN fd1.logFC < logFCThreshold AND fd2.logFC < logFCThreshold THEN 'Concordant (Underexpression)'\n       ELSE 'Discordant' END AS Regulation;"
+        },
+        {
+          "id": "project_overview",
+          "label": "Project Overview Statistics",
+          "writeMode": "read_only",
+          "cypher": "WITH\n  \"COMP002\" AS sid,\n  0 AS logFCThreshold\nMATCH\n  (c:Comparison {sid: sid})-[fd1:FOUND_DIFFERENTIAL]->(g:Gene)-[:CODES]->(p:Protein)<-[fd2:FOUND_DIFFERENTIAL]-(c)\nWHERE\n  fd1.logFC > logFCThreshold AND fd2.logFC > logFCThreshold\nRETURN\n  g.symbol AS Gene,\n  g.name AS GeneName,\n  fd1.logFC AS `mRNA Fold Change`,\n  fd2.logFC AS `Protein Fold Change`"
+        },
+        {
+          "id": "differential_protein_expression",
+          "label": "Differential Protein Expression",
+          "writeMode": "read_only",
+          "cypher": "MATCH (c:Comparison {sid: 'COMP009'})-[fd:FOUND_DIFFERENTIAL]->(p:Protein)\nWHERE fd.correlation >= 0.85 AND fd.correlation <= 0.92\nRETURN c,fd,p"
+        },
+        {
+          "id": "post_transcriptional_regulation",
+          "label": "Post-Transcriptional Regulation",
+          "writeMode": "read_only",
+          "cypher": "// Proteomics-only changes - Identify post-transcriptional regulation\nWITH\n  \"Proteomics\" AS experimentType,\n  1.5 AS logFCThreshold,\n  0.05 AS pValueThreshold\nMATCH\n  (exp:Experiment {type: experimentType})-[r:HAS_VALUE]->(protein:Protein),\n  (protein)<-[:CODES]-(gene:Gene)<-[fd:FOUND_DIFFERENTIAL]-(comp:Comparison)-[:COMPARES]->(exp)\nWHERE\n  r.pValue < pValueThreshold AND abs(r.logFC) > logFCThreshold\n  AND fd.regulated <> r.regulated\nRETURN\n  protein.name AS Protein,\n  gene.symbol AS Gene,\n  r.logFC AS logFC,\n  r.pValue AS PValue,\n  r.regulated AS Direction;"
+        },
+        {
+          "id": "disease_protein_association",
+          "label": "Disease-Protein Association",
+          "writeMode": "read_only",
+          "cypher": "// Find proteins associated with a given disease (e.g., Non-alcoholic fatty liver disease)\nWITH \"Non-alcoholic fatty liver disease\" AS diseaseName\nMATCH (d:Disease {name: diseaseName})<-[:RELATED_TO]-(g:Gene)-[:CODES]->(p:Protein)-[:ASSOCIATED_WITH]->(go:GO)\nRETURN\n  g.symbol AS Gene,\n  p.sid AS Protein,\n  go.name AS `Biological Process`\nORDER BY Gene;"
+        }
       ]
     },
     {
@@ -1958,6 +2402,32 @@
           "summary": "Commercial revenue and rival supplier codes masked via RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO supplier_auditor;\nDENY READ {euRevenueUsdM} ON GRAPH lifesci_cq NODES Product TO supplier_auditor;\nDENY READ {supplierCode} ON GRAPH lifesci_cq NODES Material TO supplier_auditor;"
         }
+      ],
+      "officialQueries": [
+        {
+          "id": "chemical_synonyms",
+          "label": "Chemical Synonyms (Variable-Length Path)",
+          "writeMode": "read_only",
+          "cypher": "// Every name a chemical is known by, starting from any one synonym\nWITH 'Red Dye No. 3' AS aliasName\nMATCH\n      (:Synonym {name: aliasName})-[:ALIAS_OF]->(c:Chemical)\nMATCH\n      (c)<-[:ALIAS_OF]-(alias:Synonym)\nRETURN\n      c.name AS Chemical,\n      collect(alias.name) AS `All Known Names`;"
+        },
+        {
+          "id": "chemical_product_impact",
+          "label": "Product Impact at Any Depth",
+          "writeMode": "read_only",
+          "cypher": "// Every product a chemical reaches, at any depth in the formulation\nWITH 'Erythrosine' AS chemicalName\nMATCH\n      (c:Chemical {name: chemicalName})-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)\nRETURN\n      c.name AS Chemical,\n      collect(DISTINCT p.name) AS `Products Containing Chemical`;"
+        },
+        {
+          "id": "synonym_product_search",
+          "label": "Search by Synonym to Products",
+          "writeMode": "read_only",
+          "cypher": "// Search by any synonym and reach every affected product\nWITH 'FD&C Red 3' AS aliasName\nMATCH\n      (:Synonym {name: aliasName})-[:ALIAS_OF]->(c:Chemical)-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)\nRETURN\n      c.name AS Chemical,\n      collect(DISTINCT p.name) AS `Affected Products`;"
+        },
+        {
+          "id": "site_chemical_production",
+          "label": "Sites Producing Affected Products",
+          "writeMode": "read_only",
+          "cypher": "// Which sites produce products containing this chemical\nWITH 'Erythrosine' AS chemicalName\nMATCH\n      (c:Chemical {name: chemicalName})-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)-[:MADE_AT]->(s:Site)\nRETURN\n      s.name AS Site,\n      collect(DISTINCT p.name) AS Products\nORDER BY Site;"
+        }
       ]
     },
     {
@@ -2023,6 +2493,32 @@
           "neo4jRole": "fda_inspector",
           "summary": "Internal cost metrics and individual QA names redacted via RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO fda_inspector;\nDENY READ {qaLead} ON GRAPH lifesci_cq NODES Deviation TO fda_inspector;\nDENY READ {costSavingsUsdK} ON GRAPH lifesci_cq NODES CAPA TO fda_inspector;"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "recurring_equipment_deviations",
+          "label": "Equipment with Recurring Deviations",
+          "writeMode": "read_only",
+          "cypher": "// Equipment with recurring deviations\nMATCH (d:Deviation)-[:ON]->(e:Equipment)\nWITH e, collect(d) AS devs\nWHERE size(devs) > 1\nUNWIND devs AS d\nRETURN\n    e.name AS Equipment,\n    d.id AS Deviation,\n    d.date AS Date,\n    d.description AS Description\nORDER BY Equipment, Date;"
+        },
+        {
+          "id": "root_cause_frequency",
+          "label": "Deviation Root Cause Frequency",
+          "writeMode": "read_only",
+          "cypher": "// How many deviations share each root cause\nMATCH (rc:RootCause)<-[:CAUSED_BY]-(d:Deviation)\nRETURN\n    rc.description AS RootCause,\n    count(d) AS DeviationCount,\n    collect(d.id) AS Deviations\nORDER BY DeviationCount DESC;"
+        },
+        {
+          "id": "fix_recurrence_check",
+          "label": "Fix Recurrence Check",
+          "writeMode": "read_only",
+          "cypher": "// Did the first fix hold, or did the root cause recur?\nMATCH (rc:RootCause)<-[:CAUSED_BY]-(d:Deviation)-[:RESOLVED_BY]->(c:CAPA)\nWITH rc, d, c\nORDER BY d.date\nRETURN\n    rc.description AS RootCause,\n    collect(d.id) AS DeviationsOverTime,\n    collect(c.id + ' (effective=' + c.effective + ')') AS CAPAs;"
+        },
+        {
+          "id": "endofline_failure_context",
+          "label": "End-of-Line Failure Full Context",
+          "writeMode": "read_only",
+          "cypher": "// Full context of an end-of-line failure\nWITH 'DEV-02' AS deviationId\nMATCH (d:Deviation {id: deviationId})\nOPTIONAL MATCH (d)-[:AFFECTS]->(b:Batch)\nOPTIONAL MATCH (d)-[:ON]->(e:Equipment)\nOPTIONAL MATCH (d)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nRETURN\n    d.description AS Deviation,\n    b.id AS Batch,\n    e.name AS Equipment,\n    rc.description AS `Root Cause``,\n    c.description AS CAPA,\n    c.effective AS `CAPA Effective``;"
         }
       ]
     },
@@ -2093,6 +2589,32 @@
           "neo4jRole": "distributor_portal",
           "summary": "Rival distributors pruned and contract financials redacted via PBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO distributor_portal;\nDENY READ {contractValueUsdM} ON GRAPH lifesci_cq NODES Supplier TO distributor_portal;\nDENY READ {deaLicense} ON GRAPH lifesci_cq NODES Distributor TO distributor_portal;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role distributor_portal"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "recall_scope",
+          "label": "Recall Scope for Implicated Material",
+          "writeMode": "read_only",
+          "cypher": "// Recall scope for an implicated material\nWITH 'MAT-API-01' AS materialId\nMATCH (m:Material {id: materialId})-[:USED_IN]->(b:Batch)\nOPTIONAL MATCH (b)-[:PRODUCES]->(p:Product)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      b.id AS Batch,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors\nORDER BY Batch;"
+        },
+        {
+          "id": "material_product_genealogy",
+          "label": "Material-to-Product Genealogy",
+          "writeMode": "read_only",
+          "cypher": "// Every product a raw material reaches, at any depth in the genealogy\nWITH 'MAT-RAW-01' AS rawMaterialId\nMATCH\n      (raw:Material {id: rawMaterialId})-[:COMPONENT_OF*0..]->(m:Material),\n      (m)-[:USED_IN]->(:Batch)-[:PRODUCES]->(p:Product)\nRETURN\n      raw.name AS RawMaterial,\n      collect(DISTINCT p.name) AS ProductsReached;"
+        },
+        {
+          "id": "batch_supplier_trace",
+          "label": "Batch Supplier Traceability",
+          "writeMode": "read_only",
+          "cypher": "// Suppliers, materials and distributors behind every batch of a product\nWITH 'PROD-A' AS productId\nMATCH (p:Product {id: productId})<-[:PRODUCES]-(b:Batch)<-[:USED_IN]-(m:Material)\nOPTIONAL MATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n    p.name AS Product, b.id AS Batch,\n    collect(DISTINCT m.name) AS Materials,\n    collect(DISTINCT s.name) AS Suppliers,\n    collect(DISTINCT dist.name) AS Distributors\nORDER BY Batch;"
+        },
+        {
+          "id": "distributor_upstream_trace",
+          "label": "Distributor Upstream Trace",
+          "writeMode": "read_only",
+          "cypher": "// A distributor reports a problem - trace upstream to suppliers and materials\nWITH 'DIST-02' AS distributorId\nMATCH (dist:Distributor {id: distributorId})<-[:SHIPPED_TO]-(b:Batch)<-[:USED_IN]-(m:Material)\nOPTIONAL MATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nRETURN\n    dist.name AS Distributor, b.id AS Batch,\n    collect(DISTINCT m.name) AS Materials,\n    collect(DISTINCT s.name) AS Suppliers\nORDER BY Batch;"
         }
       ]
     },
@@ -2174,7 +2696,33 @@
         "joinCount": 9,
         "estimatedSqlMs": 16200,
         "sqlQuery": "SELECT * FROM complaints cmp\nJOIN batches b ON cmp.batch_id = b.id\nJOIN deviations dev ON dev.batch_id = b.id\nJOIN root_causes rc ON dev.rc_id = rc.id\nJOIN capas ca ON ca.rc_id = rc.id\nJOIN batch_materials bm ON bm.batch_id = b.id\nJOIN materials m ON bm.mat_id = m.id\nJOIN suppliers s ON m.supplier_id = s.id\nJOIN shipments sh ON sh.batch_id = b.id\nJOIN distributors d ON sh.dist_id = d.id;\n"
-      }
+      },
+      "officialQueries": [
+        {
+          "id": "complaint_blast_radius",
+          "label": "Complaint Blast Radius",
+          "writeMode": "read_only",
+          "cypher": "// Full blast radius of a complaint\nWITH 'CMP-01' AS complaintId\nMATCH (cmp:Complaint {id: complaintId})-[:ABOUT]->(b:Batch)\nOPTIONAL MATCH (cmp)-[:LINKED_TO]->(d:Deviation)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nOPTIONAL MATCH (m:Material)-[:USED_IN]->(b)\nOPTIONAL MATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      cmp.description AS Complaint, b.id AS Batch, d.id AS Deviation,\n      rc.description AS RootCause, c.id AS CAPA, c.effective AS CAPAEffective,\n      collect(DISTINCT m.name) AS Materials,\n      collect(DISTINCT s.name) AS Suppliers,\n      collect(DISTINCT dist.name) AS Distributors;"
+        },
+        {
+          "id": "banned_chemical_trace",
+          "label": "Banned Chemical to Distributors",
+          "writeMode": "read_only",
+          "cypher": "// From a banned chemical (by any name) to the distributors that received it\nWITH 'Red Dye No. 3' AS synonym\nMATCH\n      (:Synonym {name: synonym})-[:ALIAS_OF]->(c:Chemical)-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(b:Batch)-[:PRODUCES]->(p:Product)\nOPTIONAL\n      MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      c.name AS Chemical,\n      collect(DISTINCT b.id) AS Batches,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors;"
+        },
+        {
+          "id": "material_deviation_impact",
+          "label": "Material Deviation Impact",
+          "writeMode": "read_only",
+          "cypher": "// Everything a material deviation touches\nWITH 'DEV-04' AS deviationId\nMATCH (d:Deviation {id: deviationId})-[:AFFECTS]->(m:Material)\nMATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nMATCH (m)-[:USED_IN]->(b:Batch)-[:PRODUCES]->(p:Product)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      d.description AS Deviation, m.name AS Material,\n      collect(DISTINCT s.name) AS Suppliers,\n      collect(DISTINCT b.id) AS Batches,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors;"
+        },
+        {
+          "id": "ineffective_capa_trace",
+          "label": "Ineffective CAPA Trace",
+          "writeMode": "read_only",
+          "cypher": "// Ineffective CAPAs whose affected batches reached distributors\nWITH false AS effectiveness\nMATCH (c:CAPA {effective: effectiveness})<-[:RESOLVED_BY]-(d:Deviation)-[:AFFECTS]->(b:Batch)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      c.id AS IneffectiveCAPA,\n      d.id AS Deviation,\n      b.id AS Batch,\n      collect(DISTINCT dist.name) AS ShippedTo;"
+        }
+      ]
     },
     {
       "id": "ev-route-planning",
@@ -2419,6 +2967,38 @@
           "neo4jRole": "tuv_auditor",
           "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tuv_auditor;\nDENY READ {contractPenaltyUsdK} ON GRAPH manufacturing NODES CustomerRequest TO tuv_auditor;"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "customer_request_lookup",
+          "label": "Customer Request Lookup",
+          "writeMode": "read_only",
+          "cypher": "MATCH (x:CustomerRequest {id:\"CR001\"})\nRETURN x"
+        },
+        {
+          "id": "requirement_trace_path",
+          "label": "Requirement Trace Path (QPP)",
+          "writeMode": "read_only",
+          "cypher": "MATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\nOPTIONAL MATCH opt1_path=(y)\n  (()-[:IMPLEMENTED_BY|DEPENDS_ON]->(d:Design))*\n  ()-[:TESTED_BY]->{0,1}(t)\nRETURN path, opt1_path"
+        },
+        {
+          "id": "requirement_to_design",
+          "label": "Requirements to Design Traceability",
+          "writeMode": "read_only",
+          "cypher": "MATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\n(()-[:IMPLEMENTED_BY|DEPENDS_ON]->(ds:Design WHERE ds.status <> \"Complete\"))*(d)\nOPTIONAL MATCH opt = (d)-[:TESTED_BY]->{0,1}(t:TestCase WHERE t.status <> \"Passed\")\nRETURN path, opt"
+        },
+        {
+          "id": "test_to_design_trace",
+          "label": "Test Case to Design Trace",
+          "writeMode": "read_only",
+          "cypher": "MATCH path = (tc:TestCase {id: \"TC012\"})<-[:TESTED_BY]-(d:Design)\n<-[:DEPENDS_ON]-*(:Design)\n<-[:IMPLEMENTED_BY]-(requirement)<-[:SATISFIES]-(request)\nRETURN path"
+        },
+        {
+          "id": "full_traceability_chain",
+          "label": "Full Traceability Chain",
+          "writeMode": "read_only",
+          "cypher": "MATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\nOPTIONAL MATCH opt1_path=(y)\n  (()-[:IMPLEMENTED_BY|DEPENDS_ON]->(d:Design))*\n  ()-[:TESTED_BY]->{0,1}(t)\nRETURN path, opt1_path"
         }
       ]
     },
@@ -2905,6 +3485,32 @@
           "neo4jRole": "dc_technician",
           "summary": "Customer ARR and financial SLA penalties masked via RBAC.",
           "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO dc_technician;\nDENY READ {arrUsdM} ON GRAPH agnostic_ent NODES Customer TO dc_technician;\nDENY READ {penaltyPerMinUsd} ON GRAPH agnostic_ent NODES Service TO dc_technician;"
+        }
+      ],
+      "officialQueries": [
+        {
+          "id": "services_for_customers",
+          "label": "Services Delivering to Customers",
+          "writeMode": "read_only",
+          "cypher": "// Match all service delivering a service used by customers\nMATCH path=(:Software)-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;"
+        },
+        {
+          "id": "service_for_software",
+          "label": "Service Chain for Software GraphDB",
+          "writeMode": "read_only",
+          "cypher": "// Match all service delivering a service used by customer for software GraphDB\nMATCH path=(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;"
+        },
+        {
+          "id": "complete_service_chain_graphdb",
+          "label": "Complete Service Chain (GraphDB)",
+          "writeMode": "read_only",
+          "cypher": "// Match a complete service chain for the software GraphDB\nMATCH path=(:Rack)<-[:IN_RACK]-(:Section)<-[:IN_SECTION]-(:Datacenter)<-[:LOCATED_IN]-(:Server)<-[:INSTALLED_ON]-(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path"
+        },
+        {
+          "id": "complete_service_chain_all",
+          "label": "Complete Service Chain (All)",
+          "writeMode": "read_only",
+          "cypher": "// Match a complete service chain\nMATCH path=(:Rack)<-[:IN_RACK]-(:Section)<-[:IN_SECTION]-(:Datacenter)<-[:LOCATED_IN]-(:Server)<-[:INSTALLED_ON]-(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;"
         }
       ]
     },

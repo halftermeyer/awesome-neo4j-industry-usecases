@@ -63,6 +63,38 @@
         "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO external_auditor;\nDENY READ {internalOwner} ON GRAPH finserv_corp NODES Standard TO external_auditor;\nDENY READ {auditNote} ON GRAPH finserv_corp NODES Section TO external_auditor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_auditor"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "handbook_sections",
+        "label": "Handbook Sections",
+        "writeMode": "read_only",
+        "cypher": "// Show all sections in a handbook\nMATCH path=(:Standard {id: 'MIFIDPRU'})<-[:DEPENDS_ON*..4]-(:Section)\nRETURN path"
+      },
+      {
+        "id": "gds_projection",
+        "label": "GDS Graph Projection",
+        "writeMode": "write_preview",
+        "cypher": "// Create projection\nCALL gds.graph.project(\n   'pageRank',\n   'Section',\n   'RELATED'\n)"
+      },
+      {
+        "id": "pagerank_stream",
+        "label": "PageRank Stream Results",
+        "writeMode": "read_only",
+        "cypher": "// Stream results\nCALL gds.pageRank.stream('pageRank')\nYIELD nodeId, score\nRETURN gds.util.asNode(nodeId).id AS name, score\nORDER BY score DESC, name ASC"
+      },
+      {
+        "id": "pagerank_writeback",
+        "label": "PageRank Write-Back",
+        "writeMode": "read_only",
+        "cypher": "// Write PageRank score back to graph\nCALL gds.pageRank.write('pageRank', {\n    maxIterations: 20,\n    dampingFactor: 0.85,\n    writeProperty: 'pagerank'\n})\nYIELD nodePropertiesWritten, ranIterations"
+      },
+      {
+        "id": "community_detection",
+        "label": "Community Detection",
+        "writeMode": "read_only",
+        "cypher": "// Project graph\nCALL gds.graph.project(\n    'wcc',\n    'Section',\n    'RELATED'\n)"
+      }
     ]
   },
   "rootId": "std_basel3",

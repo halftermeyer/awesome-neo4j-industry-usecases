@@ -69,6 +69,38 @@
         "summary": "KOL emails and internal advisory ratings masked via RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_agency;\nDENY READ {email} ON GRAPH lifesci_rd NODES Author TO external_agency;\nDENY READ {internalRating} ON GRAPH lifesci_rd NODES Publication TO external_agency;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "publication_landscape",
+        "label": "Publication Landscape",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"TREM2\" AS targetGene,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(author:Author)-[:AFFILIATED_WITH]->(inst:Institution)\nRETURN\n  inst.name AS Institution,\n  inst.type AS Type,\n  count(DISTINCT pub) AS Publications,\n  collect(DISTINCT author.name) AS Researchers,\n  avg(pub.citations) AS AvgCitations\nORDER BY Publications DESC, AvgCitations DESC;"
+      },
+      {
+        "id": "author_network",
+        "label": "Author Collaboration Network",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"TREM2\" AS targetGene,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(a1:Author)-[:AFFILIATED_WITH]->(inst1:Institution),\n  (pub)-[:HAS_AUTHOR]->(a2:Author)-[:AFFILIATED_WITH]->(inst2:Institution)\nWHERE inst1.name < inst2.name\nRETURN\n  inst1.name AS Institution1,\n  inst2.name AS Institution2,\n  count(DISTINCT pub) AS SharedPublications,\n  collect(DISTINCT pub.pmid) AS PMIDs\nORDER BY SharedPublications DESC, Institution1, Institution2"
+      },
+      {
+        "id": "gene_publication_links",
+        "label": "Gene-Publication Links",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"TREM2\" AS targetGene,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(author:Author)\nRETURN\n  author.name AS Author,\n  author.h_index AS `H-Index`,\n  count(DISTINCT pub) AS Publications\nORDER BY Publications DESC, `H-Index` DESC;"
+      },
+      {
+        "id": "keyword_trends",
+        "label": "Keyword Research Trends",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"TREM2\" AS targetGene,\n  \"Alzheimer's Disease\" AS targetDisease\nMATCH\n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_KEYWORD]->(keyword:Keyword)\nRETURN\n  keyword.term AS Keyword,\n  count(DISTINCT pub) AS Publications\nORDER BY Publications DESC;"
+      },
+      {
+        "id": "pathogenic_variants",
+        "label": "Pathogenic Variant Analysis",
+        "writeMode": "read_only",
+        "cypher": "WITH ['Pathogenic', 'Likely pathogenic'] AS significantClasses\nMATCH\n  (snp:SNP)-[:ASSOCIATED_WITH]->(gene:Gene),\n  (pub:Publication)-[:MENTIONS_VARIANT]->(snp),\n  (pub)-[:MENTIONS]->(disease:Disease)\nWHERE snp.clinical_significance IN significantClasses\nRETURN\n  gene.symbol AS Gene,\n  gene.name AS GeneName,\n  snp.rsid AS ClinicalVariant,\n  snp.variant AS Mutation,\n  disease.name AS Disease,\n  count(DISTINCT pub) AS Publications,\n  snp.clinical_significance AS ClinicalSignificance\nORDER BY Publications DESC;"
+      }
     ]
   },
   "rootId": "pub_1",

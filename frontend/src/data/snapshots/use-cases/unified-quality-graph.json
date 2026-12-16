@@ -77,7 +77,33 @@
       "joinCount": 9,
       "estimatedSqlMs": 16200,
       "sqlQuery": "SELECT * FROM complaints cmp\nJOIN batches b ON cmp.batch_id = b.id\nJOIN deviations dev ON dev.batch_id = b.id\nJOIN root_causes rc ON dev.rc_id = rc.id\nJOIN capas ca ON ca.rc_id = rc.id\nJOIN batch_materials bm ON bm.batch_id = b.id\nJOIN materials m ON bm.mat_id = m.id\nJOIN suppliers s ON m.supplier_id = s.id\nJOIN shipments sh ON sh.batch_id = b.id\nJOIN distributors d ON sh.dist_id = d.id;\n"
-    }
+    },
+    "officialQueries": [
+      {
+        "id": "complaint_blast_radius",
+        "label": "Complaint Blast Radius",
+        "writeMode": "read_only",
+        "cypher": "// Full blast radius of a complaint\nWITH 'CMP-01' AS complaintId\nMATCH (cmp:Complaint {id: complaintId})-[:ABOUT]->(b:Batch)\nOPTIONAL MATCH (cmp)-[:LINKED_TO]->(d:Deviation)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nOPTIONAL MATCH (m:Material)-[:USED_IN]->(b)\nOPTIONAL MATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      cmp.description AS Complaint, b.id AS Batch, d.id AS Deviation,\n      rc.description AS RootCause, c.id AS CAPA, c.effective AS CAPAEffective,\n      collect(DISTINCT m.name) AS Materials,\n      collect(DISTINCT s.name) AS Suppliers,\n      collect(DISTINCT dist.name) AS Distributors;"
+      },
+      {
+        "id": "banned_chemical_trace",
+        "label": "Banned Chemical to Distributors",
+        "writeMode": "read_only",
+        "cypher": "// From a banned chemical (by any name) to the distributors that received it\nWITH 'Red Dye No. 3' AS synonym\nMATCH\n      (:Synonym {name: synonym})-[:ALIAS_OF]->(c:Chemical)-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(b:Batch)-[:PRODUCES]->(p:Product)\nOPTIONAL\n      MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      c.name AS Chemical,\n      collect(DISTINCT b.id) AS Batches,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors;"
+      },
+      {
+        "id": "material_deviation_impact",
+        "label": "Material Deviation Impact",
+        "writeMode": "read_only",
+        "cypher": "// Everything a material deviation touches\nWITH 'DEV-04' AS deviationId\nMATCH (d:Deviation {id: deviationId})-[:AFFECTS]->(m:Material)\nMATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nMATCH (m)-[:USED_IN]->(b:Batch)-[:PRODUCES]->(p:Product)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      d.description AS Deviation, m.name AS Material,\n      collect(DISTINCT s.name) AS Suppliers,\n      collect(DISTINCT b.id) AS Batches,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors;"
+      },
+      {
+        "id": "ineffective_capa_trace",
+        "label": "Ineffective CAPA Trace",
+        "writeMode": "read_only",
+        "cypher": "// Ineffective CAPAs whose affected batches reached distributors\nWITH false AS effectiveness\nMATCH (c:CAPA {effective: effectiveness})<-[:RESOLVED_BY]-(d:Deviation)-[:AFFECTS]->(b:Batch)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN\n      c.id AS IneffectiveCAPA,\n      d.id AS Deviation,\n      b.id AS Batch,\n      collect(DISTINCT dist.name) AS ShippedTo;"
+      }
+    ]
   },
   "rootId": "comp_772",
   "nodes": [
