@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { buildLabelColorMap } from "../lib/labelColors";
 import {
   createOrbitCamera,
+  draw3DOrbitalRing,
   draw3DSphere,
   eval3DArc,
   project3D,
@@ -10,13 +11,21 @@ import {
   type ProjectedPoint,
   type Vec3,
 } from "../lib/projection3d";
-import { extractGraphSchema, type DerivedNodeType, type DerivedRelType } from "../lib/schemaArtifacts";
+import {
+  extractGraphSchema,
+  type DerivedNodeType,
+  type DerivedRelType,
+  type LabelSupertype,
+} from "../lib/schemaArtifacts";
 import type { UseCaseGraphPayload } from "../types/demo";
 
 export type SchemaSelection =
   | { kind: "node"; label: string }
   | { kind: "rel"; key: string }
+  | { kind: "supertype"; label: string }
   | null;
+
+type HierarchyMode = "venn" | "isa";
 
 interface GraphModelStageProps {
   graph: UseCaseGraphPayload;
@@ -39,28 +48,92 @@ interface SchemaEdgeRender {
   pairTotal: number;
 }
 
-function computeSchemaLayout3D(nodeTypes: DerivedNodeType[]): Map<string, Vec3> {
-  const map = new Map<string, Vec3>();
-  const count = nodeTypes.length;
-  if (count === 0) return map;
-  if (count === 1) {
-    map.set(nodeTypes[0].label, { x: 0, y: 0, z: 0 });
-    return map;
-  }
+/**
+ * Hierarchy-aware 3D layout:
+ *  - Groups subtypes around their supertype anchor
+ *  - Places multi-label intersection subtypes (2+ parents) cleanly in the overlap zone between parent anchors
+ *    so 3D Venn shells intersect organically!
+ */
+function computeSchemaLayout3D(
+  nodeTypes: DerivedNodeType[],
+  supertypes: LabelSupertype[]
+): { nodePos: Map<string, Vec3>; superAnchors: Map<string, Vec3> } {
+  const nodePos = new Map<string, Vec3>();
+  const superAnchors = new Map<string, Vec3>();
 
-  // Spacious 3D constellation ring with gentle alternating elevation so every label & relationship breathes
-  const radius = count <= 4 ? 195 : count <= 7 ? 235 : 265;
-  nodeTypes.forEach((nt, idx) => {
-    const theta = (idx / count) * Math.PI * 2 - Math.PI / 2;
-    const elev = count <= 3 ? (idx === 0 ? -40 : 30) : Math.sin(idx * 1.65) * 78;
-    const rJitter = radius + (idx % 2 === 0 ? 18 : -18);
-    map.set(nt.label, {
-      x: Math.cos(theta) * rJitter,
-      y: elev,
-      z: Math.sin(theta) * rJitter,
+  const stCount = supertypes.length;
+  const stRingR = stCount <= 2 ? 155 : 185;
+  supertypes.forEach((st, idx) => {
+    const theta = (idx / Math.max(stCount, 1)) * Math.PI * 2 - Math.PI / 6;
+    superAnchors.set(st.label, {
+      x: Math.cos(theta) * stRingR,
+      y: idx % 2 === 0 ? 18 : -16,
+      z: Math.sin(theta) * stRingR,
     });
   });
-  return map;
+
+  if (nodeTypes.length === 0) return { nodePos, superAnchors };
+  if (nodeTypes.length === 1) {
+    nodePos.set(nodeTypes[0].label, { x: 0, y: 0, z: 0 });
+    return { nodePos, superAnchors };
+  }
+
+  // Group nodes by their parent signature so siblings spread cleanly without overlapping
+  const bucketMap = new Map<string, DerivedNodeType[]>();
+  for (const nt of nodeTypes) {
+    const sig = [...nt.parentLabels].sort().join("|") || "__standalone__";
+    const arr = bucketMap.get(sig) || [];
+    arr.push(nt);
+    bucketMap.set(sig, arr);
+  }
+
+  let standaloneIdx = 0;
+  for (const [sig, members] of bucketMap.entries()) {
+    if (sig === "__standalone__") {
+      members.forEach((nt) => {
+        const theta = (standaloneIdx / Math.max(members.length, 1)) * Math.PI * 2 + 0.8;
+        standaloneIdx++;
+        nodePos.set(nt.label, {
+          x: Math.cos(theta) * 260,
+          y: 65,
+          z: Math.sin(theta) * 260,
+        });
+      });
+      continue;
+    }
+
+    const parents = sig.split("|");
+    // Centroid of parent supertype anchors (naturally lands in the Venn overlap zone when parents.length >= 2!)
+    let cx = 0,
+      cy = 0,
+      cz = 0;
+    for (const p of parents) {
+      const a = superAnchors.get(p) || { x: 0, y: 0, z: 0 };
+      cx += a.x;
+      cy += a.y;
+      cz += a.z;
+    }
+    cx /= parents.length;
+    cy /= parents.length;
+    cz /= parents.length;
+
+    const spreadR = parents.length >= 2 ? 62 : 95;
+    members.forEach((nt, idx) => {
+      if (members.length === 1) {
+        nodePos.set(nt.label, { x: cx, y: cy + 12, z: cz });
+      } else {
+        const ang = (idx / members.length) * Math.PI * 2 + parents.length * 0.6;
+        const yOff = ((idx % 3) - 1) * 42;
+        nodePos.set(nt.label, {
+          x: cx + Math.cos(ang) * spreadR,
+          y: cy + yOff,
+          z: cz + Math.sin(ang) * spreadR,
+        });
+      }
+    });
+  }
+
+  return { nodePos, superAnchors };
 }
 
 function drawArrowhead(
@@ -71,18 +144,27 @@ function drawArrowhead(
   tipY: number,
   size: number,
   color: string,
-  alpha: number
+  alpha: number,
+  hollow = false
 ): void {
   const angle = Math.atan2(tipY - fromY, tipX - fromX);
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(tipX, tipY);
   ctx.lineTo(tipX - size * Math.cos(angle - 0.42), tipY - size * Math.sin(angle - 0.42));
   ctx.lineTo(tipX - size * Math.cos(angle + 0.42), tipY - size * Math.sin(angle + 0.42));
   ctx.closePath();
-  ctx.fill();
+  if (hollow) {
+    ctx.fillStyle = "#030814";
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -95,6 +177,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   onBackToInstance,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [hierarchyMode, setHierarchyMode] = useState<HierarchyMode>("venn");
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [cursorStyle, setCursorStyle] = useState<"default" | "grab" | "grabbing" | "pointer">("grab");
 
@@ -110,7 +193,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     [graph, industryColor]
   );
 
-  const { nodeTypes, relTypes } = useMemo(() => extractGraphSchema(graph), [graph]);
+  const { nodeTypes, relTypes, supertypes } = useMemo(() => extractGraphSchema(graph), [graph]);
 
   const schemaEdges: SchemaEdgeRender[] = useMemo(() => {
     const pairGroups = new Map<string, DerivedRelType[]>();
@@ -135,7 +218,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     return list;
   }, [relTypes]);
 
-  const baseLayout = useMemo(() => computeSchemaLayout3D(nodeTypes), [nodeTypes]);
+  const { nodePos: baseLayout, superAnchors } = useMemo(
+    () => computeSchemaLayout3D(nodeTypes, supertypes),
+    [nodeTypes, supertypes]
+  );
+
   const livePosRef = useRef<Map<string, Vec3>>(new Map());
   useEffect(() => {
     const fresh = new Map<string, Vec3>();
@@ -143,7 +230,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     livePosRef.current = fresh;
   }, [baseLayout]);
 
-  const camRef = useRef(createOrbitCamera(0.35, 0.28, 760, 760));
+  const camRef = useRef(createOrbitCamera(0.38, 0.28, 820, 760));
   const orbitDragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
   const nodeDragRef = useRef<{
     active: boolean;
@@ -156,13 +243,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
   const hoveredNodeRef = useRef<string | null>(null);
   const hoveredRelRef = useRef<string | null>(null);
+  const hoveredSuperRef = useRef<string | null>(null);
   const projectedNodesRef = useRef<Array<{ nt: DerivedNodeType; proj: ProjectedPoint; radius: number }>>([]);
   const projectedRelsRef = useRef<Array<{ key: string; lx: number; ly: number }>>([]);
+  const projectedSupersRef = useRef<Array<{ label: string; lx: number; ly: number; hitR: number }>>([]);
 
   useEffect(() => {
     const cam = camRef.current;
-    cam.distance = 920;
-    cam.targetDistance = 740;
+    cam.distance = 960;
+    cam.targetDistance = 810;
     cam.targetPitch = 0.28;
     cam.targetCenter = { x: 0, y: 0, z: 0 };
   }, [graph.useCase.id]);
@@ -210,7 +299,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       const w = window.innerWidth;
       const h = window.innerHeight;
       const cx = w * 0.5;
-      const cy = h * 0.5 - 8;
+      const cy = h * 0.5 - 6;
       const cam = camRef.current;
       const isLight = theme === "boardroom";
       const posMap = livePosRef.current;
@@ -221,7 +310,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         !nodeDragRef.current.active &&
         !reducedMotion
       ) {
-        cam.targetYaw += dt * 0.1;
+        cam.targetYaw += dt * 0.095;
       }
       stepOrbitCamera(cam, 0.11);
 
@@ -242,15 +331,25 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
       }
 
-      // Active focus (hover takes temporary precedence over click selection)
+      // Active focus sets (supertype focus illuminates entire inheritance family!)
       const activeNodeFocus =
         hoveredNodeRef.current || (selection?.kind === "node" ? selection.label : null);
       const activeRelFocus =
         hoveredRelRef.current || (selection?.kind === "rel" ? selection.key : null);
+      const activeSuperFocus =
+        hoveredSuperRef.current || (selection?.kind === "supertype" ? selection.label : null);
 
       const litLabels = new Set<string>();
-      if (activeNodeFocus) {
+      const litSupers = new Set<string>();
+
+      if (activeSuperFocus) {
+        litSupers.add(activeSuperFocus);
+        const st = supertypes.find((s) => s.label === activeSuperFocus);
+        if (st) st.childLabels.forEach((c) => litLabels.add(c));
+      } else if (activeNodeFocus) {
         litLabels.add(activeNodeFocus);
+        const nt = nodeTypes.find((n) => n.label === activeNodeFocus);
+        if (nt) nt.parentLabels.forEach((p) => litSupers.add(p));
         for (const se of schemaEdges) {
           if (se.rel.sourceLabel === activeNodeFocus) litLabels.add(se.rel.targetLabel);
           if (se.rel.targetLabel === activeNodeFocus) litLabels.add(se.rel.sourceLabel);
@@ -262,9 +361,131 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           litLabels.add(match.rel.targetLabel);
         }
       }
-      const hasFocus = Boolean(activeNodeFocus || activeRelFocus);
+      const hasFocus = Boolean(activeNodeFocus || activeRelFocus || activeSuperFocus);
 
-      // Pre-project all schema node labels
+      // Compute dynamic 3D bounding spheres for each supertype (encloses current live child positions!)
+      const superHitAnchors: Array<{ label: string; lx: number; ly: number; hitR: number }> = [];
+      const superSpheres = supertypes.map((st) => {
+        const childPts = st.childLabels
+          .map((lbl) => posMap.get(lbl))
+          .filter((p): p is Vec3 => Boolean(p));
+        let cx3 = 0,
+          cy3 = 0,
+          cz3 = 0;
+        if (childPts.length > 0) {
+          for (const p of childPts) {
+            cx3 += p.x;
+            cy3 += p.y;
+            cz3 += p.z;
+          }
+          cx3 /= childPts.length;
+          cy3 /= childPts.length;
+          cz3 /= childPts.length;
+        } else {
+          const a = superAnchors.get(st.label) || { x: 0, y: 0, z: 0 };
+          cx3 = a.x;
+          cy3 = a.y;
+          cz3 = a.z;
+        }
+        let maxD = 60;
+        for (const p of childPts) {
+          const d = Math.hypot(p.x - cx3, p.y - cy3, p.z - cz3);
+          if (d > maxD) maxD = d;
+        }
+        const center3D: Vec3 = { x: cx3, y: cy3, z: cz3 };
+        const radius3D = maxD + 56;
+        // Upper taxonomy plane position for IS_A mode
+        const isaPos3D: Vec3 = { x: cx3 * 0.72, y: -168, z: cz3 * 0.72 };
+        return {
+          st,
+          center3D,
+          radius3D,
+          proj: project3D(center3D, cam, cx, cy),
+          isaPos3D,
+          isaProj: project3D(isaPos3D, cam, cx, cy),
+        };
+      });
+
+      // 2A. VENN MODE: Translucent 3D Cosmic Nebula / Glass Containment Shells (sorted back-to-front)
+      if (hierarchyMode === "venn") {
+        const sortedShells = [...superSpheres].sort((a, b) => b.proj.zCam - a.proj.zCam);
+        for (const sh of sortedShells) {
+          if (!sh.proj.visible) continue;
+          const { st, center3D, radius3D, proj } = sh;
+          const screenR = Math.max(46, radius3D * proj.scale);
+          const isHot = !hasFocus || litSupers.has(st.label);
+          const isDirect = activeSuperFocus === st.label;
+
+          ctx.save();
+          if (!isLight) ctx.globalCompositeOperation = "lighter";
+
+          // Soft translucent nebula/glass sphere fill (blends cleanly in Venn intersections!)
+          const fillAlpha = isDirect ? 0.22 : isHot ? 0.12 : 0.03;
+          const grad = ctx.createRadialGradient(
+            proj.sx - screenR * 0.22,
+            proj.sy - screenR * 0.22,
+            screenR * 0.08,
+            proj.sx,
+            proj.sy,
+            screenR
+          );
+          grad.addColorStop(0, `${st.color}38`);
+          grad.addColorStop(0.55, `${st.color}20`);
+          grad.addColorStop(0.88, `${st.color}32`);
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.globalAlpha = Math.min(1, fillAlpha * 3.8 * proj.fog);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(proj.sx, proj.sy, screenR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Luminous outer glass rim
+          ctx.globalAlpha = isDirect ? 0.85 : isHot ? 0.42 * proj.fog : 0.1 * proj.fog;
+          ctx.strokeStyle = st.color;
+          ctx.lineWidth = isDirect ? 2.0 : 1.15;
+          ctx.beginPath();
+          ctx.arc(proj.sx, proj.sy, screenR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          // Subtle 3D equatorial meridian ellipse for unmistakable spherical depth
+          draw3DOrbitalRing(
+            ctx,
+            cam,
+            cx,
+            cy,
+            center3D,
+            radius3D * 0.96,
+            0.22,
+            0.12,
+            st.color,
+            isDirect ? 0.42 : isHot ? 0.18 * proj.fog : 0.04,
+            0.9,
+            true
+          );
+
+          // Clickable `:Supertype` header label anchored at top rim of the 3D Venn shell
+          const headerX = proj.sx;
+          const headerY = proj.sy - screenR - 8;
+          superHitAnchors.push({ label: st.label, lx: headerX, ly: headerY, hitR: 48 });
+
+          ctx.save();
+          ctx.globalAlpha = isDirect ? 1.0 : isHot ? 0.92 : 0.22;
+          ctx.font = '700 10.5px "Fira Code", monospace';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          const hdr = `:${st.label} (abstract)`;
+          ctx.lineWidth = 3;
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
+          ctx.strokeText(hdr, headerX, headerY);
+          ctx.fillStyle = st.color;
+          ctx.fillText(hdr, headerX, headerY);
+          ctx.restore();
+        }
+      }
+
+      // Pre-project all concrete schema node labels
       const projMap = new Map<string, ProjectedPoint>();
       const projectedList: Array<{ nt: DerivedNodeType; proj: ProjectedPoint; radius: number }> = [];
       for (const nt of nodeTypes) {
@@ -272,7 +493,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const proj = project3D(p3, cam, cx, cy);
         projMap.set(nt.label, proj);
         if (proj.visible) {
-          const baseR = 11.5 + Math.min(4.5, Math.sqrt(Math.max(nt.count, 1)) * 1.4);
+          const baseR = 11 + Math.min(4.2, Math.sqrt(Math.max(nt.count, 1)) * 1.35);
           projectedList.push({
             nt,
             proj,
@@ -281,7 +502,118 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
       }
 
-      // 2. Draw hair-thin additive luminous directed relationship filaments + arrowheads + labels
+      // 2B. IS_A MODE: Dashed `:IS_A` inheritance filaments pointing UP to elevated supertype stars
+      if (hierarchyMode === "isa") {
+        for (const sh of superSpheres) {
+          const { st, isaPos3D, isaProj } = sh;
+          if (!isaProj.visible) continue;
+          const isSuperHot = !hasFocus || litSupers.has(st.label);
+          const isSuperDirect = activeSuperFocus === st.label;
+
+          for (const childLbl of st.childLabels) {
+            const c3 = posMap.get(childLbl);
+            const cProj = projMap.get(childLbl);
+            if (!c3 || !cProj?.visible) continue;
+            const isIsaHot =
+              !hasFocus ||
+              isSuperDirect ||
+              activeNodeFocus === childLbl;
+            const isaAlpha = isSuperDirect || activeNodeFocus === childLbl ? 0.92 : isIsaHot ? 0.56 : 0.1;
+
+            ctx.save();
+            if (!isLight) ctx.globalCompositeOperation = "lighter";
+            ctx.strokeStyle = st.color;
+            ctx.globalAlpha = isaAlpha;
+            ctx.lineWidth = isSuperDirect || activeNodeFocus === childLbl ? 1.8 : 1.1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            for (let i = 0; i <= 14; i++) {
+              const pp = project3D(eval3DArc(c3, isaPos3D, 16, i / 14), cam, cx, cy);
+              if (i === 0) ctx.moveTo(pp.sx, pp.sy);
+              else ctx.lineTo(pp.sx, pp.sy);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // Hollow UML/ontology IS_A arrowhead pointing up to the abstract supertype star
+            const preArr = project3D(eval3DArc(c3, isaPos3D, 16, 0.8), cam, cx, cy);
+            const tipArr = project3D(eval3DArc(c3, isaPos3D, 16, 0.88), cam, cx, cy);
+            if (preArr.visible && tipArr.visible) {
+              drawArrowhead(ctx, preArr.sx, preArr.sy, tipArr.sx, tipArr.sy, 8, st.color, isaAlpha, true);
+            }
+
+            // `:IS_A` midpoint micro-label
+            if (isIsaHot) {
+              const mid = project3D(eval3DArc(c3, isaPos3D, 16, 0.5), cam, cx, cy);
+              if (mid.visible) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(0.9, isaAlpha + 0.15);
+                ctx.font = '600 8.5px "Fira Code", monospace';
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
+                ctx.strokeText(":IS_A", mid.sx, mid.sy);
+                ctx.fillStyle = st.color;
+                ctx.fillText(":IS_A", mid.sx, mid.sy);
+                ctx.restore();
+              }
+            }
+          }
+
+          // Render elevated abstract supertype star with outer dashed taxonomic halo
+          const starR = Math.max(6.5, 11 * isaProj.scale);
+          superHitAnchors.push({ label: st.label, lx: isaProj.sx, ly: isaProj.sy, hitR: Math.max(20, starR + 12) });
+
+          draw3DOrbitalRing(
+            ctx,
+            cam,
+            cx,
+            cy,
+            isaPos3D,
+            19,
+            0.65,
+            t * 0.4,
+            st.color,
+            isSuperDirect ? 0.92 : isSuperHot ? 0.55 : 0.14,
+            1.3,
+            true
+          );
+
+          draw3DSphere(
+            ctx,
+            isaProj.sx,
+            isaProj.sy,
+            isSuperDirect ? starR * 1.2 : starR,
+            st.color,
+            isSuperDirect ? 1.0 : isSuperHot ? 0.95 : 0.22,
+            isLight,
+            isSuperDirect ? 1.65 : 1.3,
+            isSuperDirect
+          );
+
+          ctx.save();
+          ctx.globalAlpha = isSuperDirect ? 1.0 : isSuperHot ? 0.96 : 0.24;
+          ctx.font = '700 11px "Fira Code", monospace';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
+          ctx.strokeText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
+          ctx.fillStyle = st.color;
+          ctx.fillText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
+
+          ctx.font = '500 8.5px "Fira Code", monospace';
+          ctx.strokeText("«abstract»", isaProj.sx, isaProj.sy - starR - 21);
+          ctx.fillStyle = isLight ? "#475569" : "#94a3b8";
+          ctx.fillText("«abstract»", isaProj.sx, isaProj.sy - starR - 21);
+          ctx.restore();
+        }
+      }
+
+      projectedSupersRef.current = superHitAnchors;
+
+      // 3. Draw Solid Domain Directed Relationship Filaments + Arrowheads + Labels
       const relHitAnchors: Array<{ key: string; lx: number; ly: number }> = [];
 
       for (const se of schemaEdges) {
@@ -299,29 +631,28 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           !hasFocus ||
           activeRelFocus === key ||
           (activeNodeFocus !== null &&
-            (rel.sourceLabel === activeNodeFocus || rel.targetLabel === activeNodeFocus));
+            (rel.sourceLabel === activeNodeFocus || rel.targetLabel === activeNodeFocus)) ||
+          (activeSuperFocus !== null &&
+            litLabels.has(rel.sourceLabel) &&
+            litLabels.has(rel.targetLabel));
         const isDirectlySelected = activeRelFocus === key;
         const avgFog = (prS.fog + prT.fog) * 0.5;
         const edgeAlpha = isDirectlySelected ? 1.0 : isEdgeHot ? 0.82 * avgFog : 0.14 * avgFog;
 
         if (isSelfLoop) {
           // True 3D Cubic Bezier teardrop self-loop anchored at p3S at BOTH u=0 and u=1
-          // (stays seamlessly attached to the node at every 3D camera orbit angle!)
           const loopH = 92 + pairIndex * 34;
           const loopW = 72 + pairIndex * 24;
 
-          // Orient the loop outward from graph center + upward so it never crowds interior edges
           const radLen = Math.hypot(p3S.x, p3S.z);
           const rx = radLen > 1 ? p3S.x / radLen : 0.7;
           const rz = radLen > 1 ? p3S.z / radLen : 0.7;
           const tilt = (pairIndex - (pairTotal - 1) / 2) * 0.55;
           const cosT = Math.cos(tilt);
           const sinT = Math.sin(tilt);
-          // Outward + upward axis in 3D
           const ox = rx * 0.58 * cosT - rz * 0.58 * sinT;
           const oy = -0.82;
           const oz = rx * 0.58 * sinT + rz * 0.58 * cosT;
-          // Perpendicular horizontal tangent axis for smooth teardrop width
           const sx = -rz * cosT - rx * sinT;
           const sy = 0;
           const sz = rx * cosT - rz * sinT;
@@ -381,7 +712,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           });
           ctx.stroke();
 
-          // Subtle traveling directional light spark along the self-loop
           if (isEdgeHot && !reducedMotion) {
             const sparkU = (t * 0.45 + pairIndex * 0.27) % 1;
             const sp = project3D(evalCubic(sparkU), cam, cx, cy);
@@ -395,7 +725,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           }
           ctx.restore();
 
-          // Directional arrowhead cleanly on the return leg pointing straight into the node
           const preTip = project3D(evalCubic(0.77), cam, cx, cy);
           const tip = project3D(evalCubic(0.83), cam, cx, cy);
           if (preTip.visible && tip.visible) {
@@ -411,7 +740,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             );
           }
 
-          // Relationship label neatly at the loop apex (u = 0.5)
           const apex = loopPts[Math.floor(steps * 0.5)];
           if (apex?.visible) {
             relHitAnchors.push({ key, lx: apex.sx, ly: apex.sy - 8 });
@@ -431,10 +759,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
 
         // Directed curved 3D filament between distinct node labels
-        const archH =
-          pairTotal === 1
-            ? 24
-            : 18 + (pairIndex - (pairTotal - 1) / 2) * 44;
+        const archH = pairTotal === 1 ? 24 : 18 + (pairIndex - (pairTotal - 1) / 2) * 44;
 
         ctx.save();
         if (!isLight) ctx.globalCompositeOperation = "lighter";
@@ -449,7 +774,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           grad.addColorStop(1, tgtColor);
         }
 
-        // Soft outer glow when directly selected
         if (isDirectlySelected && !isLight) {
           ctx.globalAlpha = 0.35;
           ctx.strokeStyle = "#ffd36b";
@@ -474,7 +798,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
         ctx.stroke();
 
-        // Subtle traveling directional light spark along lit schema filaments
         if (isEdgeHot && !reducedMotion) {
           const sparkU = (t * 0.42 + pairIndex * 0.31) % 1;
           const sp = project3D(eval3DArc(p3S, p3T, archH, sparkU), cam, cx, cy);
@@ -488,7 +811,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
         ctx.restore();
 
-        // Directional arrowhead near target node
         const preArr = project3D(eval3DArc(p3S, p3T, archH, 0.82), cam, cx, cy);
         const arrTip = project3D(eval3DArc(p3S, p3T, archH, 0.88), cam, cx, cy);
         if (preArr.visible && arrTip.visible) {
@@ -504,7 +826,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           );
         }
 
-        // Relationship type label at arc midpoint
         const midPt = project3D(eval3DArc(p3S, p3T, archH, 0.5), cam, cx, cy);
         if (midPt.visible) {
           relHitAnchors.push({ key, lx: midPt.sx, ly: midPt.sy - 6 });
@@ -524,7 +845,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
       projectedRelsRef.current = relHitAnchors;
 
-      // 3. Painter's Algorithm Depth Sort & Additive Starlight Node Label Orbs
+      // 4. Painter's Algorithm Depth Sort & Additive Starlight Node Label Orbs
       projectedList.sort((a, b) => b.proj.zCam - a.proj.zCam);
       projectedNodesRef.current = projectedList;
 
@@ -535,7 +856,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const isHover = hoveredNodeRef.current === nt.label;
         const isDragged = nodeDragRef.current.active && nodeDragRef.current.label === nt.label;
         const isLit = !hasFocus || litLabels.has(nt.label);
-        const alpha = isSelected || isHover ? 1.0 : isLit ? Math.min(1, proj.fog + 0.16) : 0.2 * proj.fog;
+        const alpha =
+          isSelected || isHover ? 1.0 : isLit ? Math.min(1, proj.fog + 0.16) : 0.2 * proj.fog;
 
         draw3DSphere(
           ctx,
@@ -549,10 +871,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           isSelected || isHover || isDragged
         );
 
-        // Crisp `:Label` + property count whisper-quiet typography
         ctx.save();
-        ctx.globalAlpha = isSelected || isHover ? 1.0 : isLit ? Math.min(0.98, proj.fog + 0.2) : 0.22;
-        const fontSize = Math.max(10.5, Math.round(12 * Math.min(1.16, Math.max(0.88, proj.scale * 1.05))));
+        ctx.globalAlpha =
+          isSelected || isHover ? 1.0 : isLit ? Math.min(0.98, proj.fog + 0.2) : 0.22;
+        const fontSize = Math.max(
+          10.5,
+          Math.round(12 * Math.min(1.16, Math.max(0.88, proj.scale * 1.05)))
+        );
         ctx.font = `700 ${fontSize}px "Public Sans", sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
@@ -564,8 +889,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         ctx.fillStyle = isLight ? "#0b162e" : "#ffffff";
         ctx.fillText(`:${nt.label}`, proj.sx, ly);
 
-        ctx.font = '500 9px "Fira Code", monospace';
-        const meta = `${nt.properties.length} props · ${nt.count} nodes`;
+        ctx.font = '500 8.8px "Fira Code", monospace';
+        const meta =
+          nt.parentLabels.length > 0
+            ? `⊂ ${nt.parentLabels.map((p) => `:${p}`).join(" & ")}`
+            : `${nt.properties.length} props · ${nt.count} nodes`;
         ctx.strokeText(meta, proj.sx, ly + fontSize + 3);
         ctx.fillStyle = color;
         ctx.fillText(meta, proj.sx, ly + fontSize + 3);
@@ -586,8 +914,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     industryColor,
     labelColorMap,
     nodeTypes,
+    supertypes,
+    superAnchors,
     schemaEdges,
     selection,
+    hierarchyMode,
     autoOrbit,
     reducedMotion,
   ]);
@@ -606,9 +937,14 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
   const hitRel = (clientX: number, clientY: number) => {
     for (const r of projectedRelsRef.current) {
-      if (Math.abs(clientX - r.lx) <= 42 && Math.abs(clientY - r.ly) <= 13) {
-        return r.key;
-      }
+      if (Math.abs(clientX - r.lx) <= 42 && Math.abs(clientY - r.ly) <= 13) return r.key;
+    }
+    return null;
+  };
+
+  const hitSuper = (clientX: number, clientY: number) => {
+    for (const s of projectedSupersRef.current) {
+      if (Math.abs(clientX - s.lx) <= s.hitR && Math.abs(clientY - s.ly) <= 18) return s.label;
     }
     return null;
   };
@@ -617,7 +953,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <canvas
         ref={canvasRef}
-        aria-label={`3D Graph Model for ${graph.useCase.title}`}
+        aria-label={`3D Graph Model (${hierarchyMode.toUpperCase()}) for ${graph.useCase.title}`}
         onMouseMove={(e) => {
           if (nodeDragRef.current.active && nodeDragRef.current.label) {
             const dx = e.clientX - nodeDragRef.current.lastX;
@@ -658,10 +994,21 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           if (nh) {
             hoveredNodeRef.current = nh.nt.label;
             hoveredRelRef.current = null;
+            hoveredSuperRef.current = null;
             setCursorStyle("grab");
             return;
           }
           hoveredNodeRef.current = null;
+
+          const sh = hitSuper(e.clientX, e.clientY);
+          if (sh) {
+            hoveredSuperRef.current = sh;
+            hoveredRelRef.current = null;
+            setCursorStyle("pointer");
+            return;
+          }
+          hoveredSuperRef.current = null;
+
           const rh = hitRel(e.clientX, e.clientY);
           hoveredRelRef.current = rh;
           setCursorStyle(rh ? "pointer" : "default");
@@ -696,19 +1043,18 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             nodeDragRef.current.active = false;
             nodeDragRef.current.label = null;
             setCursorStyle("grab");
-            if (wasClick && lbl) {
-              onSelect({ kind: "node", label: lbl });
-            }
+            if (wasClick && lbl) onSelect({ kind: "node", label: lbl });
             return;
           }
           const wasBgClick = orbitDragRef.current.active && !orbitDragRef.current.moved;
           orbitDragRef.current.active = false;
           if (wasBgClick) {
-            const rh = hitRel(e.clientX, e.clientY);
-            if (rh) {
-              onSelect({ kind: "rel", key: rh });
+            const sh = hitSuper(e.clientX, e.clientY);
+            if (sh) {
+              onSelect({ kind: "supertype", label: sh });
             } else {
-              onSelect(null);
+              const rh = hitRel(e.clientX, e.clientY);
+              onSelect(rh ? { kind: "rel", key: rh } : null);
             }
           }
           setCursorStyle(hitNode(e.clientX, e.clientY) ? "grab" : "default");
@@ -719,19 +1065,20 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           orbitDragRef.current.active = false;
           hoveredNodeRef.current = null;
           hoveredRelRef.current = null;
+          hoveredSuperRef.current = null;
           setCursorStyle("default");
         }}
         onWheel={(e) => {
           const factor = e.deltaY > 0 ? 1.09 : 0.91;
           camRef.current.targetDistance = Math.max(
             420,
-            Math.min(1350, camRef.current.targetDistance * factor)
+            Math.min(1400, camRef.current.targetDistance * factor)
           );
         }}
         style={{ display: "block", width: "100%", height: "100%", cursor: cursorStyle }}
       />
 
-      {/* Compact Top-of-Stage Schema Controls Pill */}
+      {/* Compact Top-of-Stage Schema Controls Pill with Venn | IS_A Toggle */}
       <div
         className="glass-pill"
         style={{
@@ -744,6 +1091,29 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }}
       >
         <span style={{ color: "var(--accent-cyan)", fontWeight: 700 }}>3D Graph Model</span>
+        <div
+          className="segmented"
+          role="group"
+          aria-label="Label hierarchy visualization mode"
+          style={{ padding: 2, boxShadow: "none" }}
+        >
+          <button
+            className={hierarchyMode === "venn" ? "active" : ""}
+            style={{ padding: "2px 8px", fontSize: 10.5 }}
+            onClick={() => setHierarchyMode("venn")}
+            title="3D translucent Venn/Euler containment shells"
+          >
+            Venn
+          </button>
+          <button
+            className={hierarchyMode === "isa" ? "active" : ""}
+            style={{ padding: "2px 8px", fontSize: 10.5 }}
+            onClick={() => setHierarchyMode("isa")}
+            title="Elevated :IS_A taxonomy inheritance plane"
+          >
+            IS_A
+          </button>
+        </div>
         <button
           className={`icon-btn ${autoOrbit ? "active" : ""}`}
           style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
@@ -755,9 +1125,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           className="icon-btn"
           style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
           onClick={() => {
-            camRef.current.targetYaw = 0.35;
+            camRef.current.targetYaw = 0.38;
             camRef.current.targetPitch = 0.28;
-            camRef.current.targetDistance = 740;
+            camRef.current.targetDistance = 810;
             camRef.current.targetCenter = { x: 0, y: 0, z: 0 };
             const fresh = new Map<string, Vec3>();
             for (const [lbl, p] of baseLayout.entries()) fresh.set(lbl, { ...p });

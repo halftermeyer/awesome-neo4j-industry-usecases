@@ -1,13 +1,29 @@
 import type { UseCaseGraphPayload } from "../types/demo";
 
+export interface LabelSupertype {
+  label: string;
+  abstract: boolean;
+  description: string;
+  color: string;
+  sharedProperties: Array<{ name: string; cypherType: string; required: boolean }>;
+  childLabels: string[];
+}
+
 export interface DerivedNodeType {
   label: string;
   count: number;
+  parentLabels: string[];
   properties: Array<{
     name: string;
     cypherType: string;
     required: boolean;
     rbacProtected: boolean;
+  }>;
+  inheritedProperties: Array<{
+    name: string;
+    cypherType: string;
+    required: boolean;
+    fromLabel: string;
   }>;
 }
 
@@ -31,9 +47,206 @@ function safeVarName(label: string): string {
   return cleaned ? cleaned.charAt(0).toLowerCase() + cleaned.slice(1) : "n";
 }
 
+interface SupertypeTemplate {
+  label: string;
+  color: string;
+  description: string;
+  sharedProperties: Array<{ name: string; cypherType: string; required: boolean }>;
+  match: (label: string, hasAlertNodes: boolean) => boolean;
+}
+
+const FLAGSHIP_HIERARCHIES: Record<string, SupertypeTemplate[]> = {
+  "ubo-company-ownership": [
+    {
+      label: "LegalEntity",
+      color: "#5dd8ff",
+      description: "Legal actors capable of holding equity, board seats, or beneficial ownership.",
+      sharedProperties: [
+        { name: "id", cypherType: "STRING", required: true },
+        { name: "jurisdiction", cypherType: "STRING", required: false },
+      ],
+      match: (l) => ["Company", "Person", "Jurisdiction", "Trust", "Shareholder"].includes(l),
+    },
+    {
+      label: "HighRiskEntity",
+      color: "#ff4d5e",
+      description: "Entities subject to AML/KYC screening, sanctions matching, or ownership risk scoring.",
+      sharedProperties: [
+        { name: "riskScore", cypherType: "FLOAT", required: false },
+        { name: "sanctionStatus", cypherType: "STRING", required: false },
+      ],
+      match: (l) => ["Company", "Person", "SanctionList", "Watchlist"].includes(l),
+    },
+    {
+      label: "Location",
+      color: "#4fe39a",
+      description: "Physical or regulatory registration geographies.",
+      sharedProperties: [{ name: "country", cypherType: "STRING", required: false }],
+      match: (l) => ["Address", "Jurisdiction"].includes(l),
+    },
+  ],
+  "process-monitoring-cpa": [
+    {
+      label: "WorkflowStep",
+      color: "#ffd36b",
+      description: "Scheduled manufacturing tasks participating in DAG dependency and slack calculations.",
+      sharedProperties: [
+        { name: "durationHrs", cypherType: "FLOAT", required: false },
+        { name: "slackHrs", cypherType: "FLOAT", required: false },
+      ],
+      match: (l) => ["Operation", "Process", "Job", "KickOff", "Start", "End"].includes(l),
+    },
+    {
+      label: "Resource",
+      color: "#5dd8ff",
+      description: "Plant-floor equipment, telemetry sensors, and external suppliers constraining throughput.",
+      sharedProperties: [{ name: "status", cypherType: "STRING", required: false }],
+      match: (l) => ["Operation", "Supplier", "Machine", "IoTSensor"].includes(l),
+    },
+    {
+      label: "CommercialArtifact",
+      color: "#4fe39a",
+      description: "Customer commitments and supply contracts exposed to SLA delay penalties.",
+      sharedProperties: [{ name: "slaDeadline", cypherType: "STRING", required: false }],
+      match: (l) => ["Order", "Supplier"].includes(l),
+    },
+  ],
+  "attack-path-analysis": [
+    {
+      label: "Principal",
+      color: "#ff4d5e",
+      description: "Identities, credentials, or roles capable of authenticating and escalating privileges.",
+      sharedProperties: [
+        { name: "privilegeLevel", cypherType: "STRING", required: false },
+        { name: "mfaEnabled", cypherType: "BOOLEAN", required: false },
+      ],
+      match: (l) => /User|Identity|Role|Principal|Account|Attacker|Admin|Credential/i.test(l),
+    },
+    {
+      label: "Infrastructure",
+      color: "#5dd8ff",
+      description: "Compute, network, and data assets forming the reachable attack surface.",
+      sharedProperties: [
+        { name: "exposure", cypherType: "STRING", required: false },
+        { name: "criticality", cypherType: "STRING", required: false },
+      ],
+      match: (l) => /Server|Host|Asset|Workload|Database|Cloud|Subnet|VPC|Service|Machine|Cluster/i.test(l),
+    },
+    {
+      label: "ExposureSignal",
+      color: "#ffd36b",
+      description: "Vulnerabilities, misconfigurations, or crown-jewel targets along blast-radius paths.",
+      sharedProperties: [{ name: "cvssScore", cypherType: "FLOAT", required: false }],
+      match: (l, hasAlert) => hasAlert || /Vuln|CVE|Finding|Alert|Crown|Secret|Key/i.test(l),
+    },
+  ],
+  "patient-journey": [
+    {
+      label: "Actor",
+      color: "#5dd8ff",
+      description: "Patients, clinicians, and care organizations participating in care delivery.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) => /Patient|Provider|Physician|Clinician|Doctor|Care|Hospital|Facility/i.test(l),
+    },
+    {
+      label: "ClinicalEvent",
+      color: "#4fe39a",
+      description: "Time-ordered diagnostic, therapeutic, and encounter records.",
+      sharedProperties: [
+        { name: "timestamp", cypherType: "STRING", required: false },
+        { name: "clinicalCode", cypherType: "STRING", required: false },
+      ],
+      match: (l) => /Encounter|Visit|Diagnosis|Procedure|Medication|Drug|Lab|Trial|Symptom|Treatment|Event/i.test(l),
+    },
+  ],
+};
+
+const GENERIC_SUPERTYPES: SupertypeTemplate[] = [
+  {
+    label: "Actor",
+    color: "#5dd8ff",
+    description: "People, organizations, and autonomous principals initiating domain activity.",
+    sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+    match: (l) =>
+      /Person|Customer|User|Patient|Employee|Supplier|Vendor|Company|Org|Broker|Claimant|Policyholder|Merchant|Provider|Clinician|Driver|Officer|Identity|Role|Team|Bank|Counterparty/i.test(
+        l
+      ),
+  },
+  {
+    label: "DomainAsset",
+    color: "#b9a6ff",
+    description: "Core managed assets, instruments, infrastructure, or scientific entities.",
+    sharedProperties: [{ name: "status", cypherType: "STRING", required: false }],
+    match: (l) =>
+      /Account|Card|Device|Machine|Server|Host|Asset|Component|Part|Product|Vehicle|Policy|Contract|Drug|Compound|Target|Gene|Protein|Disease|Address|Location|Jurisdiction|Warehouse|Facility|Station|Sensor|Database|Service|Application|SKU|Material|Batch/i.test(
+        l
+      ),
+  },
+  {
+    label: "DomainEvent",
+    color: "#4fe39a",
+    description: "Time-bound transactions, operations, claims, or clinical/operational steps.",
+    sharedProperties: [{ name: "timestamp", cypherType: "STRING", required: false }],
+    match: (l) =>
+      /Transaction|Payment|Transfer|Claim|Order|Shipment|Operation|Process|Job|KickOff|Start|End|Encounter|Visit|Diagnosis|Procedure|Trial|Incident|Session|Route|Trip|Inspection|Batch|Event/i.test(
+        l
+      ),
+  },
+  {
+    label: "RiskEntity",
+    color: "#ff4d5e",
+    description: "High-risk, monitored, or alert-bearing entities subject to governance or detection.",
+    sharedProperties: [{ name: "riskScore", cypherType: "FLOAT", required: false }],
+    match: (l, hasAlert) =>
+      hasAlert || /Alert|Sanction|Watchlist|Fraud|Vuln|CVE|Risk|Anomaly|Threat|IoTSensor/i.test(l),
+  },
+];
+
+function buildLabelHierarchy(
+  graph: UseCaseGraphPayload,
+  rawLabels: string[],
+  alertLabels: Set<string>
+): LabelSupertype[] {
+  const templates = FLAGSHIP_HIERARCHIES[graph.useCase.id] || GENERIC_SUPERTYPES;
+  const supertypes: LabelSupertype[] = [];
+
+  for (const tpl of templates) {
+    const matched = rawLabels.filter((lbl) => tpl.match(lbl, alertLabels.has(lbl)));
+    // Only materialize a supertype if it groups at least 2 distinct child labels (meaningful hierarchy)
+    if (matched.length >= 2) {
+      supertypes.push({
+        label: tpl.label,
+        abstract: true,
+        description: tpl.description,
+        color: tpl.color,
+        sharedProperties: tpl.sharedProperties,
+        childLabels: matched,
+      });
+    }
+  }
+
+  // Fallback for ultra-compact schemas: group all labels under a single domain root if >= 2 labels exist
+  if (supertypes.length === 0 && rawLabels.length >= 2) {
+    supertypes.push({
+      label: "DomainEntity",
+      abstract: true,
+      description: `Shared abstract supertype for all ${graph.useCase.title} domain nodes.`,
+      color: "#5dd8ff",
+      sharedProperties: [
+        { name: "id", cypherType: "STRING", required: true },
+        { name: "title", cypherType: "STRING", required: true },
+      ],
+      childLabels: [...rawLabels],
+    });
+  }
+
+  return supertypes;
+}
+
 export function extractGraphSchema(graph: UseCaseGraphPayload): {
   nodeTypes: DerivedNodeType[];
   relTypes: DerivedRelType[];
+  supertypes: LabelSupertype[];
   summaryText: string;
 } {
   const labelAgg = new Map<
@@ -43,6 +256,7 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
       propTypes: Map<string, string>;
       propFreq: Map<string, number>;
       redacted: Set<string>;
+      hasAlert: boolean;
     }
   >();
 
@@ -52,8 +266,10 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
       propTypes: new Map<string, string>(),
       propFreq: new Map<string, number>(),
       redacted: new Set<string>(),
+      hasAlert: false,
     };
     agg.count += 1;
+    if (n.role === "alert" || n.risk >= 0.8) agg.hasAlert = true;
     for (const [k, v] of Object.entries(n.properties || {})) {
       if (!agg.propTypes.has(k)) agg.propTypes.set(k, inferCypherType(v));
       agg.propFreq.set(k, (agg.propFreq.get(k) || 0) + 1);
@@ -66,11 +282,38 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
     if (!labelAgg.has(lbl)) {
       const propTypes = new Map<string, string>([["name", "STRING"]]);
       const propFreq = new Map<string, number>([["name", 1]]);
-      labelAgg.set(lbl, { count: 0, propTypes, propFreq, redacted: new Set() });
+      labelAgg.set(lbl, {
+        count: 0,
+        propTypes,
+        propFreq,
+        redacted: new Set(),
+        hasAlert: false,
+      });
     }
   }
 
+  const rawLabels = Array.from(labelAgg.keys());
+  const alertLabels = new Set(
+    rawLabels.filter((lbl) => Boolean(labelAgg.get(lbl)?.hasAlert))
+  );
+  const supertypes = buildLabelHierarchy(graph, rawLabels, alertLabels);
+
   const nodeTypes: DerivedNodeType[] = Array.from(labelAgg.entries()).map(([label, agg]) => {
+    const parentSupertypes = supertypes.filter((st) => st.childLabels.includes(label));
+    const parentLabels = parentSupertypes.map((st) => st.label);
+
+    const inheritedMap = new Map<
+      string,
+      { name: string; cypherType: string; required: boolean; fromLabel: string }
+    >();
+    for (const st of parentSupertypes) {
+      for (const sp of st.sharedProperties) {
+        if (!inheritedMap.has(sp.name)) {
+          inheritedMap.set(sp.name, { ...sp, fromLabel: st.label });
+        }
+      }
+    }
+
     const props: DerivedNodeType["properties"] = [
       { name: "id", cypherType: "STRING", required: true, rbacProtected: false },
       { name: "title", cypherType: "STRING", required: true, rbacProtected: false },
@@ -85,7 +328,14 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
         rbacProtected: agg.redacted.has(name),
       });
     }
-    return { label, count: agg.count, properties: props };
+
+    return {
+      label,
+      count: agg.count,
+      parentLabels,
+      properties: props,
+      inheritedProperties: Array.from(inheritedMap.values()),
+    };
   });
 
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
@@ -138,31 +388,58 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
   const relPreview = Array.from(new Set(relTypes.map((r) => `:${r.type}`)))
     .slice(0, 4)
     .join(", ");
+  const hierarchyNote =
+    supertypes.length > 0
+      ? ` organized under ${supertypes.length} abstract supertypes (${supertypes
+          .map((s) => `:${s.label}`)
+          .join(", ")})`
+      : "";
 
-  const summaryText = `Models ${nodeTypes.length} node types (${lblPreview}${extraLbl}) connected by ${relTypes.length} directed patterns (${relPreview}) in \`${graph.useCase.database}\`.`;
+  const summaryText = `Models ${nodeTypes.length} node types (${lblPreview}${extraLbl})${hierarchyNote} connected by ${relTypes.length} directed patterns (${relPreview}) in \`${graph.useCase.database}\`.`;
 
-  return { nodeTypes, relTypes, summaryText };
+  return { nodeTypes, relTypes, supertypes, summaryText };
 }
 
-/** Generate Neo4j Cypher 25 Graph Type DDL (`ALTER CURRENT GRAPH TYPE SET { ... }`). */
+/** Generate Neo4j Cypher 25 Graph Type DDL (`ALTER CURRENT GRAPH TYPE SET { ... }`) with multi-label supertypes. */
 export function generateCypherGraphType(graph: UseCaseGraphPayload): string {
-  const { nodeTypes, relTypes } = extractGraphSchema(graph);
+  const { nodeTypes, relTypes, supertypes } = extractGraphSchema(graph);
   const lines: string[] = [
     `// Neo4j Cypher Graph Type — ${graph.useCase.title}`,
     `// Database: ${graph.useCase.database} | Industry: ${graph.useCase.industry}`,
     `// Spec: https://neo4j.com/docs/cypher-manual/current/schema/graph-types/`,
-    `ALTER CURRENT GRAPH TYPE SET {`,
   ];
+
+  if (supertypes.length > 0) {
+    lines.push(`// Abstract Supertype Label Hierarchy:`);
+    for (const st of supertypes) {
+      lines.push(`//   :${st.label} (abstract) <- ${st.childLabels.map((c) => `:${c}`).join(", ")}`);
+    }
+  }
+
+  lines.push(`ALTER CURRENT GRAPH TYPE SET {`);
 
   const entries: string[] = [];
 
   for (const nt of nodeTypes) {
     const v = safeVarName(nt.label);
-    const propLines = nt.properties.map(
+    const labelExpr = [nt.label, ...nt.parentLabels].map((l) => `\`${l}\``).join("&");
+    const seenProps = new Set<string>();
+    const allProps: Array<{ name: string; cypherType: string; required: boolean }> = [];
+    for (const p of nt.properties) {
+      seenProps.add(p.name);
+      allProps.push({ name: p.name, cypherType: p.cypherType, required: p.required });
+    }
+    for (const ip of nt.inheritedProperties) {
+      if (!seenProps.has(ip.name)) {
+        seenProps.add(ip.name);
+        allProps.push({ name: ip.name, cypherType: ip.cypherType, required: ip.required });
+      }
+    }
+    const propLines = allProps.map(
       (p) => `    ${p.name} :: ${p.cypherType}${p.required ? " NOT NULL" : ""}`
     );
     entries.push(
-      `  (${v}:\`${nt.label}\` => {\n${propLines.join(",\n")}\n  }) REQUIRE (${v}.id) IS KEY`
+      `  (${v}:${labelExpr} => {\n${propLines.join(",\n")}\n  }) REQUIRE (${v}.id) IS KEY`
     );
   }
 
@@ -181,9 +458,9 @@ export function generateCypherGraphType(graph: UseCaseGraphPayload): string {
   return lines.join("\n");
 }
 
-/** Generate Neo4j Ontology Graph Spec JSON (`https://neo4j.com/docs/ontology-graph-spec/`). */
+/** Generate Neo4j Ontology Graph Spec JSON (`https://neo4j.com/docs/ontology-graph-spec/`) with labelHierarchy. */
 export function generateOntologyGraphSpec(graph: UseCaseGraphPayload): string {
-  const { nodeTypes, relTypes, summaryText } = extractGraphSchema(graph);
+  const { nodeTypes, relTypes, supertypes, summaryText } = extractGraphSchema(graph);
   const spec = {
     $schema: "https://neo4j.com/docs/ontology-graph-spec/schema.json",
     specVersion: "1.0",
@@ -196,8 +473,20 @@ export function generateOntologyGraphSpec(graph: UseCaseGraphPayload): string {
       description: `${graph.useCase.narrative.tagline} ${summaryText}`,
       sourceDocUrl: graph.useCase.docUrl,
     },
+    labelHierarchy: supertypes.map((st) => ({
+      label: st.label,
+      abstract: st.abstract,
+      description: st.description,
+      subTypes: st.childLabels,
+      sharedProperties: st.sharedProperties.map((p) => ({
+        name: p.name,
+        type: p.cypherType,
+        required: p.required,
+      })),
+    })),
     nodeTypes: nodeTypes.map((nt) => ({
       label: nt.label,
+      subClassOf: nt.parentLabels,
       identifyingProperty: "id",
       description: `${nt.label} domain entity in ${graph.useCase.title} (${nt.count} sample nodes).`,
       properties: nt.properties.map((p) => ({
@@ -205,6 +494,12 @@ export function generateOntologyGraphSpec(graph: UseCaseGraphPayload): string {
         type: p.cypherType,
         required: p.required,
         ...(p.rbacProtected ? { securityPolicy: "RBAC DENY READ for restricted personas" } : {}),
+      })),
+      inheritedProperties: nt.inheritedProperties.map((ip) => ({
+        name: ip.name,
+        type: ip.cypherType,
+        required: ip.required,
+        inheritedFrom: ip.fromLabel,
       })),
     })),
     relationshipTypes: relTypes.map((rt) => ({

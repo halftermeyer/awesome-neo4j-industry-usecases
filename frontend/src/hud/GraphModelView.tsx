@@ -19,7 +19,7 @@ interface GraphModelViewProps {
 type ModelSubTab = "schema" | "graph-type" | "ontology";
 
 const CYPHER_DDL_TOKEN_RE =
-  /(\/\/[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(:\s*`[^`]+`|:[A-Z][A-Za-z0-9_]*)|\b(ALTER|CURRENT|GRAPH|TYPE|SET|REQUIRE|KEY|NOT|NULL|IS|NODE|RELATIONSHIP|CONSTRAINT|FOR|UNIQUE|CREATE|DROP|IF|EXISTS)\b|\b(STRING|INTEGER|FLOAT|BOOLEAN|DATE|DATETIME|TIME|DURATION|POINT|LIST)\b|\b([a-z][A-Za-z0-9_]*)(?=\s*::)|(\b\d+(?:\.\d+)?\b)|([{}()[\],;:=>-]+)/g;
+  /(\/\/[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(:\s*`[^`]+`(?:&`[^`]+`)*|:[A-Z][A-Za-z0-9_]*)|\b(ALTER|CURRENT|GRAPH|TYPE|SET|REQUIRE|KEY|NOT|NULL|IS|NODE|RELATIONSHIP|CONSTRAINT|FOR|UNIQUE|CREATE|DROP|IF|EXISTS)\b|\b(STRING|INTEGER|FLOAT|BOOLEAN|DATE|DATETIME|TIME|DURATION|POINT|LIST)\b|\b([a-z][A-Za-z0-9_]*)(?=\s*::)|(\b\d+(?:\.\d+)?\b)|([{}()[\],;:=>&-]+)/g;
 
 function highlightCypherGraphType(code: string): React.ReactNode[] {
   const out: React.ReactNode[] = [];
@@ -104,7 +104,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
     [graph, industryColor]
   );
 
-  const { nodeTypes, relTypes } = useMemo(() => extractGraphSchema(graph), [graph]);
+  const { nodeTypes, relTypes, supertypes } = useMemo(() => extractGraphSchema(graph), [graph]);
   const cypherGraphType = useMemo(() => generateCypherGraphType(graph), [graph]);
   const ontologySpecJson = useMemo(() => generateOntologyGraphSpec(graph), [graph]);
 
@@ -117,6 +117,11 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
     if (selection?.kind !== "rel") return null;
     return relTypes.find((r) => makeRelKey(r) === selection.key) || null;
   }, [selection, relTypes]);
+
+  const selectedSupertype = useMemo(() => {
+    if (selection?.kind !== "supertype") return null;
+    return supertypes.find((s) => s.label === selection.label) || null;
+  }, [selection, supertypes]);
 
   const handleCopy = async (key: string, text: string) => {
     try {
@@ -141,8 +146,8 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
           Graph Model — {graph.useCase.title}
         </div>
         <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
-          {nodeTypes.length} Node Types · {relTypes.length} Directed Relationships · db:
-          {graph.useCase.database}
+          {supertypes.length} Supertypes · {nodeTypes.length} Node Types · {relTypes.length} Rels ·
+          db:{graph.useCase.database}
         </div>
       </div>
 
@@ -219,7 +224,58 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
 
       {subTab === "schema" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {/* Focused Detail Card when a Node Label or Relationship is clicked in 3D Stage */}
+          {/* Focused Supertype Card */}
+          {selectedSupertype && (
+            <div
+              style={{
+                padding: "9px 11px",
+                borderRadius: 10,
+                border: `1px solid ${selectedSupertype.color}`,
+                background: "rgba(93, 216, 255, 0.08)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                <span
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontWeight: 700,
+                    fontSize: 12.5,
+                    color: selectedSupertype.color,
+                  }}
+                >
+                  :{selectedSupertype.label} <span style={{ fontSize: 10, opacity: 0.78 }}>(abstract)</span>
+                </span>
+                <button
+                  className="icon-btn"
+                  style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                  onClick={() => onSelect(null)}
+                >
+                  Clear
+                </button>
+              </div>
+              <div style={{ fontSize: 10.5, color: "var(--text-secondary)", marginTop: 4, lineHeight: 1.4 }}>
+                {selectedSupertype.description}
+              </div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 6 }}>
+                Subtypes: {selectedSupertype.childLabels.map((c) => `:${c}`).join(", ")}
+              </div>
+              {selectedSupertype.sharedProperties.length > 0 && (
+                <div style={{ marginTop: 6, fontFamily: "var(--font-mono)", fontSize: 10.5 }}>
+                  {selectedSupertype.sharedProperties.map((p) => (
+                    <div key={p.name} style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--text-primary)" }}>{p.name}</span>
+                      <span style={{ color: "var(--text-muted)" }}>
+                        {p.cypherType}
+                        {p.required ? " NOT NULL" : ""}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Focused Node Label Detail Card separating Own vs Inherited Properties */}
           {selectedNode && (
             <div
               style={{
@@ -229,14 +285,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                 background: "rgba(93, 216, 255, 0.08)",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 6,
-                }}
-              >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <span
                   style={{
                     fontFamily: "var(--font-mono)",
@@ -255,24 +304,51 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                   Clear
                 </button>
               </div>
-              <div style={{ fontSize: 10.5, color: "var(--text-secondary)", marginTop: 3 }}>
-                Node Key: <code>id :: STRING IS KEY</code> · {selectedNode.count} sample nodes
+              {selectedNode.parentLabels.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 5 }}>
+                  <span style={{ fontSize: 10, color: "var(--text-muted)", alignSelf: "center" }}>
+                    extends
+                  </span>
+                  {selectedNode.parentLabels.map((pl) => {
+                    const st = supertypes.find((s) => s.label === pl);
+                    return (
+                      <button
+                        key={pl}
+                        onClick={() => onSelect({ kind: "supertype", label: pl })}
+                        style={{
+                          fontFamily: "var(--font-mono)",
+                          fontSize: 10,
+                          fontWeight: 600,
+                          padding: "1px 6px",
+                          borderRadius: 999,
+                          border: `1px solid ${st?.color || "var(--accent-cyan)"}`,
+                          color: st?.color || "var(--accent-cyan)",
+                          background: "rgba(255,255,255,0.04)",
+                          cursor: "pointer",
+                        }}
+                      >
+                        :{pl}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)", marginTop: 7, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                Own Properties ({selectedNode.properties.length})
               </div>
               <div
                 style={{
-                  marginTop: 6,
+                  marginTop: 4,
                   display: "flex",
                   flexDirection: "column",
-                  gap: 3,
+                  gap: 2.5,
                   fontFamily: "var(--font-mono)",
                   fontSize: 10.5,
                 }}
               >
                 {selectedNode.properties.map((p) => (
-                  <div
-                    key={p.name}
-                    style={{ display: "flex", justifyContent: "space-between", gap: 8 }}
-                  >
+                  <div key={p.name} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                     <span style={{ color: p.rbacProtected ? "var(--accent-coral)" : "var(--text-primary)" }}>
                       {p.name}
                       {p.rbacProtected ? " [RBAC]" : ""}
@@ -284,9 +360,37 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                   </div>
                 ))}
               </div>
+
+              {selectedNode.inheritedProperties.length > 0 && (
+                <>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)", marginTop: 8, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                    Inherited Properties ({selectedNode.inheritedProperties.length})
+                  </div>
+                  <div
+                    style={{
+                      marginTop: 4,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 2.5,
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 10,
+                    }}
+                  >
+                    {selectedNode.inheritedProperties.map((ip) => (
+                      <div key={`${ip.fromLabel}-${ip.name}`} style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
+                        <span style={{ color: "var(--text-secondary)" }}>
+                          {ip.name} <span style={{ opacity: 0.7 }}>← :{ip.fromLabel}</span>
+                        </span>
+                        <span style={{ color: "var(--text-muted)" }}>{ip.cypherType}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
+          {/* Focused Relationship Card */}
           {selectedRel && (
             <div
               style={{
@@ -296,14 +400,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                 background: "rgba(255, 211, 107, 0.08)",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 6,
-                }}
-              >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <span
                   style={{
                     fontFamily: "var(--font-mono)",
@@ -326,14 +423,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                 Directed relationship · {selectedRel.count} sample edges
               </div>
               {selectedRel.properties.length > 0 && (
-                <div
-                  style={{
-                    marginTop: 6,
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 10.5,
-                    color: "var(--text-primary)",
-                  }}
-                >
+                <div style={{ marginTop: 6, fontFamily: "var(--font-mono)", fontSize: 10.5 }}>
                   {selectedRel.properties.map((p) => (
                     <div key={p.name} style={{ display: "flex", justifyContent: "space-between" }}>
                       <span>{p.name}</span>
@@ -345,8 +435,41 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
             </div>
           )}
 
-          {/* Clickable Node Types List (syncs with 3D Center Stage) */}
-          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--text-muted)" }}>
+          {/* Label Hierarchy Supertypes Section */}
+          {supertypes.length > 0 && (
+            <>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--text-muted)" }}>
+                Label Hierarchy ({supertypes.length} Supertypes)
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {supertypes.map((st) => {
+                  const isSel = selection?.kind === "supertype" && selection.label === st.label;
+                  return (
+                    <button
+                      key={st.label}
+                      onClick={() => onSelect(isSel ? null : { kind: "supertype", label: st.label })}
+                      style={{
+                        padding: "4px 8px",
+                        borderRadius: 999,
+                        border: `1px solid ${isSel ? st.color : "var(--panel-border)"}`,
+                        background: isSel ? "rgba(93, 216, 255, 0.14)" : "rgba(255, 255, 255, 0.03)",
+                        fontFamily: "var(--font-mono)",
+                        fontSize: 10.5,
+                        fontWeight: 600,
+                        color: st.color,
+                        cursor: "pointer",
+                      }}
+                    >
+                      :{st.label} ({st.childLabels.length})
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {/* Clickable Node Types List with extends badges */}
+          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--text-muted)", marginTop: 2 }}>
             Node Types ({nodeTypes.length}) — click to focus in 3D
           </div>
           <div
@@ -354,7 +477,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
               display: "flex",
               flexDirection: "column",
               gap: 5,
-              maxHeight: 165,
+              maxHeight: 150,
               overflowY: "auto",
             }}
           >
@@ -378,8 +501,10 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                     <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 11, color }}>
                       :{nt.label}
                     </span>
-                    <span style={{ fontSize: 10, color: "var(--text-muted)" }}>
-                      {nt.properties.length} props · {nt.count} nodes
+                    <span style={{ fontSize: 9.5, color: "var(--text-muted)" }}>
+                      {nt.parentLabels.length > 0
+                        ? `extends ${nt.parentLabels.map((p) => `:${p}`).join(", ")}`
+                        : `${nt.properties.length} props`}
                     </span>
                   </div>
                 </button>
@@ -396,7 +521,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
               display: "flex",
               flexDirection: "column",
               gap: 4,
-              maxHeight: 140,
+              maxHeight: 120,
               overflowY: "auto",
             }}
           >
