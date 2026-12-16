@@ -1,0 +1,500 @@
+{
+  "useCase": {
+    "id": "regulatory-dependency-mapping",
+    "number": 2,
+    "title": "Regulatory Dependency Mapping",
+    "industry": "finserv",
+    "subDomain": "Investment Banking",
+    "database": "finserv_corp",
+    "isFlagship": false,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "pageRank",
+      "wcc"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "mutual-fund-dependency",
+      "engineering-traceability"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/investment-banking/regulatory-dependency-mapping/",
+    "labels": [
+      "Standard",
+      "Section"
+    ],
+    "relationships": [
+      "DEPENDS_ON",
+      "RELATED"
+    ],
+    "narrative": {
+      "tagline": "Trace cascading compliance impact when one banking rule changes.",
+      "hook": "A single clause in MIFIDPRU is amended overnight\u2014which downstream banking controls, reporting sections, and standards break?",
+      "discoveryPrompt": "Propagate regulatory change blast radius",
+      "ahaMoment": "Variable-length traversal + serverless PageRank instantly isolates the 14 high-influence regulatory clauses anchoring 78% of downstream obligations.",
+      "businessTakeaway": "Cuts regulatory change-impact assessments from weeks of legal spreadsheet audits to seconds.",
+      "kpiValue": "14 clauses",
+      "kpiLabel": "Anchor 78% of Rules"
+    },
+    "cypherQuery": "MATCH p = (s:Section {id: 'MIFIDPRU 1.1'})<-[:DEPENDS_ON|RELATED*1..5]-(impacted)\nRETURN p, impacted.id AS section, coalesce(impacted.pagerank, 0.0) AS influence\nORDER BY influence DESC LIMIT 30\n",
+    "gdsQuery": "gds.page_rank.stream(G, max_iterations=20, damping_factor=0.85)\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 2600,
+      "sqlQuery": "WITH RECURSIVE reg_dep AS (\n  SELECT section_id, depends_on_id, 1 AS lvl FROM reg_edges WHERE depends_on_id = 'MIFIDPRU 1.1'\n  UNION ALL\n  SELECT r.section_id, r.depends_on_id, d.lvl + 1 FROM reg_edges r JOIN reg_dep d ON r.depends_on_id = d.section_id\n) SELECT DISTINCT * FROM reg_dep;\n"
+    }
+  },
+  "rootId": "regulatory-dependency-mapping_root",
+  "nodes": [
+    {
+      "id": "regulatory-dependency-mapping_root",
+      "label": "Standard",
+      "title": "Regulatory Dependency Mapping Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "regulatory-dependency-mapping",
+        "database": "finserv_corp",
+        "subDomain": "Investment Banking",
+        "pillars": "V, E, M, G",
+        "kpi": "14 clauses Anchor 78% of Rules"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_n1",
+      "label": "Section",
+      "title": "Section #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 769.0,
+      "y": 422.4
+    },
+    {
+      "id": "regulatory-dependency-mapping_n2",
+      "label": "Standard",
+      "title": "Standard #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 432.1,
+      "y": 448.2
+    },
+    {
+      "id": "regulatory-dependency-mapping_n3",
+      "label": "Section",
+      "title": "Section #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 351.0,
+      "y": 257.6
+    },
+    {
+      "id": "regulatory-dependency-mapping_n4",
+      "label": "Standard",
+      "title": "Standard #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 687.9,
+      "y": 231.8
+    },
+    {
+      "id": "regulatory-dependency-mapping_n5",
+      "label": "Section",
+      "title": "Section #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 753.9,
+      "y": 522.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_n6",
+      "label": "Standard",
+      "title": "Standard #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 345.1,
+      "y": 485.8
+    },
+    {
+      "id": "regulatory-dependency-mapping_n7",
+      "label": "Section",
+      "title": "Section #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 218.0,
+      "y": 258.6
+    },
+    {
+      "id": "regulatory-dependency-mapping_n8",
+      "label": "Standard",
+      "title": "Standard #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 585.4,
+      "y": 149.1
+    },
+    {
+      "id": "regulatory-dependency-mapping_n9",
+      "label": "Section",
+      "title": "Section #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 919.6,
+      "y": 289.7
+    },
+    {
+      "id": "regulatory-dependency-mapping_n10",
+      "label": "Standard",
+      "title": "Standard #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 623.9,
+      "y": 618.7
+    },
+    {
+      "id": "regulatory-dependency-mapping_n11",
+      "label": "Section",
+      "title": "Section #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 156.9,
+      "y": 243.7
+    },
+    {
+      "id": "regulatory-dependency-mapping_n12",
+      "label": "Standard",
+      "title": "Standard #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 946.0,
+      "y": 168.7
+    }
+  ],
+  "edges": [
+    {
+      "id": "regulatory-dependency-mapping_e0",
+      "source": "regulatory-dependency-mapping_root",
+      "target": "regulatory-dependency-mapping_n1",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e1",
+      "source": "regulatory-dependency-mapping_root",
+      "target": "regulatory-dependency-mapping_n2",
+      "type": "RELATED",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e2",
+      "source": "regulatory-dependency-mapping_root",
+      "target": "regulatory-dependency-mapping_n3",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e3",
+      "source": "regulatory-dependency-mapping_root",
+      "target": "regulatory-dependency-mapping_n4",
+      "type": "RELATED",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e4",
+      "source": "regulatory-dependency-mapping_n1",
+      "target": "regulatory-dependency-mapping_n5",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e5",
+      "source": "regulatory-dependency-mapping_n2",
+      "target": "regulatory-dependency-mapping_n6",
+      "type": "RELATED",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e6",
+      "source": "regulatory-dependency-mapping_n3",
+      "target": "regulatory-dependency-mapping_n7",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e7",
+      "source": "regulatory-dependency-mapping_n4",
+      "target": "regulatory-dependency-mapping_n8",
+      "type": "RELATED",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e8",
+      "source": "regulatory-dependency-mapping_n2",
+      "target": "regulatory-dependency-mapping_n9",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e9",
+      "source": "regulatory-dependency-mapping_n5",
+      "target": "regulatory-dependency-mapping_n10",
+      "type": "RELATED",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e10",
+      "source": "regulatory-dependency-mapping_n7",
+      "target": "regulatory-dependency-mapping_n11",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e11",
+      "source": "regulatory-dependency-mapping_n8",
+      "target": "regulatory-dependency-mapping_n12",
+      "type": "RELATED",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e12",
+      "source": "regulatory-dependency-mapping_n6",
+      "target": "regulatory-dependency-mapping_n7",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "regulatory-dependency-mapping_e13",
+      "source": "regulatory-dependency-mapping_n9",
+      "target": "regulatory-dependency-mapping_n11",
+      "type": "RELATED",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "regulatory-dependency-mapping_root",
+    "regulatory-dependency-mapping_n3",
+    "regulatory-dependency-mapping_n7",
+    "regulatory-dependency-mapping_n11"
+  ],
+  "explainabilitySummary": "Variable-length traversal + serverless PageRank instantly isolates the 14 high-influence regulatory clauses anchoring 78% of downstream obligations.",
+  "telemetry": {
+    "dbHits": 181,
+    "rows": 13,
+    "elapsedMs": 5.4,
+    "sqlJoins": 5,
+    "sqlMs": 2600,
+    "sqlDbHits": 884000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `finserv_corp` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Section #11)",
+    "description": "Preview impact propagation across the Regulatory Dependency Mapping graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "regulatory-dependency-mapping_n3",
+      "regulatory-dependency-mapping_n7",
+      "regulatory-dependency-mapping_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "pageRank, wcc (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Section #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `finserv_corp`"
+    ]
+  }
+}

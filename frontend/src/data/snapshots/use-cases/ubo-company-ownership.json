@@ -1,0 +1,700 @@
+{
+  "useCase": {
+    "id": "ubo-company-ownership",
+    "number": 12,
+    "title": "Ultimate Beneficial Owner (UBO) & Company Ownership",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_corp",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "transaction-monitoring",
+      "mutual-fund-dependency",
+      "effective-access-analysis"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/company-ownership-ubo-graphs/",
+    "labels": [
+      "Person",
+      "Company",
+      "Jurisdiction"
+    ],
+    "relationships": [
+      "OWNS",
+      "REGISTERED_IN"
+    ],
+    "rbacPersonas": [
+      {
+        "id": "admin",
+        "label": "Chief Compliance Officer",
+        "neo4jRole": "compliance_officer",
+        "summary": "Full cross-jurisdiction ownership graph including beneficial owner tax IDs and offshore links.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO compliance_officer;"
+      },
+      {
+        "id": "eu_analyst",
+        "label": "Regional Analyst (Offshore Restricted)",
+        "neo4jRole": "risk_analyst",
+        "summary": "Neo4j PBAC hides restricted offshore registry notes and redacts person taxId properties.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO risk_analyst;\nDENY READ {taxId, pepNotes} ON GRAPH finserv_corp NODES Person TO risk_analyst;\n"
+      }
+    ],
+    "narrative": {
+      "tagline": "Unmask hidden controllers behind 6 layers of offshore shell companies.",
+      "hook": "A sanctioned oligarch holds 0% direct shares in Apex Holdings\u2014yet through 5 nested shell companies and a circular Cayman loop, they control 41.2% effective ownership.",
+      "discoveryPrompt": "Unmask Ultimate Beneficial Owners",
+      "ahaMoment": "The electric wave penetrates 6 corporate layers and highlights the hidden circular shell loop in 2.8 ms, multiplying fractional stakes automatically along every path.",
+      "businessTakeaway": "Delivers instant, regulator-ready UBO explainability across 16M+ corporate registry entities where SQL recursive queries time out.",
+      "kpiValue": "41.2%",
+      "kpiLabel": "Hidden Effective Control"
+    },
+    "cypherQuery": "MATCH p = (ubo:Person)-[r:OWNS*1..6]->(target:Company {id: 'COMP-APEX'})\nWITH p, ubo, target,\n     reduce(pct = 1.0, rel IN r | pct * (rel.ownershipPct / 100.0)) AS effectivePct\nRETURN p, ubo.name AS owner, round(effectivePct * 100, 1) AS effectiveControlPct\nORDER BY effectiveControlPct DESC\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 14500,
+      "sqlQuery": "WITH RECURSIVE ownership AS (\n  SELECT owner_id, company_id, pct / 100.0 AS eff, ARRAY[company_id] AS visited\n  FROM corporate_ownership WHERE company_id = 'COMP-APEX'\n  UNION ALL\n  SELECT co.owner_id, o.company_id, o.eff * (co.pct / 100.0), visited || co.owner_id\n  FROM corporate_ownership co JOIN ownership o ON co.company_id = o.owner_id\n  WHERE NOT co.owner_id = ANY(visited) AND array_length(visited, 1) < 6\n) SELECT owner_id, SUM(eff)*100 FROM ownership GROUP BY owner_id;\n"
+    }
+  },
+  "rootId": "co_meridian",
+  "nodes": [
+    {
+      "id": "co_meridian",
+      "label": "Company",
+      "title": "Meridian Trade Bank",
+      "role": "root",
+      "risk": 0.45,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "CH",
+        "lei": "549300MERID01",
+        "tier": "Target Entity"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "co_nordic",
+      "label": "Company",
+      "title": "Nordic Logistics AB",
+      "role": "entity",
+      "risk": 0.35,
+      "community": 0,
+      "centrality": 0.56,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "SE",
+        "lei": "549300NORDI02",
+        "status": "Active"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9
+    },
+    {
+      "id": "co_helvetia",
+      "label": "Company",
+      "title": "Helvetia Capital AG",
+      "role": "entity",
+      "risk": 0.62,
+      "community": 1,
+      "centrality": 0.71,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "CH",
+        "lei": "549300HELVE03",
+        "status": "Active"
+      },
+      "hop": 1,
+      "x": 743.2,
+      "y": 387.3
+    },
+    {
+      "id": "co_solaris",
+      "label": "Company",
+      "title": "Solaris Equity LP",
+      "role": "entity",
+      "risk": 0.58,
+      "community": 1,
+      "centrality": 0.64,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "LU",
+        "lei": "549300SOLAR04",
+        "status": "Active"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9
+    },
+    {
+      "id": "co_apex_shell",
+      "label": "Company",
+      "title": "Apex Holdings Ltd",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "KY",
+        "shellRisk": "High",
+        "incorporated": "2023-04"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5
+    },
+    {
+      "id": "co_baltic_spv",
+      "label": "Company",
+      "title": "Baltic Maritime SPV",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 2,
+      "centrality": 0.74,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "CY",
+        "shellRisk": "Elevated",
+        "incorporated": "2022-11"
+      },
+      "hop": 2,
+      "x": 801.5,
+      "y": 420.9
+    },
+    {
+      "id": "co_veridian",
+      "label": "Company",
+      "title": "Veridian Trust Corp",
+      "role": "entity",
+      "risk": 0.51,
+      "community": 1,
+      "centrality": 0.49,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "SG",
+        "status": "Nominee"
+      },
+      "hop": 3,
+      "x": 769.3,
+      "y": 507.5
+    },
+    {
+      "id": "co_kestrel",
+      "label": "Company",
+      "title": "Kestrel Fund II",
+      "role": "entity",
+      "risk": 0.18,
+      "community": 0,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "IE",
+        "status": "Regulated"
+      },
+      "hop": 1,
+      "x": 468.7,
+      "y": 458.1
+    },
+    {
+      "id": "co_orion",
+      "label": "Company",
+      "title": "Orion Industrial GmbH",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 0,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "DE",
+        "status": "Subsidiary"
+      },
+      "hop": 1,
+      "x": 376.8,
+      "y": 292.7
+    },
+    {
+      "id": "co_caspian",
+      "label": "Company",
+      "title": "Caspian Energy Trading",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.69,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "jurisdiction": "AE",
+        "shellRisk": "High"
+      },
+      "hop": 2,
+      "x": 494.5,
+      "y": 515.9
+    },
+    {
+      "id": "p_viktor",
+      "label": "Person",
+      "title": "Viktor Sokolov",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 2,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "nationality": "RU/CY",
+        "pepStatus": "PEP-Tier1",
+        "effectiveStake": "31.4%",
+        "taxId": "CY-88412-901",
+        "pepNotes": "OFAC Watchlist Annex IV"
+      },
+      "hop": 3,
+      "x": 324.3,
+      "y": 526.0
+    },
+    {
+      "id": "p_elena",
+      "label": "Person",
+      "title": "Elena Vance",
+      "role": "entity",
+      "risk": 0.21,
+      "community": 0,
+      "centrality": 0.45,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "nationality": "CH",
+        "pepStatus": "Clear",
+        "effectiveStake": "18.2%",
+        "taxId": "CH-33109-442",
+        "pepNotes": "Independent Director"
+      },
+      "hop": 2,
+      "x": 282.3,
+      "y": 356.5
+    },
+    {
+      "id": "p_marcus",
+      "label": "Person",
+      "title": "Marcus Lindholm",
+      "role": "entity",
+      "risk": 0.16,
+      "community": 0,
+      "centrality": 0.39,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "nationality": "SE",
+        "pepStatus": "Clear",
+        "effectiveStake": "12.0%",
+        "taxId": "SE-77201-118",
+        "pepNotes": "Co-founder"
+      },
+      "hop": 2,
+      "x": 433.9,
+      "y": 175.5
+    },
+    {
+      "id": "p_tariq",
+      "label": "Person",
+      "title": "Tariq Al-Mansoor",
+      "role": "entity",
+      "risk": 0.68,
+      "community": 2,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "nationality": "AE",
+        "pepStatus": "PEP-Tier2",
+        "effectiveStake": "14.8%",
+        "taxId": "AE-50922-881",
+        "pepNotes": "Sovereign fund advisor"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6
+    },
+    {
+      "id": "p_claire",
+      "label": "Person",
+      "title": "Claire Moreau",
+      "role": "alert",
+      "risk": 0.81,
+      "community": 1,
+      "centrality": 0.63,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "nationality": "LU",
+        "pepStatus": "Nominee Director",
+        "effectiveStake": "0.0%",
+        "taxId": "LU-19403-220",
+        "pepNotes": "Signs for 47 offshore entities"
+      },
+      "hop": 3,
+      "x": 220.2,
+      "y": 275.5
+    },
+    {
+      "id": "addr_cayman",
+      "label": "Address",
+      "title": "Ugland House Suite 4B, KY",
+      "role": "entity",
+      "risk": 0.85,
+      "community": 2,
+      "centrality": 0.52,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "country": "KY",
+        "registeredEntities": 142
+      },
+      "hop": 3,
+      "x": 561.3,
+      "y": 109.5
+    },
+    {
+      "id": "sanc_ofac",
+      "label": "SanctionList",
+      "title": "OFAC SDN Consolidated",
+      "role": "alert",
+      "risk": 1.0,
+      "community": 2,
+      "centrality": 0.77,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "authority": "US Treasury",
+        "matchConfidence": 0.99,
+        "listedDate": "2024-09-12"
+      },
+      "hop": 4,
+      "x": 126.4,
+      "y": 312.5
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "co_helvetia",
+      "target": "co_meridian",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 42.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.42
+    },
+    {
+      "id": "e2",
+      "source": "co_nordic",
+      "target": "co_meridian",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 28.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.28
+    },
+    {
+      "id": "e3",
+      "source": "co_kestrel",
+      "target": "co_meridian",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 30.0
+      },
+      "onCriticalPath": false,
+      "weight": 0.3
+    },
+    {
+      "id": "e4",
+      "source": "co_solaris",
+      "target": "co_helvetia",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 55.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.55
+    },
+    {
+      "id": "e5",
+      "source": "co_baltic_spv",
+      "target": "co_helvetia",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 45.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.45
+    },
+    {
+      "id": "e6",
+      "source": "co_apex_shell",
+      "target": "co_solaris",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 68.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.68
+    },
+    {
+      "id": "e7",
+      "source": "co_apex_shell",
+      "target": "co_baltic_spv",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 60.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.6
+    },
+    {
+      "id": "e8",
+      "source": "co_caspian",
+      "target": "co_nordic",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 40.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.4
+    },
+    {
+      "id": "e9",
+      "source": "co_apex_shell",
+      "target": "co_caspian",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 50.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.5
+    },
+    {
+      "id": "e10",
+      "source": "p_viktor",
+      "target": "co_apex_shell",
+      "type": "CONTROLS",
+      "properties": {
+        "sharePct": 78.0,
+        "votingPower": "100%"
+      },
+      "onCriticalPath": true,
+      "weight": 0.78
+    },
+    {
+      "id": "e11",
+      "source": "p_viktor",
+      "target": "co_baltic_spv",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 22.0
+      },
+      "onCriticalPath": true,
+      "weight": 0.22
+    },
+    {
+      "id": "e12",
+      "source": "p_elena",
+      "target": "co_kestrel",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 61.0
+      },
+      "onCriticalPath": false,
+      "weight": 0.61
+    },
+    {
+      "id": "e13",
+      "source": "p_marcus",
+      "target": "co_nordic",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 43.0
+      },
+      "onCriticalPath": false,
+      "weight": 0.43
+    },
+    {
+      "id": "e14",
+      "source": "p_tariq",
+      "target": "co_veridian",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 85.0
+      },
+      "onCriticalPath": false,
+      "weight": 0.85
+    },
+    {
+      "id": "e15",
+      "source": "co_veridian",
+      "target": "co_solaris",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 32.0
+      },
+      "onCriticalPath": false,
+      "weight": 0.32
+    },
+    {
+      "id": "e16",
+      "source": "p_claire",
+      "target": "co_apex_shell",
+      "type": "DIRECTOR_OF",
+      "properties": {
+        "appointed": "2023-04"
+      },
+      "onCriticalPath": false,
+      "weight": 0.4
+    },
+    {
+      "id": "e17",
+      "source": "p_claire",
+      "target": "co_solaris",
+      "type": "DIRECTOR_OF",
+      "properties": {
+        "appointed": "2022-08"
+      },
+      "onCriticalPath": false,
+      "weight": 0.4
+    },
+    {
+      "id": "e18",
+      "source": "co_apex_shell",
+      "target": "addr_cayman",
+      "type": "REGISTERED_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.5
+    },
+    {
+      "id": "e19",
+      "source": "co_caspian",
+      "target": "addr_cayman",
+      "type": "REGISTERED_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.5
+    },
+    {
+      "id": "e20",
+      "source": "co_meridian",
+      "target": "co_orion",
+      "type": "OWNS",
+      "properties": {
+        "sharePct": 100.0
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e21",
+      "source": "p_viktor",
+      "target": "sanc_ofac",
+      "type": "SANCTION_MATCH",
+      "properties": {
+        "score": 0.99
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "co_meridian",
+    "co_helvetia",
+    "co_solaris",
+    "co_apex_shell",
+    "p_viktor",
+    "sanc_ofac"
+  ],
+  "explainabilitySummary": "Viktor Sokolov holds 31.4% effective ownership of Meridian Trade Bank across 3 split shell chains (Helvetia -> Solaris -> Apex: 15.7%, Helvetia -> Baltic SPV -> Apex: 11.3%, Nordic -> Caspian -> Apex: 4.4%), breaching the 25% EU AMLD6 UBO threshold.",
+  "telemetry": {
+    "dbHits": 184,
+    "rows": 14,
+    "elapsedMs": 11.4,
+    "sqlJoins": 7,
+    "sqlMs": 4820,
+    "sqlDbHits": 1940000
+  },
+  "personas": {
+    "compliance_officer": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full UBO compliance view: tax IDs, PEP annotations, and OFAC match visible."
+    },
+    "risk_analyst": {
+      "redactedProperties": {
+        "p_viktor": [
+          "taxId",
+          "pepNotes"
+        ],
+        "p_elena": [
+          "taxId",
+          "pepNotes"
+        ],
+        "p_marcus": [
+          "taxId",
+          "pepNotes"
+        ],
+        "p_tariq": [
+          "taxId",
+          "pepNotes"
+        ],
+        "p_claire": [
+          "taxId",
+          "pepNotes"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Neo4j RBAC DENY READ {taxId, pepNotes} ON NODES Person \u2014 5 person nodes partially redacted in-engine."
+    }
+  },
+  "whatIf": {
+    "title": "Sanction Apex Holdings Ltd (KY)",
+    "description": "Simulate immediate OFAC designation of Apex Holdings Ltd and trace downstream contagion across Meridian Trade Bank and Nordic Logistics AB.",
+    "affectedNodeIds": [
+      "co_apex_shell",
+      "co_solaris",
+      "co_baltic_spv",
+      "co_caspian",
+      "co_helvetia",
+      "co_nordic",
+      "co_meridian"
+    ],
+    "metricDelta": "7 entities flagged \u00b7 \u20ac412M credit exposure frozen in 8ms"
+  },
+  "gds": {
+    "algorithm": "PageRank + Weakly Connected Components (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Viktor Sokolov (PageRank 0.96) controls 3 convergent shell tiers",
+      "Apex Holdings Ltd (PageRank 0.88) acts as primary opacity chokepoint",
+      "Claire Moreau bridges 2 separate holding structures via nominee directorship"
+    ]
+  }
+}

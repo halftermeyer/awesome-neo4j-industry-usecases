@@ -1,0 +1,507 @@
+{
+  "useCase": {
+    "id": "attack-path-analysis",
+    "number": 33,
+    "title": "Attack Path Analysis (APA)",
+    "industry": "cybersecurity",
+    "subDomain": "Threat & Lateral Movement",
+    "database": "cybersecurity",
+    "isFlagship": true,
+    "writeMode": "what_if_parameterized",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "betweenness",
+      "shortestPath"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "vulnerability-prioritization",
+      "software-supply-chain-security",
+      "effective-access-analysis"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/attack-path-analysis/",
+    "labels": [
+      "Endpoint",
+      "CVE",
+      "ComputeInstance",
+      "Identity",
+      "IAMPolicy",
+      "CloudService"
+    ],
+    "relationships": [
+      "EXPLOITS",
+      "CAN_REACH",
+      "RUNS_AS",
+      "ASSUMES",
+      "HAS_ACCESS_TO"
+    ],
+    "whatIfScenario": {
+      "id": "patch-chokepoint",
+      "label": "What-If: Patch Choke-Point Bastion",
+      "description": "Removes the high-betweenness Jump Host (SRV-BASTION-01) via read-only $excludedNodeIds parameter\u2014severing 92% of lateral paths instantly!",
+      "paramKey": "excludedNodeId",
+      "paramValue": "SRV-BASTION-01"
+    },
+    "rbacPersonas": [
+      {
+        "id": "admin",
+        "label": "CISO (Full Enterprise Estate)",
+        "neo4jRole": "ciso_full",
+        "summary": "Complete visibility across all cloud accounts, endpoints, choke points, and P0 crown-jewel datastores.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO ciso_full;"
+      },
+      {
+        "id": "team_alpha",
+        "label": "Team-Alpha Owner (ABAC Tag)",
+        "neo4jRole": "app_owner_abac",
+        "summary": "Neo4j 2026.10 Native User Tag ABAC (`ownerTeam IN abac.native.user_tags()`) scopes visibility strictly to Team-Alpha assets.",
+        "privilegeCypher": "CREATE USER demo_team_alpha SET TAGS ['team-alpha'];\nGRANT READ {*} ON GRAPH cybersecurity FOR (n:ComputeInstance) WHERE n.ownerTeam IN abac.native.user_tags() TO app_owner_abac;\n"
+      }
+    ],
+    "narrative": {
+      "tagline": "Think in paths to sever lateral movement at a single choke point.",
+      "hook": "An attacker lands on an unpatched public API gateway\u2014watch them pivot laterally through 5 hops straight into your P0 Customer Payment Lake.",
+      "discoveryPrompt": "Simulate Lateral Attack Wave",
+      "ahaMoment": "Crimson plasma waves trace 6 distinct kill chains converging on one high-betweenness bastion host\u2014toggling \"Patch Choke Point\" severs 92% of attack paths with 1 remediation!",
+      "businessTakeaway": "Shifts security from endless perimeter patching to surgical choke-point disruption proven by graph centrality.",
+      "kpiValue": "92% Cut",
+      "kpiLabel": "1 Choke Point Patched"
+    },
+    "cypherQuery": "MATCH p = SHORTEST 5 (ep:Endpoint {internetFacing: true})\n          -[:EXPLOITS|CAN_REACH|RUNS_AS|ASSUMES|HAS_ACCESS_TO*1..6]->(cj:CloudService {tier: 'P0'})\nWHERE NONE(n IN nodes(p) WHERE n.id IN $excludedNodeIds)\nRETURN p\n",
+    "gdsQuery": "gds.betweenness.stream(G) # Choke-point disruption ranking on AGA\n",
+    "sqlContrast": {
+      "joinCount": 8,
+      "estimatedSqlMs": 19500,
+      "sqlQuery": "WITH RECURSIVE lateral AS (\n  SELECT src, dst, 1 AS hop FROM net_reach WHERE src IN (SELECT id FROM public_endpoints)\n  UNION ALL SELECT l.src, n.dst, l.hop + 1 FROM lateral l JOIN net_reach n ON l.dst = n.src WHERE l.hop < 6\n) SELECT * FROM lateral JOIN iam_grants g ON ... WHERE g.service_tier = 'P0';\n"
+    }
+  },
+  "rootId": "ep_internet",
+  "nodes": [
+    {
+      "id": "ep_internet",
+      "label": "Endpoint",
+      "title": "Public Ingress ALB (443)",
+      "role": "root",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "exposure": "Internet-Facing",
+        "waf": "Bypassed via SSRF",
+        "zone": "DMZ"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "ci_api",
+      "label": "ComputeInstance",
+      "title": "pod-payments-api-03",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ownerTeam": "team-alpha",
+        "region": "eu-west",
+        "os": "Alpine 3.20"
+      },
+      "hop": 1,
+      "x": 639.4,
+      "y": 237.3
+    },
+    {
+      "id": "cve_44102",
+      "label": "CVE",
+      "title": "CVE-2025-44102 (CVSS 9.8)",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "vector": "Remote SSRF -> IMDSv1",
+        "kevListed": true,
+        "patchAvailable": true
+      },
+      "hop": 2,
+      "x": 748.5,
+      "y": 242.4
+    },
+    {
+      "id": "id_svc",
+      "label": "Identity",
+      "title": "role/eks-payments-worker",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.87,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "type": "IAM Role",
+        "mfa": false,
+        "lastRotatedDays": 412
+      },
+      "hop": 2,
+      "x": 391.1,
+      "y": 427.4
+    },
+    {
+      "id": "pol_wildcard",
+      "label": "IAMPolicy",
+      "title": "Policy: S3-KMS-ReadWildcard",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "effect": "Allow",
+        "action": "sts:AssumeRole + kms:Decrypt",
+        "resource": "*"
+      },
+      "hop": 3,
+      "x": 856.6,
+      "y": 285.0
+    },
+    {
+      "id": "ci_bastion",
+      "label": "ComputeInstance",
+      "title": "ec2-prod-bastion-01",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 1,
+      "centrality": 0.66,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ownerTeam": "team-alpha",
+        "region": "eu-west",
+        "sshOpen": true
+      },
+      "hop": 3,
+      "x": 294.2,
+      "y": 389.3
+    },
+    {
+      "id": "ci_analytics",
+      "label": "ComputeInstance",
+      "title": "ec2-bi-spark-07",
+      "role": "entity",
+      "risk": 0.58,
+      "community": 2,
+      "centrality": 0.54,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ownerTeam": "team-beta",
+        "region": "us-east",
+        "os": "Ubuntu 24.04"
+      },
+      "hop": 6,
+      "x": 843.5,
+      "y": 568.5
+    },
+    {
+      "id": "ci_hr",
+      "label": "ComputeInstance",
+      "title": "ec2-hr-payroll-02",
+      "role": "entity",
+      "risk": 0.64,
+      "community": 2,
+      "centrality": 0.51,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ownerTeam": "team-gamma",
+        "region": "us-east",
+        "os": "RHEL 9"
+      },
+      "hop": 5,
+      "x": 929.7,
+      "y": 464.9
+    },
+    {
+      "id": "id_admin",
+      "label": "Identity",
+      "title": "role/prod-data-admin",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 1,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "type": "Cross-Account Role",
+        "privileged": true
+      },
+      "hop": 4,
+      "x": 927.7,
+      "y": 363.3
+    },
+    {
+      "id": "cs_vault",
+      "label": "CloudService",
+      "title": "Crown Jewel: Production KMS & Card Vault",
+      "role": "alert",
+      "risk": 1.0,
+      "community": 1,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "tier": "Tier-0 Crown Jewel",
+        "records": "14.2M PAN Tokens",
+        "encryption": "KMS CMK"
+      },
+      "hop": 5,
+      "x": 228.6,
+      "y": 228.1
+    },
+    {
+      "id": "cs_logs",
+      "label": "CloudService",
+      "title": "S3 Audit Lake (Immutable)",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 2,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "tier": "Tier-1",
+        "objectLock": true
+      },
+      "hop": 6,
+      "x": 125.9,
+      "y": 364.6
+    },
+    {
+      "id": "cve_low",
+      "label": "CVE",
+      "title": "CVE-2024-11902 (CVSS 4.3)",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 2,
+      "centrality": 0.24,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "vector": "Local DoS",
+        "kevListed": false
+      },
+      "hop": 6,
+      "x": 761.0,
+      "y": 84.0
+    },
+    {
+      "id": "ep_vpn",
+      "label": "Endpoint",
+      "title": "Corporate WireGuard VPN",
+      "role": "entity",
+      "risk": 0.18,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "exposure": "MFA Enforced",
+        "zone": "Internal"
+      },
+      "hop": 4,
+      "x": 230.4,
+      "y": 319.1
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "ep_internet",
+      "target": "ci_api",
+      "type": "ROUTES_TO",
+      "properties": {
+        "port": 443
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e2",
+      "source": "ci_api",
+      "target": "cve_44102",
+      "type": "VULNERABLE_TO",
+      "properties": {
+        "cvss": 9.8
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e3",
+      "source": "ci_api",
+      "target": "id_svc",
+      "type": "RUNS_AS",
+      "properties": {
+        "imds": "v1"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e4",
+      "source": "id_svc",
+      "target": "pol_wildcard",
+      "type": "HAS_POLICY",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e5",
+      "source": "pol_wildcard",
+      "target": "id_admin",
+      "type": "ALLOWS_ASSUME",
+      "properties": {
+        "escalation": "Lateral Privilege Jump"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e6",
+      "source": "id_admin",
+      "target": "cs_vault",
+      "type": "CAN_DECRYPT",
+      "properties": {
+        "scope": "All CMKs"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e7",
+      "source": "ep_vpn",
+      "target": "ci_bastion",
+      "type": "ROUTES_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e8",
+      "source": "ci_bastion",
+      "target": "id_svc",
+      "type": "RUNS_AS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e9",
+      "source": "ci_analytics",
+      "target": "cve_low",
+      "type": "VULNERABLE_TO",
+      "properties": {
+        "cvss": 4.3
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e10",
+      "source": "ci_analytics",
+      "target": "cs_logs",
+      "type": "READS_FROM",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e11",
+      "source": "ci_hr",
+      "target": "id_admin",
+      "type": "TRUSTS_ROLE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e12",
+      "source": "ci_hr",
+      "target": "cs_vault",
+      "type": "WRITES_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "ep_internet",
+    "ci_api",
+    "cve_44102",
+    "id_svc",
+    "pol_wildcard",
+    "id_admin",
+    "cs_vault"
+  ],
+  "explainabilitySummary": "A single 6-hop toxic combination chains Public Ingress -> pod-payments-api-03 (CVE-2025-44102) -> IMDSv1 role hijack -> wildcard sts:AssumeRole -> Tier-0 Card Vault KMS decrypt.",
+  "telemetry": {
+    "dbHits": 136,
+    "rows": 13,
+    "elapsedMs": 6.9,
+    "sqlJoins": 6,
+    "sqlMs": 3420,
+    "sqlDbHits": 1240000
+  },
+  "personas": {
+    "ciso_full": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "CISO Full Estate view: all compute instances across team-alpha, team-beta, and team-gamma visible."
+    },
+    "app_owner_abac": {
+      "redactedProperties": {},
+      "prunedNodeIds": [
+        "ci_analytics",
+        "ci_hr"
+      ],
+      "summary": "Neo4j 2026.06+ Native ABAC User Tags (`n.ownerTeam IN abac.native.user_tags()` = ['team-alpha']): 2 compute instances from team-beta & team-gamma pruned automatically!"
+    }
+  },
+  "whatIf": {
+    "title": "Patch CVE-2025-44102 & Enforce IMDSv2",
+    "description": "Eliminate the chokepoint vulnerability on pod-payments-api-03 and recompute internet-to-Crown-Jewel reachability.",
+    "affectedNodeIds": [
+      "cve_44102",
+      "ci_api",
+      "id_svc",
+      "pol_wildcard",
+      "id_admin",
+      "cs_vault"
+    ],
+    "metricDelta": "100% of internet-to-Card-Vault attack paths severed (1 -> 0 paths)"
+  },
+  "gds": {
+    "algorithm": "Betweenness Chokepoint + Dijkstra Attack Cost (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "CVE-2025-44102 + Policy S3-KMS-ReadWildcard carry 98% of all Crown Jewel attack flow",
+      "Patching 1 CVE severs the entire toxic chain without touching legacy HR workloads",
+      "CVE-2024-11902 (CVSS 4.3) has zero reachability to Tier-0 assets \u2014 safe to deprioritize"
+    ]
+  }
+}

@@ -1,0 +1,500 @@
+{
+  "useCase": {
+    "id": "deviation-root-cause",
+    "number": 25,
+    "title": "Deviation Root Cause & CAPA",
+    "industry": "life-sciences",
+    "subDomain": "Quality",
+    "database": "lifesci_cq",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "unified-quality-graph",
+      "recall-traceability"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/deviation-root-cause/",
+    "labels": [
+      "Deviation",
+      "Batch",
+      "Equipment",
+      "RootCause",
+      "CAPA"
+    ],
+    "relationships": [
+      "AFFECTS",
+      true,
+      "CAUSED_BY",
+      "RESOLVED_BY"
+    ],
+    "narrative": {
+      "tagline": "Prove whether a CAPA actually stopped recurring plant deviations.",
+      "hook": "Three deviations across two plants look unrelated in LIMS tickets\u2014yet all trace to the same sterilizer valve model and a failed CAPA.",
+      "discoveryPrompt": "Trace Systemic CAPA Pattern",
+      "ahaMoment": "Shared equipment and root-cause traversal reveals systemic recurrence patterns hidden across isolated quality tickets.",
+      "businessTakeaway": "Cuts FDA deviation investigation cycles and prevents repeat GMP audit findings.",
+      "kpiValue": "3 plants",
+      "kpiLabel": "1 Shared Root Cause"
+    },
+    "cypherQuery": "MATCH p = (d:Deviation)-[:ON]->(eq:Equipment)<-[:ON]-(d2:Deviation),\n      p2 = (d)-[:CAUSED_BY]->(rc:RootCause)<-[:RESOLVED_BY]-(ca:CAPA)\nRETURN p, p2 LIMIT 25\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 3100,
+      "sqlQuery": "SELECT d1.id, d2.id, rc.name FROM deviations d1 JOIN deviations d2 ON d1.equip_id = d2.equip_id\nJOIN root_causes rc ON d1.rc_id = rc.id JOIN capas c ON c.rc_id = rc.id;\n"
+    }
+  },
+  "rootId": "deviation-root-cause_root",
+  "nodes": [
+    {
+      "id": "deviation-root-cause_root",
+      "label": "Deviation",
+      "title": "Deviation Root Cause & CAPA Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "deviation-root-cause",
+        "database": "lifesci_cq",
+        "subDomain": "Quality",
+        "pillars": "V, E, M",
+        "kpi": "3 plants 1 Shared Root Cause"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "deviation-root-cause_n1",
+      "label": "Batch",
+      "title": "Batch #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 797.8,
+      "y": 390.0
+    },
+    {
+      "id": "deviation-root-cause_n2",
+      "label": "Equipment",
+      "title": "Equipment #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 482.4,
+      "y": 463.1
+    },
+    {
+      "id": "deviation-root-cause_n3",
+      "label": "RootCause",
+      "title": "RootCause #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 322.2,
+      "y": 290.0
+    },
+    {
+      "id": "deviation-root-cause_n4",
+      "label": "CAPA",
+      "title": "CAPA #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 637.6,
+      "y": 216.9
+    },
+    {
+      "id": "deviation-root-cause_n5",
+      "label": "Deviation",
+      "title": "Deviation #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 825.8,
+      "y": 488.6
+    },
+    {
+      "id": "deviation-root-cause_n6",
+      "label": "Batch",
+      "title": "Batch #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 414.3,
+      "y": 512.0
+    },
+    {
+      "id": "deviation-root-cause_n7",
+      "label": "Equipment",
+      "title": "Equipment #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 193.7,
+      "y": 310.0
+    },
+    {
+      "id": "deviation-root-cause_n8",
+      "label": "RootCause",
+      "title": "RootCause #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 502.8,
+      "y": 151.4
+    },
+    {
+      "id": "deviation-root-cause_n9",
+      "label": "CAPA",
+      "title": "CAPA #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 886.8,
+      "y": 239.9
+    },
+    {
+      "id": "deviation-root-cause_n10",
+      "label": "Deviation",
+      "title": "Deviation #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 741.3,
+      "y": 600.9
+    },
+    {
+      "id": "deviation-root-cause_n11",
+      "label": "Batch",
+      "title": "Batch #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 128.2,
+      "y": 304.3
+    },
+    {
+      "id": "deviation-root-cause_n12",
+      "label": "Equipment",
+      "title": "Equipment #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 860.6,
+      "y": 118.9
+    }
+  ],
+  "edges": [
+    {
+      "id": "deviation-root-cause_e0",
+      "source": "deviation-root-cause_root",
+      "target": "deviation-root-cause_n1",
+      "type": "AFFECTS",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e1",
+      "source": "deviation-root-cause_root",
+      "target": "deviation-root-cause_n2",
+      "type": true,
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e2",
+      "source": "deviation-root-cause_root",
+      "target": "deviation-root-cause_n3",
+      "type": "CAUSED_BY",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e3",
+      "source": "deviation-root-cause_root",
+      "target": "deviation-root-cause_n4",
+      "type": "RESOLVED_BY",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e4",
+      "source": "deviation-root-cause_n1",
+      "target": "deviation-root-cause_n5",
+      "type": "AFFECTS",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e5",
+      "source": "deviation-root-cause_n2",
+      "target": "deviation-root-cause_n6",
+      "type": true,
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e6",
+      "source": "deviation-root-cause_n3",
+      "target": "deviation-root-cause_n7",
+      "type": "CAUSED_BY",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e7",
+      "source": "deviation-root-cause_n4",
+      "target": "deviation-root-cause_n8",
+      "type": "RESOLVED_BY",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e8",
+      "source": "deviation-root-cause_n2",
+      "target": "deviation-root-cause_n9",
+      "type": "AFFECTS",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e9",
+      "source": "deviation-root-cause_n5",
+      "target": "deviation-root-cause_n10",
+      "type": true,
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e10",
+      "source": "deviation-root-cause_n7",
+      "target": "deviation-root-cause_n11",
+      "type": "CAUSED_BY",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e11",
+      "source": "deviation-root-cause_n8",
+      "target": "deviation-root-cause_n12",
+      "type": "RESOLVED_BY",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e12",
+      "source": "deviation-root-cause_n6",
+      "target": "deviation-root-cause_n7",
+      "type": "AFFECTS",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "deviation-root-cause_e13",
+      "source": "deviation-root-cause_n9",
+      "target": "deviation-root-cause_n11",
+      "type": true,
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "deviation-root-cause_root",
+    "deviation-root-cause_n3",
+    "deviation-root-cause_n7",
+    "deviation-root-cause_n11"
+  ],
+  "explainabilitySummary": "Shared equipment and root-cause traversal reveals systemic recurrence patterns hidden across isolated quality tickets.",
+  "telemetry": {
+    "dbHits": 154,
+    "rows": 13,
+    "elapsedMs": 8.4,
+    "sqlJoins": 5,
+    "sqlMs": 3100,
+    "sqlDbHits": 1054000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `lifesci_cq` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Batch #11)",
+    "description": "Preview impact propagation across the Deviation Root Cause & CAPA graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "deviation-root-cause_n3",
+      "deviation-root-cause_n7",
+      "deviation-root-cause_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Batch #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `lifesci_cq`"
+    ]
+  }
+}

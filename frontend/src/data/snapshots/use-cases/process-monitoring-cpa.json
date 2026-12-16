@@ -1,0 +1,529 @@
+{
+  "useCase": {
+    "id": "process-monitoring-cpa",
+    "number": 31,
+    "title": "Process Monitoring & Critical Path Analysis (CPA)",
+    "industry": "manufacturing",
+    "subDomain": "Production Planning & Optimization",
+    "database": "manufacturing",
+    "isFlagship": true,
+    "writeMode": "what_if_parameterized",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "dagLongestPath"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "engineering-traceability",
+      "it-service-graph",
+      "ev-route-planning"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/production-planning-and-optimization/process-monitoring-and-cpa/",
+    "labels": [
+      "Process",
+      "KickOff",
+      "Job",
+      "Start",
+      "End",
+      "Machine"
+    ],
+    "relationships": [
+      "DEPENDS_ON",
+      "RUNS_ON",
+      "STARTS",
+      "ENDS",
+      "TIME",
+      "WAITS"
+    ],
+    "whatIfScenario": {
+      "id": "machine-delay",
+      "label": "What-If: CNC Mill M2 Slips +4h",
+      "description": "Injects a parameterized +4h delay on Machine M2 without mutating AuraDB\u2014recalculating the shifted Critical Path live.",
+      "paramKey": "delayJobId",
+      "paramValue": "JOB-MILL-02"
+    },
+    "narrative": {
+      "tagline": "Pinpoint shop-floor bottlenecks live with serverless DAG Longest Path.",
+      "hook": "Twenty parallel machining and assembly jobs feed one final turbine delivery\u2014which exact chain has zero slack, and what happens if CNC Mill M2 slips by 4 hours?",
+      "discoveryPrompt": "Ignite Critical Path (DAG Longest Path)",
+      "ahaMoment": "Serverless gds.dag.longestPath lights up the zero-slack Critical Path in solar gold\u2014and toggling the +4h Machine Delay what-if shifts the bottleneck live with zero DB writes!",
+      "businessTakeaway": "Focuses plant floor intervention exclusively on true critical-path bottlenecks instead of non-critical slack jobs.",
+      "kpiValue": "42.5 hrs",
+      "kpiLabel": "Critical Path (0 Slack)"
+    },
+    "cypherQuery": "MATCH p = (ko:KickOff)-[:TIME|DEPENDS_ON*1..8]->(j:Job)-[:RUNS_ON]->(m:Machine)\nWHERE j.onCriticalPath = true\nRETURN p, j.id AS job, j.durationHours AS duration, m.name AS machine\n",
+    "gdsQuery": "gds.dag.longest_path.stream(G, relationship_weight_property=\"duration\")\n",
+    "sqlContrast": {
+      "joinCount": 8,
+      "estimatedSqlMs": 12400,
+      "sqlQuery": "WITH RECURSIVE dag_paths AS (\n  SELECT job_id, duration, duration AS total_dur FROM jobs WHERE is_start = true\n  UNION ALL SELECT e.to_job, j.duration, d.total_dur + j.duration\n  FROM dag_paths d JOIN job_deps e ON d.job_id = e.from_job JOIN jobs j ON j.id = e.to_job\n) SELECT * FROM dag_paths ORDER BY total_dur DESC LIMIT 1;\n"
+    }
+  },
+  "rootId": "st_start",
+  "nodes": [
+    {
+      "id": "st_start",
+      "label": "Operation",
+      "title": "OP-010 Battery Cell Receiving",
+      "role": "root",
+      "risk": 0.3,
+      "community": 0,
+      "centrality": 0.74,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 4.0,
+        "slackHrs": 0.0,
+        "station": "Bay A1"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "st_celltest",
+      "label": "Operation",
+      "title": "OP-020 Cell Impedance Grading",
+      "role": "entity",
+      "risk": 0.45,
+      "community": 0,
+      "centrality": 0.81,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 6.5,
+        "slackHrs": 0.0,
+        "station": "Lab B2"
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2
+    },
+    {
+      "id": "st_module",
+      "label": "Operation",
+      "title": "OP-030 Module Laser Welding",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 1,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 9.0,
+        "slackHrs": 0.0,
+        "station": "Robot Cell W4",
+        "oee": "78%"
+      },
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4
+    },
+    {
+      "id": "st_bms",
+      "label": "Operation",
+      "title": "OP-040 BMS Firmware Flash & Thermal",
+      "role": "entity",
+      "risk": 0.68,
+      "community": 1,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 5.5,
+        "slackHrs": 0.0,
+        "station": "Bench T1"
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8
+    },
+    {
+      "id": "st_pack",
+      "label": "Operation",
+      "title": "OP-050 Pack Enclosure & Leak Test",
+      "role": "entity",
+      "risk": 0.61,
+      "community": 1,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 7.0,
+        "slackHrs": 0.0,
+        "station": "Line P2"
+      },
+      "hop": 3,
+      "x": 655.0,
+      "y": 510.8
+    },
+    {
+      "id": "st_eol",
+      "label": "Operation",
+      "title": "OP-060 End-of-Line HV Certification",
+      "role": "entity",
+      "risk": 0.52,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 4.0,
+        "slackHrs": 0.0,
+        "station": "Bay Z9",
+        "totalCritHrs": 36.0
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2
+    },
+    {
+      "id": "st_tray",
+      "label": "Operation",
+      "title": "OP-022 Aluminum Tray CNC Milling",
+      "role": "entity",
+      "risk": 0.2,
+      "community": 2,
+      "centrality": 0.44,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 5.0,
+        "slackHrs": 4.5,
+        "station": "CNC-07"
+      },
+      "hop": 1,
+      "x": 668.6,
+      "y": 426.5
+    },
+    {
+      "id": "st_cool",
+      "label": "Operation",
+      "title": "OP-032 Cooling Plate Brazing",
+      "role": "entity",
+      "risk": 0.26,
+      "community": 2,
+      "centrality": 0.49,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 6.0,
+        "slackHrs": 4.5,
+        "station": "Furnace F2"
+      },
+      "hop": 2,
+      "x": 611.0,
+      "y": 480.0
+    },
+    {
+      "id": "st_harness",
+      "label": "Operation",
+      "title": "OP-035 HV Wiring Harness Prep",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 2,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "durationHrs": 3.5,
+        "slackHrs": 6.0,
+        "station": "Sub-Asm H1"
+      },
+      "hop": 2,
+      "x": 297.2,
+      "y": 290.3
+    },
+    {
+      "id": "sup_cathode",
+      "label": "Supplier",
+      "title": "KoreaCell Dynamics (Tier-1)",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.72,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "leadTimeDays": 12,
+        "onTimePct": "84%",
+        "delayRisk": "High"
+      },
+      "hop": 1,
+      "x": 354.7,
+      "y": 352.3
+    },
+    {
+      "id": "sup_laser",
+      "label": "Supplier",
+      "title": "OptiWeld Optics GmbH",
+      "role": "alert",
+      "risk": 0.85,
+      "community": 1,
+      "centrality": 0.67,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "part": "Collimator Lens",
+        "sparesOnHand": 1
+      },
+      "hop": 3,
+      "x": 230.0,
+      "y": 401.2
+    },
+    {
+      "id": "ord_oem",
+      "label": "Order",
+      "title": "OEM Delivery #ORD-8820 (240 Packs)",
+      "role": "alert",
+      "risk": 0.82,
+      "community": 1,
+      "centrality": 0.79,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "slaDeadline": "2026-12-20",
+        "penaltyPerDay": "$85,000"
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9
+    },
+    {
+      "id": "sensor_w4",
+      "label": "IoTSensor",
+      "title": "Thermal Cam W4-IR02",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.63,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "tempC": 81.4,
+        "thresholdC": 75.0,
+        "status": "Warning"
+      },
+      "hop": 3,
+      "x": 465.0,
+      "y": 169.2
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "st_start",
+      "target": "st_celltest",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 4.0
+      },
+      "onCriticalPath": true,
+      "weight": 4.0
+    },
+    {
+      "id": "e2",
+      "source": "st_celltest",
+      "target": "st_module",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 6.5
+      },
+      "onCriticalPath": true,
+      "weight": 6.5
+    },
+    {
+      "id": "e3",
+      "source": "st_module",
+      "target": "st_bms",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 9.0
+      },
+      "onCriticalPath": true,
+      "weight": 9.0
+    },
+    {
+      "id": "e4",
+      "source": "st_bms",
+      "target": "st_pack",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 5.5
+      },
+      "onCriticalPath": true,
+      "weight": 5.5
+    },
+    {
+      "id": "e5",
+      "source": "st_pack",
+      "target": "st_eol",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 7.0
+      },
+      "onCriticalPath": true,
+      "weight": 7.0
+    },
+    {
+      "id": "e6",
+      "source": "st_eol",
+      "target": "ord_oem",
+      "type": "FULFILLS",
+      "properties": {
+        "hours": 4.0
+      },
+      "onCriticalPath": true,
+      "weight": 4.0
+    },
+    {
+      "id": "e7",
+      "source": "st_start",
+      "target": "st_tray",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 4.0
+      },
+      "onCriticalPath": false,
+      "weight": 4.0
+    },
+    {
+      "id": "e8",
+      "source": "st_tray",
+      "target": "st_cool",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 5.0
+      },
+      "onCriticalPath": false,
+      "weight": 5.0
+    },
+    {
+      "id": "e9",
+      "source": "st_cool",
+      "target": "st_pack",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 6.0
+      },
+      "onCriticalPath": false,
+      "weight": 6.0
+    },
+    {
+      "id": "e10",
+      "source": "st_celltest",
+      "target": "st_harness",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 3.5
+      },
+      "onCriticalPath": false,
+      "weight": 3.5
+    },
+    {
+      "id": "e11",
+      "source": "st_harness",
+      "target": "st_bms",
+      "type": "PRECEDES",
+      "properties": {
+        "hours": 3.5
+      },
+      "onCriticalPath": false,
+      "weight": 3.5
+    },
+    {
+      "id": "e12",
+      "source": "sup_cathode",
+      "target": "st_start",
+      "type": "SUPPLIES",
+      "properties": {
+        "bufferHrs": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e13",
+      "source": "sup_laser",
+      "target": "st_module",
+      "type": "MAINTAINS",
+      "properties": {
+        "spares": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e14",
+      "source": "sensor_w4",
+      "target": "st_module",
+      "type": "MONITORS",
+      "properties": {
+        "alert": "Overtemp"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "st_start",
+    "st_celltest",
+    "st_module",
+    "st_bms",
+    "st_pack",
+    "st_eol",
+    "ord_oem"
+  ],
+  "explainabilitySummary": "DAG Longest Path identifies a zero-slack 36.0h Critical Path running straight through OP-030 Module Laser Welding (currently flagging an 81.4C thermal warning), while Aluminum Tray Milling has 4.5h of spare float.",
+  "telemetry": {
+    "dbHits": 112,
+    "rows": 13,
+    "elapsedMs": 6.4,
+    "sqlJoins": 6,
+    "sqlMs": 2610,
+    "sqlDbHits": 890000
+  },
+  "personas": {
+    "plant_director": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Plant Director view: full SLA penalty ($85k/day), OEE, and live IoT telemetry."
+    },
+    "line_supervisor": {
+      "redactedProperties": {
+        "ord_oem": [
+          "penaltyPerDay"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Line Supervisor view: commercial SLA penalties redacted while critical-path slack and IoT warnings stay live."
+    }
+  },
+  "whatIf": {
+    "title": "Simulate +6h Delay on OP-030 Laser Welding (Rollback-Safe)",
+    "description": "Compute real-time Critical Path slip via parameterized Cypher (zero DB writes) when Robot Cell W4 requires an emergency lens swap.",
+    "affectedNodeIds": [
+      "st_module",
+      "st_bms",
+      "st_pack",
+      "st_eol",
+      "ord_oem",
+      "sensor_w4"
+    ],
+    "metricDelta": "Critical path slips 36.0h -> 42.0h \u00b7 $85,000 OEM SLA penalty triggered"
+  },
+  "gds": {
+    "algorithm": "DAG Longest Path (Critical Path Analysis \u2014 AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Critical Path spans 6 zero-slack operations totaling 36.0 hours",
+      "OP-030 Module Laser Welding has the highest bottleneck score (0.97) with only 1 spare optic",
+      "Parallel branch OP-022 -> OP-032 holds 4.5h float and can absorb minor delays"
+    ]
+  }
+}

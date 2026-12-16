@@ -1,0 +1,506 @@
+{
+  "useCase": {
+    "id": "publication-intelligence",
+    "number": 18,
+    "title": "Publication Intelligence",
+    "industry": "life-sciences",
+    "subDomain": "Competitive Intelligence",
+    "database": "lifesci_rd",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "pageRank"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "pipeline-intelligence",
+      "patent-intelligence",
+      "single-omics"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/publication-intelligence/",
+    "labels": [
+      "Publication",
+      "Author",
+      "Institution",
+      "Gene",
+      "Disease",
+      "SNP"
+    ],
+    "relationships": [
+      "HAS_AUTHOR",
+      "AFFILIATED_WITH",
+      "MENTIONS",
+      "MENTIONS_VARIANT",
+      "CITES"
+    ],
+    "narrative": {
+      "tagline": "Detect emerging research breakthroughs years before clinical trials start.",
+      "hook": "Which Key Opinion Leaders and academic labs are quietly converging on a novel SNP variant linked to autoimmune resistance?",
+      "discoveryPrompt": "Traverse Citation & KOL Network",
+      "ahaMoment": "Citation + co-authorship + ClinVar SNP hops surface rising KOL clusters years before patent filings become public.",
+      "businessTakeaway": "Gives medical affairs and BD teams an early-mover advantage in KOL engagement and licensing.",
+      "kpiValue": "18 mos",
+      "kpiLabel": "Earlier Signal Lead"
+    },
+    "cypherQuery": "MATCH p = (a:Author)<-[:HAS_AUTHOR]-(pub:Publication)-[:MENTIONS|MENTIONS_VARIANT]->(bio)\nRETURN p LIMIT 30\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 3600,
+      "sqlQuery": "SELECT a.name, p.title FROM authors a JOIN pub_authors pa ON a.id = pa.author_id\nJOIN publications p ON p.id = pa.pub_id JOIN pub_mentions pm ON pm.pub_id = p.id;\n"
+    }
+  },
+  "rootId": "publication-intelligence_root",
+  "nodes": [
+    {
+      "id": "publication-intelligence_root",
+      "label": "Publication",
+      "title": "Publication Intelligence Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "publication-intelligence",
+        "database": "lifesci_rd",
+        "subDomain": "Competitive Intelligence",
+        "pillars": "V, E, M, G",
+        "kpi": "18 mos Earlier Signal Lead"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "publication-intelligence_n1",
+      "label": "Author",
+      "title": "Author #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 797.8,
+      "y": 390.0
+    },
+    {
+      "id": "publication-intelligence_n2",
+      "label": "Institution",
+      "title": "Institution #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 482.4,
+      "y": 463.1
+    },
+    {
+      "id": "publication-intelligence_n3",
+      "label": "Gene",
+      "title": "Gene #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 322.2,
+      "y": 290.0
+    },
+    {
+      "id": "publication-intelligence_n4",
+      "label": "Disease",
+      "title": "Disease #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 637.6,
+      "y": 216.9
+    },
+    {
+      "id": "publication-intelligence_n5",
+      "label": "SNP",
+      "title": "SNP #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 825.8,
+      "y": 488.6
+    },
+    {
+      "id": "publication-intelligence_n6",
+      "label": "Publication",
+      "title": "Publication #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 414.3,
+      "y": 512.0
+    },
+    {
+      "id": "publication-intelligence_n7",
+      "label": "Author",
+      "title": "Author #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 193.7,
+      "y": 310.0
+    },
+    {
+      "id": "publication-intelligence_n8",
+      "label": "Institution",
+      "title": "Institution #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 502.8,
+      "y": 151.4
+    },
+    {
+      "id": "publication-intelligence_n9",
+      "label": "Gene",
+      "title": "Gene #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 886.8,
+      "y": 239.9
+    },
+    {
+      "id": "publication-intelligence_n10",
+      "label": "Disease",
+      "title": "Disease #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 741.3,
+      "y": 600.9
+    },
+    {
+      "id": "publication-intelligence_n11",
+      "label": "SNP",
+      "title": "SNP #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 128.2,
+      "y": 304.3
+    },
+    {
+      "id": "publication-intelligence_n12",
+      "label": "Publication",
+      "title": "Publication #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 860.6,
+      "y": 118.9
+    }
+  ],
+  "edges": [
+    {
+      "id": "publication-intelligence_e0",
+      "source": "publication-intelligence_root",
+      "target": "publication-intelligence_n1",
+      "type": "HAS_AUTHOR",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e1",
+      "source": "publication-intelligence_root",
+      "target": "publication-intelligence_n2",
+      "type": "AFFILIATED_WITH",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e2",
+      "source": "publication-intelligence_root",
+      "target": "publication-intelligence_n3",
+      "type": "MENTIONS",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e3",
+      "source": "publication-intelligence_root",
+      "target": "publication-intelligence_n4",
+      "type": "MENTIONS_VARIANT",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e4",
+      "source": "publication-intelligence_n1",
+      "target": "publication-intelligence_n5",
+      "type": "CITES",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e5",
+      "source": "publication-intelligence_n2",
+      "target": "publication-intelligence_n6",
+      "type": "HAS_AUTHOR",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e6",
+      "source": "publication-intelligence_n3",
+      "target": "publication-intelligence_n7",
+      "type": "AFFILIATED_WITH",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e7",
+      "source": "publication-intelligence_n4",
+      "target": "publication-intelligence_n8",
+      "type": "MENTIONS",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e8",
+      "source": "publication-intelligence_n2",
+      "target": "publication-intelligence_n9",
+      "type": "MENTIONS_VARIANT",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e9",
+      "source": "publication-intelligence_n5",
+      "target": "publication-intelligence_n10",
+      "type": "CITES",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e10",
+      "source": "publication-intelligence_n7",
+      "target": "publication-intelligence_n11",
+      "type": "HAS_AUTHOR",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e11",
+      "source": "publication-intelligence_n8",
+      "target": "publication-intelligence_n12",
+      "type": "AFFILIATED_WITH",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e12",
+      "source": "publication-intelligence_n6",
+      "target": "publication-intelligence_n7",
+      "type": "MENTIONS",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "publication-intelligence_e13",
+      "source": "publication-intelligence_n9",
+      "target": "publication-intelligence_n11",
+      "type": "MENTIONS_VARIANT",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "publication-intelligence_root",
+    "publication-intelligence_n3",
+    "publication-intelligence_n7",
+    "publication-intelligence_n11"
+  ],
+  "explainabilitySummary": "Citation + co-authorship + ClinVar SNP hops surface rising KOL clusters years before patent filings become public.",
+  "telemetry": {
+    "dbHits": 166,
+    "rows": 13,
+    "elapsedMs": 6.6,
+    "sqlJoins": 5,
+    "sqlMs": 3600,
+    "sqlDbHits": 1224000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `lifesci_rd` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (SNP #11)",
+    "description": "Preview impact propagation across the Publication Intelligence graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "publication-intelligence_n3",
+      "publication-intelligence_n7",
+      "publication-intelligence_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "pageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "SNP #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `lifesci_rd`"
+    ]
+  }
+}

@@ -1,0 +1,501 @@
+{
+  "useCase": {
+    "id": "drug-safety",
+    "number": 20,
+    "title": "Drug Safety (FAERS)",
+    "industry": "life-sciences",
+    "subDomain": "Medical Care",
+    "database": "lifesci_cq",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "patient-journey",
+      "unified-quality-graph"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/medical-care/drug-safety/",
+    "labels": [
+      "Case",
+      "Drug",
+      "MedDraTerm",
+      "Outcome",
+      "Manufacturer"
+    ],
+    "relationships": [
+      "PRIMARY_SUSPECT_DRUG",
+      "CONCOMITANT_DRUG",
+      "HAS_REACTION",
+      "HAS_OUTCOME",
+      "REPORTED_BY"
+    ],
+    "narrative": {
+      "tagline": "Surface polypharmacy adverse-event signals across FDA FAERS reports.",
+      "hook": "Two individually safe drugs trigger severe adverse reactions whenever co-prescribed\u2014can pharmacovigilance teams see the interaction cluster immediately?",
+      "discoveryPrompt": "Detect Polypharmacy Signal",
+      "ahaMoment": "Multi-drug Case -> Reaction -> Outcome graph paths isolate co-administration risk signals hidden in flat adverse-event tables.",
+      "businessTakeaway": "Speeds up FDA pharmacovigilance safety reviews and patient warning interventions.",
+      "kpiValue": "3.4x",
+      "kpiLabel": "Co-Drug Signal Ratio"
+    },
+    "cypherQuery": "MATCH p = (d1:Drug)<-[:PRIMARY_SUSPECT_DRUG]-(c:Case)-[:CONCOMITANT_DRUG]->(d2:Drug),\n      p2 = (c)-[:HAS_REACTION]->(r:MedDraTerm)\nRETURN p, p2 LIMIT 25\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 4900,
+      "sqlQuery": "SELECT d1.name, d2.name, r.term, COUNT(*) FROM cases c\nJOIN case_drugs cd1 ON c.id = cd1.case_id AND cd1.role = 'PS'\nJOIN case_drugs cd2 ON c.id = cd2.case_id AND cd2.role = 'C'\nJOIN case_reactions cr ON c.id = cr.case_id GROUP BY 1,2,3;\n"
+    }
+  },
+  "rootId": "drug-safety_root",
+  "nodes": [
+    {
+      "id": "drug-safety_root",
+      "label": "Case",
+      "title": "Drug Safety (FAERS) Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "drug-safety",
+        "database": "lifesci_cq",
+        "subDomain": "Medical Care",
+        "pillars": "V, E, M",
+        "kpi": "3.4x Co-Drug Signal Ratio"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "drug-safety_n1",
+      "label": "Drug",
+      "title": "Drug #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 793.1,
+      "y": 283.0
+    },
+    {
+      "id": "drug-safety_n2",
+      "label": "MedDraTerm",
+      "title": "MedDraTerm #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 648.5,
+      "y": 460.6
+    },
+    {
+      "id": "drug-safety_n3",
+      "label": "Outcome",
+      "title": "Outcome #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 326.9,
+      "y": 397.0
+    },
+    {
+      "id": "drug-safety_n4",
+      "label": "Manufacturer",
+      "title": "Manufacturer #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 471.5,
+      "y": 219.4
+    },
+    {
+      "id": "drug-safety_n5",
+      "label": "Case",
+      "title": "Case #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 929.9,
+      "y": 344.1
+    },
+    {
+      "id": "drug-safety_n6",
+      "label": "Drug",
+      "title": "Drug #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 656.4,
+      "y": 523.2
+    },
+    {
+      "id": "drug-safety_n7",
+      "label": "MedDraTerm",
+      "title": "MedDraTerm #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 256.6,
+      "y": 462.2
+    },
+    {
+      "id": "drug-safety_n8",
+      "label": "Outcome",
+      "title": "Outcome #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 295.6,
+      "y": 224.5
+    },
+    {
+      "id": "drug-safety_n9",
+      "label": "Manufacturer",
+      "title": "Manufacturer #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 681.0,
+      "y": 138.1
+    },
+    {
+      "id": "drug-safety_n10",
+      "label": "Case",
+      "title": "Case #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 1000.6,
+      "y": 459.5
+    },
+    {
+      "id": "drug-safety_n11",
+      "label": "Drug",
+      "title": "Drug #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 201.9,
+      "y": 483.9
+    },
+    {
+      "id": "drug-safety_n12",
+      "label": "MedDraTerm",
+      "title": "MedDraTerm #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Medical Care",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 519.0,
+      "y": 59.9
+    }
+  ],
+  "edges": [
+    {
+      "id": "drug-safety_e0",
+      "source": "drug-safety_root",
+      "target": "drug-safety_n1",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e1",
+      "source": "drug-safety_root",
+      "target": "drug-safety_n2",
+      "type": "CONCOMITANT_DRUG",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e2",
+      "source": "drug-safety_root",
+      "target": "drug-safety_n3",
+      "type": "HAS_REACTION",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e3",
+      "source": "drug-safety_root",
+      "target": "drug-safety_n4",
+      "type": "HAS_OUTCOME",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e4",
+      "source": "drug-safety_n1",
+      "target": "drug-safety_n5",
+      "type": "REPORTED_BY",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e5",
+      "source": "drug-safety_n2",
+      "target": "drug-safety_n6",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e6",
+      "source": "drug-safety_n3",
+      "target": "drug-safety_n7",
+      "type": "CONCOMITANT_DRUG",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e7",
+      "source": "drug-safety_n4",
+      "target": "drug-safety_n8",
+      "type": "HAS_REACTION",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e8",
+      "source": "drug-safety_n2",
+      "target": "drug-safety_n9",
+      "type": "HAS_OUTCOME",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e9",
+      "source": "drug-safety_n5",
+      "target": "drug-safety_n10",
+      "type": "REPORTED_BY",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e10",
+      "source": "drug-safety_n7",
+      "target": "drug-safety_n11",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e11",
+      "source": "drug-safety_n8",
+      "target": "drug-safety_n12",
+      "type": "CONCOMITANT_DRUG",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e12",
+      "source": "drug-safety_n6",
+      "target": "drug-safety_n7",
+      "type": "HAS_REACTION",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "drug-safety_e13",
+      "source": "drug-safety_n9",
+      "target": "drug-safety_n11",
+      "type": "HAS_OUTCOME",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "drug-safety_root",
+    "drug-safety_n3",
+    "drug-safety_n7",
+    "drug-safety_n11"
+  ],
+  "explainabilitySummary": "Multi-drug Case -> Reaction -> Outcome graph paths isolate co-administration risk signals hidden in flat adverse-event tables.",
+  "telemetry": {
+    "dbHits": 127,
+    "rows": 13,
+    "elapsedMs": 7.2,
+    "sqlJoins": 5,
+    "sqlMs": 4900,
+    "sqlDbHits": 1666000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `lifesci_cq` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Drug #11)",
+    "description": "Preview impact propagation across the Drug Safety (FAERS) graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "drug-safety_n3",
+      "drug-safety_n7",
+      "drug-safety_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Drug #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `lifesci_cq`"
+    ]
+  }
+}

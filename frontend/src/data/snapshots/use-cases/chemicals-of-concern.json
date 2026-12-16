@@ -1,0 +1,502 @@
+{
+  "useCase": {
+    "id": "chemicals-of-concern",
+    "number": 24,
+    "title": "Finding Chemicals of Concern",
+    "industry": "life-sciences",
+    "subDomain": "Quality",
+    "database": "lifesci_cq",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "unified-quality-graph",
+      "recall-traceability",
+      "configurable-bom"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/chemicals-of-concern/",
+    "labels": [
+      "Chemical",
+      "Synonym",
+      "Material",
+      "Product",
+      "Site"
+    ],
+    "relationships": [
+      "ALIAS_OF",
+      "CONTAINED_IN",
+      "COMPONENT_OF",
+      "USED_IN",
+      "MADE_AT"
+    ],
+    "narrative": {
+      "tagline": "Find every SKU containing a newly banned PFAS substance under any alias.",
+      "hook": "A regulator restricts a chemical at 9 AM\u2014which finished products across 4 supplier tiers contain it under a trade synonym?",
+      "discoveryPrompt": "Explode Chemical-to-SKU Lineage",
+      "ahaMoment": "Synonym resolution + recursive :COMPONENT_OF* explosion pinpoints every impacted product and plant in 2 ms.",
+      "businessTakeaway": "Turns multi-week regulatory compliance scrambles into instant, defensible ingredient traceability.",
+      "kpiValue": "4 tiers",
+      "kpiLabel": "Exploded in 2.1 ms"
+    },
+    "cypherQuery": "MATCH p = (syn:Synonym)-[:ALIAS_OF]->(ch:Chemical)-[:CONTAINED_IN]->(:Material)-[:COMPONENT_OF*0..4]->(:Material)-[:USED_IN]->(prod:Product)-[:MADE_AT]->(s:Site)\nRETURN p LIMIT 30\n",
+    "sqlContrast": {
+      "joinCount": 7,
+      "estimatedSqlMs": 9500,
+      "sqlQuery": "WITH RECURSIVE bom AS (\n  SELECT mat_id, parent_mat_id FROM mat_bom\n  UNION ALL SELECT b.mat_id, m.parent_mat_id FROM bom b JOIN mat_bom m ON b.parent_mat_id = m.mat_id\n) SELECT * FROM synonyms JOIN chemicals ON ... JOIN bom ON ... JOIN products ON ...;\n"
+    }
+  },
+  "rootId": "chemicals-of-concern_root",
+  "nodes": [
+    {
+      "id": "chemicals-of-concern_root",
+      "label": "Chemical",
+      "title": "Finding Chemicals of Concern Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "chemicals-of-concern",
+        "database": "lifesci_cq",
+        "subDomain": "Quality",
+        "pillars": "V, E, M",
+        "kpi": "4 tiers Exploded in 2.1 ms"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "chemicals-of-concern_n1",
+      "label": "Synonym",
+      "title": "Synonym #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 810.2,
+      "y": 318.0
+    },
+    {
+      "id": "chemicals-of-concern_n2",
+      "label": "Material",
+      "title": "Material #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 594.1,
+      "y": 469.5
+    },
+    {
+      "id": "chemicals-of-concern_n3",
+      "label": "Product",
+      "title": "Product #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 309.8,
+      "y": 362.0
+    },
+    {
+      "id": "chemicals-of-concern_n4",
+      "label": "Site",
+      "title": "Site #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 525.9,
+      "y": 210.5
+    },
+    {
+      "id": "chemicals-of-concern_n5",
+      "label": "Chemical",
+      "title": "Chemical #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 916.6,
+      "y": 396.8
+    },
+    {
+      "id": "chemicals-of-concern_n6",
+      "label": "Synonym",
+      "title": "Synonym #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 574.9,
+      "y": 531.3
+    },
+    {
+      "id": "chemicals-of-concern_n7",
+      "label": "Material",
+      "title": "Material #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 213.7,
+      "y": 415.1
+    },
+    {
+      "id": "chemicals-of-concern_n8",
+      "label": "Product",
+      "title": "Product #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 353.3,
+      "y": 190.3
+    },
+    {
+      "id": "chemicals-of-concern_n9",
+      "label": "Site",
+      "title": "Site #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 763.8,
+      "y": 161.7
+    },
+    {
+      "id": "chemicals-of-concern_n10",
+      "label": "Chemical",
+      "title": "Chemical #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 935.7,
+      "y": 518.8
+    },
+    {
+      "id": "chemicals-of-concern_n11",
+      "label": "Synonym",
+      "title": "Synonym #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 151.4,
+      "y": 428.3
+    },
+    {
+      "id": "chemicals-of-concern_n12",
+      "label": "Material",
+      "title": "Material #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Quality",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 640.2,
+      "y": 62.7
+    }
+  ],
+  "edges": [
+    {
+      "id": "chemicals-of-concern_e0",
+      "source": "chemicals-of-concern_root",
+      "target": "chemicals-of-concern_n1",
+      "type": "ALIAS_OF",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e1",
+      "source": "chemicals-of-concern_root",
+      "target": "chemicals-of-concern_n2",
+      "type": "CONTAINED_IN",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e2",
+      "source": "chemicals-of-concern_root",
+      "target": "chemicals-of-concern_n3",
+      "type": "COMPONENT_OF",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e3",
+      "source": "chemicals-of-concern_root",
+      "target": "chemicals-of-concern_n4",
+      "type": "USED_IN",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e4",
+      "source": "chemicals-of-concern_n1",
+      "target": "chemicals-of-concern_n5",
+      "type": "MADE_AT",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e5",
+      "source": "chemicals-of-concern_n2",
+      "target": "chemicals-of-concern_n6",
+      "type": "ALIAS_OF",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e6",
+      "source": "chemicals-of-concern_n3",
+      "target": "chemicals-of-concern_n7",
+      "type": "CONTAINED_IN",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e7",
+      "source": "chemicals-of-concern_n4",
+      "target": "chemicals-of-concern_n8",
+      "type": "COMPONENT_OF",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e8",
+      "source": "chemicals-of-concern_n2",
+      "target": "chemicals-of-concern_n9",
+      "type": "USED_IN",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e9",
+      "source": "chemicals-of-concern_n5",
+      "target": "chemicals-of-concern_n10",
+      "type": "MADE_AT",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e10",
+      "source": "chemicals-of-concern_n7",
+      "target": "chemicals-of-concern_n11",
+      "type": "ALIAS_OF",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e11",
+      "source": "chemicals-of-concern_n8",
+      "target": "chemicals-of-concern_n12",
+      "type": "CONTAINED_IN",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e12",
+      "source": "chemicals-of-concern_n6",
+      "target": "chemicals-of-concern_n7",
+      "type": "COMPONENT_OF",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "chemicals-of-concern_e13",
+      "source": "chemicals-of-concern_n9",
+      "target": "chemicals-of-concern_n11",
+      "type": "USED_IN",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "chemicals-of-concern_root",
+    "chemicals-of-concern_n3",
+    "chemicals-of-concern_n7",
+    "chemicals-of-concern_n11"
+  ],
+  "explainabilitySummary": "Synonym resolution + recursive :COMPONENT_OF* explosion pinpoints every impacted product and plant in 2 ms.",
+  "telemetry": {
+    "dbHits": 154,
+    "rows": 13,
+    "elapsedMs": 8.4,
+    "sqlJoins": 7,
+    "sqlMs": 9500,
+    "sqlDbHits": 3230000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `lifesci_cq` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Synonym #11)",
+    "description": "Preview impact propagation across the Finding Chemicals of Concern graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "chemicals-of-concern_n3",
+      "chemicals-of-concern_n7",
+      "chemicals-of-concern_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Synonym #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `lifesci_cq`"
+    ]
+  }
+}

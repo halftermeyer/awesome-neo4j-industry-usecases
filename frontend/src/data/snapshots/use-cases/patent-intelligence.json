@@ -1,0 +1,504 @@
+{
+  "useCase": {
+    "id": "patent-intelligence",
+    "number": 19,
+    "title": "Patent Intelligence",
+    "industry": "life-sciences",
+    "subDomain": "Competitive Intelligence",
+    "database": "lifesci_rd",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "pipeline-intelligence",
+      "publication-intelligence"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/patent-intelligence/",
+    "labels": [
+      "Patent",
+      "Family",
+      "Owner",
+      "Claim",
+      "Target",
+      "Mechanism",
+      "Disease"
+    ],
+    "relationships": [
+      "BELONGS_TO",
+      "HAS_OWNER",
+      "HAS_CLAIM",
+      "HAS_SUBCLAIM",
+      "MENTIONS_TARGET",
+      "CITES"
+    ],
+    "narrative": {
+      "tagline": "Navigate recursive patent claim trees and freedom-to-operate citations.",
+      "hook": "Does a competitor's nested dependent claim tree block our new mRNA delivery mechanism?",
+      "discoveryPrompt": "Trace Claim & Citation Lineage",
+      "ahaMoment": "Recursive :HAS_SUBCLAIM and :CITES traversals untangle complex freedom-to-operate blockers visually in milliseconds.",
+      "businessTakeaway": "Accelerates IP due diligence and reduces late-stage litigation surprises.",
+      "kpiValue": "5 tiers",
+      "kpiLabel": "Claim Tree Resolved"
+    },
+    "cypherQuery": "MATCH p = (pat:Patent)-[:HAS_CLAIM]->(:Claim)-[:HAS_SUBCLAIM*0..3]->(c:Claim)-[:MENTIONS_TARGET]->(t:Target)\nRETURN p LIMIT 25\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 3400,
+      "sqlQuery": "WITH RECURSIVE claim_tree AS (\n  SELECT id, parent_id FROM claims WHERE parent_id IS NULL\n  UNION ALL SELECT c.id, c.parent_id FROM claims c JOIN claim_tree ct ON c.parent_id = ct.id\n) SELECT * FROM claim_tree;\n"
+    }
+  },
+  "rootId": "patent-intelligence_root",
+  "nodes": [
+    {
+      "id": "patent-intelligence_root",
+      "label": "Patent",
+      "title": "Patent Intelligence Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "patent-intelligence",
+        "database": "lifesci_rd",
+        "subDomain": "Competitive Intelligence",
+        "pillars": "V, E, M",
+        "kpi": "5 tiers Claim Tree Resolved"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "patent-intelligence_n1",
+      "label": "Family",
+      "title": "Family #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 727.2,
+      "y": 449.7
+    },
+    {
+      "id": "patent-intelligence_n2",
+      "label": "Owner",
+      "title": "Owner #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 389.7,
+      "y": 426.5
+    },
+    {
+      "id": "patent-intelligence_n3",
+      "label": "Claim",
+      "title": "Claim #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 392.8,
+      "y": 230.3
+    },
+    {
+      "id": "patent-intelligence_n4",
+      "label": "Target",
+      "title": "Target #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 730.3,
+      "y": 253.5
+    },
+    {
+      "id": "patent-intelligence_n5",
+      "label": "Mechanism",
+      "title": "Mechanism #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 669.9,
+      "y": 544.0
+    },
+    {
+      "id": "patent-intelligence_n6",
+      "label": "Disease",
+      "title": "Disease #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 289.3,
+      "y": 450.6
+    },
+    {
+      "id": "patent-intelligence_n7",
+      "label": "Patent",
+      "title": "Patent #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 263.5,
+      "y": 212.3
+    },
+    {
+      "id": "patent-intelligence_n8",
+      "label": "Family",
+      "title": "Family #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 666.4,
+      "y": 158.7
+    },
+    {
+      "id": "patent-intelligence_n9",
+      "label": "Owner",
+      "title": "Owner #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 929.9,
+      "y": 342.7
+    },
+    {
+      "id": "patent-intelligence_n10",
+      "label": "Claim",
+      "title": "Claim #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 502.5,
+      "y": 619.1
+    },
+    {
+      "id": "patent-intelligence_n11",
+      "label": "Target",
+      "title": "Target #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 210.6,
+      "y": 189.1
+    },
+    {
+      "id": "patent-intelligence_n12",
+      "label": "Mechanism",
+      "title": "Mechanism #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 1007.3,
+      "y": 229.2
+    }
+  ],
+  "edges": [
+    {
+      "id": "patent-intelligence_e0",
+      "source": "patent-intelligence_root",
+      "target": "patent-intelligence_n1",
+      "type": "BELONGS_TO",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e1",
+      "source": "patent-intelligence_root",
+      "target": "patent-intelligence_n2",
+      "type": "HAS_OWNER",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e2",
+      "source": "patent-intelligence_root",
+      "target": "patent-intelligence_n3",
+      "type": "HAS_CLAIM",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e3",
+      "source": "patent-intelligence_root",
+      "target": "patent-intelligence_n4",
+      "type": "HAS_SUBCLAIM",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e4",
+      "source": "patent-intelligence_n1",
+      "target": "patent-intelligence_n5",
+      "type": "MENTIONS_TARGET",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e5",
+      "source": "patent-intelligence_n2",
+      "target": "patent-intelligence_n6",
+      "type": "CITES",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e6",
+      "source": "patent-intelligence_n3",
+      "target": "patent-intelligence_n7",
+      "type": "BELONGS_TO",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e7",
+      "source": "patent-intelligence_n4",
+      "target": "patent-intelligence_n8",
+      "type": "HAS_OWNER",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e8",
+      "source": "patent-intelligence_n2",
+      "target": "patent-intelligence_n9",
+      "type": "HAS_CLAIM",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e9",
+      "source": "patent-intelligence_n5",
+      "target": "patent-intelligence_n10",
+      "type": "HAS_SUBCLAIM",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e10",
+      "source": "patent-intelligence_n7",
+      "target": "patent-intelligence_n11",
+      "type": "MENTIONS_TARGET",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e11",
+      "source": "patent-intelligence_n8",
+      "target": "patent-intelligence_n12",
+      "type": "CITES",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e12",
+      "source": "patent-intelligence_n6",
+      "target": "patent-intelligence_n7",
+      "type": "BELONGS_TO",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "patent-intelligence_e13",
+      "source": "patent-intelligence_n9",
+      "target": "patent-intelligence_n11",
+      "type": "HAS_OWNER",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "patent-intelligence_root",
+    "patent-intelligence_n3",
+    "patent-intelligence_n7",
+    "patent-intelligence_n11"
+  ],
+  "explainabilitySummary": "Recursive :HAS_SUBCLAIM and :CITES traversals untangle complex freedom-to-operate blockers visually in milliseconds.",
+  "telemetry": {
+    "dbHits": 151,
+    "rows": 13,
+    "elapsedMs": 7.8,
+    "sqlJoins": 5,
+    "sqlMs": 3400,
+    "sqlDbHits": 1156000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `lifesci_rd` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Target #11)",
+    "description": "Preview impact propagation across the Patent Intelligence graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "patent-intelligence_n3",
+      "patent-intelligence_n7",
+      "patent-intelligence_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Target #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `lifesci_rd`"
+    ]
+  }
+}

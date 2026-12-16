@@ -1,0 +1,502 @@
+{
+  "useCase": {
+    "id": "software-supply-chain-security",
+    "number": 34,
+    "title": "Software Supply Chain Security (SBOM Graphs)",
+    "industry": "cybersecurity",
+    "subDomain": "Supply Chain & AppSec",
+    "database": "cybersecurity",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "vulnerability-prioritization",
+      "attack-path-analysis",
+      "chemicals-of-concern"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/software-supply-chain-security/",
+    "labels": [
+      "CVE",
+      "Library",
+      "Artifact",
+      "Repository",
+      "ComputeInstance"
+    ],
+    "relationships": [
+      "AFFECTS",
+      "DEPENDENCY_OF",
+      "BUILT_FROM",
+      "RUNNING_AS"
+    ],
+    "narrative": {
+      "tagline": "Trace zero-day transitive libraries from code repo to live cloud containers.",
+      "hook": "A zero-day hits a logging library buried 5 transitive dependencies deep\u2014which production containers are live-exposed right now?",
+      "discoveryPrompt": "Explode Transitive SBOM Graph",
+      "ahaMoment": "Recursive :DEPENDENCY_OF* traversal pinpoints one internal shared base library whose upgrade patches 48 downstream microservices at once.",
+      "businessTakeaway": "Delivers Log4j-ready code-to-cloud SBOM blast-radius answers in milliseconds.",
+      "kpiValue": "1 lib -> 48",
+      "kpiLabel": "Services Patched Together"
+    },
+    "cypherQuery": "MATCH p = (cve:CVE {id: 'CVE-2026-0042'})-[:AFFECTS]->(:Library)-[:DEPENDENCY_OF*1..5]->(art:Artifact)-[:RUNNING_AS]->(ci:ComputeInstance)\nRETURN p LIMIT 30\n",
+    "sqlContrast": {
+      "joinCount": 7,
+      "estimatedSqlMs": 13200,
+      "sqlQuery": "WITH RECURSIVE sbom AS (\n  SELECT lib_id, parent_id FROM sbom_deps WHERE lib_id = 'log-core'\n  UNION ALL SELECT s.lib_id, d.parent_id FROM sbom s JOIN sbom_deps d ON s.parent_id = d.lib_id\n) SELECT * FROM sbom JOIN runtime_containers rc ON sbom.parent_id = rc.artifact_id;\n"
+    }
+  },
+  "rootId": "software-supply-chain-security_root",
+  "nodes": [
+    {
+      "id": "software-supply-chain-security_root",
+      "label": "CVE",
+      "title": "Software Supply Chain Security (SBOM Graphs) Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "software-supply-chain-security",
+        "database": "cybersecurity",
+        "subDomain": "Supply Chain & AppSec",
+        "pillars": "V, E, S, M",
+        "kpi": "1 lib -> 48 Services Patched Together"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "software-supply-chain-security_n1",
+      "label": "Library",
+      "title": "Library #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 761.4,
+      "y": 251.4
+    },
+    {
+      "id": "software-supply-chain-security_n2",
+      "label": "Artifact",
+      "title": "Artifact #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 697.4,
+      "y": 444.2
+    },
+    {
+      "id": "software-supply-chain-security_n3",
+      "label": "Repository",
+      "title": "Repository #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 358.6,
+      "y": 428.6
+    },
+    {
+      "id": "software-supply-chain-security_n4",
+      "label": "ComputeInstance",
+      "title": "ComputeInstance #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 422.6,
+      "y": 235.8
+    },
+    {
+      "id": "software-supply-chain-security_n5",
+      "label": "CVE",
+      "title": "CVE #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 920.1,
+      "y": 291.1
+    },
+    {
+      "id": "software-supply-chain-security_n6",
+      "label": "Library",
+      "title": "Library #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 731.9,
+      "y": 503.7
+    },
+    {
+      "id": "software-supply-chain-security_n7",
+      "label": "Artifact",
+      "title": "Artifact #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 318.4,
+      "y": 501.8
+    },
+    {
+      "id": "software-supply-chain-security_n8",
+      "label": "Repository",
+      "title": "Repository #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 254.3,
+      "y": 265.9
+    },
+    {
+      "id": "software-supply-chain-security_n9",
+      "label": "ComputeInstance",
+      "title": "ComputeInstance #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 590.8,
+      "y": 127.1
+    },
+    {
+      "id": "software-supply-chain-security_n10",
+      "label": "CVE",
+      "title": "CVE #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 1038.1,
+      "y": 392.9
+    },
+    {
+      "id": "software-supply-chain-security_n11",
+      "label": "Library",
+      "title": "Library #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 274.7,
+      "y": 530.6
+    },
+    {
+      "id": "software-supply-chain-security_n12",
+      "label": "Artifact",
+      "title": "Artifact #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Supply Chain & AppSec",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 400.2,
+      "y": 74.5
+    }
+  ],
+  "edges": [
+    {
+      "id": "software-supply-chain-security_e0",
+      "source": "software-supply-chain-security_root",
+      "target": "software-supply-chain-security_n1",
+      "type": "AFFECTS",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e1",
+      "source": "software-supply-chain-security_root",
+      "target": "software-supply-chain-security_n2",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e2",
+      "source": "software-supply-chain-security_root",
+      "target": "software-supply-chain-security_n3",
+      "type": "BUILT_FROM",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e3",
+      "source": "software-supply-chain-security_root",
+      "target": "software-supply-chain-security_n4",
+      "type": "RUNNING_AS",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e4",
+      "source": "software-supply-chain-security_n1",
+      "target": "software-supply-chain-security_n5",
+      "type": "AFFECTS",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e5",
+      "source": "software-supply-chain-security_n2",
+      "target": "software-supply-chain-security_n6",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e6",
+      "source": "software-supply-chain-security_n3",
+      "target": "software-supply-chain-security_n7",
+      "type": "BUILT_FROM",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e7",
+      "source": "software-supply-chain-security_n4",
+      "target": "software-supply-chain-security_n8",
+      "type": "RUNNING_AS",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e8",
+      "source": "software-supply-chain-security_n2",
+      "target": "software-supply-chain-security_n9",
+      "type": "AFFECTS",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e9",
+      "source": "software-supply-chain-security_n5",
+      "target": "software-supply-chain-security_n10",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e10",
+      "source": "software-supply-chain-security_n7",
+      "target": "software-supply-chain-security_n11",
+      "type": "BUILT_FROM",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e11",
+      "source": "software-supply-chain-security_n8",
+      "target": "software-supply-chain-security_n12",
+      "type": "RUNNING_AS",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e12",
+      "source": "software-supply-chain-security_n6",
+      "target": "software-supply-chain-security_n7",
+      "type": "AFFECTS",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "software-supply-chain-security_e13",
+      "source": "software-supply-chain-security_n9",
+      "target": "software-supply-chain-security_n11",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "software-supply-chain-security_root",
+    "software-supply-chain-security_n3",
+    "software-supply-chain-security_n7",
+    "software-supply-chain-security_n11"
+  ],
+  "explainabilitySummary": "Recursive :DEPENDENCY_OF* traversal pinpoints one internal shared base library whose upgrade patches 48 downstream microservices at once.",
+  "telemetry": {
+    "dbHits": 184,
+    "rows": 13,
+    "elapsedMs": 6.0,
+    "sqlJoins": 7,
+    "sqlMs": 13200,
+    "sqlDbHits": 4488000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `cybersecurity` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Library #11)",
+    "description": "Preview impact propagation across the Software Supply Chain Security (SBOM Graphs) graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "software-supply-chain-security_n3",
+      "software-supply-chain-security_n7",
+      "software-supply-chain-security_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Library #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `cybersecurity`"
+    ]
+  }
+}

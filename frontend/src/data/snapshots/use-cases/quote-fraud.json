@@ -1,0 +1,494 @@
+{
+  "useCase": {
+    "id": "quote-fraud",
+    "number": 16,
+    "title": "Insurance Quote Fraud",
+    "industry": "insurance",
+    "subDomain": "Underwriting",
+    "database": "insurance",
+    "isFlagship": false,
+    "writeMode": "acid_rollback_tx",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "claims-fraud",
+      "entity-resolution-agnostic"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/insurance/quote-fraud/",
+    "labels": [
+      "Quote"
+    ],
+    "relationships": [
+      "NEXT_QUOTE",
+      "SIMILARITY"
+    ],
+    "narrative": {
+      "tagline": "Catch real-time quote farming via ACID rollback scoring.",
+      "hook": "An applicant submits 6 quotes in 18 minutes, subtly shifting postcode and annual mileage to game underwriting pricing\u2014score a live incoming quote safely!",
+      "discoveryPrompt": "Insert & Score Live Quote (Rollback Tx)",
+      "ahaMoment": "Inside an isolated ACID rollback transaction, Neo4j inserts the live quote, traverses :NEXT_QUOTE + :SIMILARITY hops in 3 ms, flags quote manipulation, and rolls back cleanly with zero DB drift.",
+      "businessTakeaway": "Stops premium leakage at quote time without adding latency or corrupting shared underwriting tables.",
+      "kpiValue": "6 quotes",
+      "kpiLabel": "In 18 min \u00b7 0 DB Drift"
+    },
+    "cypherQuery": "MATCH p = (q1:Quote)-[:NEXT_QUOTE*1..6]->(qLast:Quote)\nOPTIONAL MATCH s = (q1)-[:SIMILARITY]-(qLast)\nRETURN p, s LIMIT 20\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 3200,
+      "sqlQuery": "SELECT q1.id, q2.id FROM quotes q1\nJOIN quotes q2 ON q1.session_id = q2.session_id AND q2.created_at > q1.created_at\nWHERE levenshtein(q1.postcode, q2.postcode) <= 2;\n"
+    }
+  },
+  "rootId": "quote-fraud_root",
+  "nodes": [
+    {
+      "id": "quote-fraud_root",
+      "label": "Quote",
+      "title": "Insurance Quote Fraud Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "quote-fraud",
+        "database": "insurance",
+        "subDomain": "Underwriting",
+        "pillars": "V, E, M",
+        "kpi": "6 quotes In 18 min \u00b7 0 DB Drift"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "quote-fraud_n1",
+      "label": "Quote",
+      "title": "Quote #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 811.9,
+      "y": 354.5
+    },
+    {
+      "id": "quote-fraud_n2",
+      "label": "Quote",
+      "title": "Quote #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 537.5,
+      "y": 470.4
+    },
+    {
+      "id": "quote-fraud_n3",
+      "label": "Quote",
+      "title": "Quote #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 308.1,
+      "y": 325.5
+    },
+    {
+      "id": "quote-fraud_n4",
+      "label": "Quote",
+      "title": "Quote #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 582.5,
+      "y": 209.6
+    },
+    {
+      "id": "quote-fraud_n5",
+      "label": "Quote",
+      "title": "Quote #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 881.2,
+      "y": 446.0
+    },
+    {
+      "id": "quote-fraud_n6",
+      "label": "Quote",
+      "title": "Quote #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 492.5,
+      "y": 527.5
+    },
+    {
+      "id": "quote-fraud_n7",
+      "label": "Quote",
+      "title": "Quote #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 192.3,
+      "y": 363.3
+    },
+    {
+      "id": "quote-fraud_n8",
+      "label": "Quote",
+      "title": "Quote #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 423.8,
+      "y": 165.4
+    },
+    {
+      "id": "quote-fraud_n9",
+      "label": "Quote",
+      "title": "Quote #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 833.8,
+      "y": 196.3
+    },
+    {
+      "id": "quote-fraud_n10",
+      "label": "Quote",
+      "title": "Quote #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 847.4,
+      "y": 566.9
+    },
+    {
+      "id": "quote-fraud_n11",
+      "label": "Quote",
+      "title": "Quote #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 126.3,
+      "y": 367.2
+    },
+    {
+      "id": "quote-fraud_n12",
+      "label": "Quote",
+      "title": "Quote #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Underwriting",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 756.5,
+      "y": 82.8
+    }
+  ],
+  "edges": [
+    {
+      "id": "quote-fraud_e0",
+      "source": "quote-fraud_root",
+      "target": "quote-fraud_n1",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e1",
+      "source": "quote-fraud_root",
+      "target": "quote-fraud_n2",
+      "type": "SIMILARITY",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e2",
+      "source": "quote-fraud_root",
+      "target": "quote-fraud_n3",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e3",
+      "source": "quote-fraud_root",
+      "target": "quote-fraud_n4",
+      "type": "SIMILARITY",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e4",
+      "source": "quote-fraud_n1",
+      "target": "quote-fraud_n5",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e5",
+      "source": "quote-fraud_n2",
+      "target": "quote-fraud_n6",
+      "type": "SIMILARITY",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e6",
+      "source": "quote-fraud_n3",
+      "target": "quote-fraud_n7",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e7",
+      "source": "quote-fraud_n4",
+      "target": "quote-fraud_n8",
+      "type": "SIMILARITY",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e8",
+      "source": "quote-fraud_n2",
+      "target": "quote-fraud_n9",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e9",
+      "source": "quote-fraud_n5",
+      "target": "quote-fraud_n10",
+      "type": "SIMILARITY",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e10",
+      "source": "quote-fraud_n7",
+      "target": "quote-fraud_n11",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e11",
+      "source": "quote-fraud_n8",
+      "target": "quote-fraud_n12",
+      "type": "SIMILARITY",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e12",
+      "source": "quote-fraud_n6",
+      "target": "quote-fraud_n7",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "quote-fraud_e13",
+      "source": "quote-fraud_n9",
+      "target": "quote-fraud_n11",
+      "type": "SIMILARITY",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "quote-fraud_root",
+    "quote-fraud_n3",
+    "quote-fraud_n7",
+    "quote-fraud_n11"
+  ],
+  "explainabilitySummary": "Inside an isolated ACID rollback transaction, Neo4j inserts the live quote, traverses :NEXT_QUOTE + :SIMILARITY hops in 3 ms, flags quote manipulation, and rolls back cleanly with zero DB drift.",
+  "telemetry": {
+    "dbHits": 127,
+    "rows": 13,
+    "elapsedMs": 7.2,
+    "sqlJoins": 5,
+    "sqlMs": 3200,
+    "sqlDbHits": 1088000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `insurance` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Quote #11)",
+    "description": "Preview impact propagation across the Insurance Quote Fraud graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "quote-fraud_n3",
+      "quote-fraud_n7",
+      "quote-fraud_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Quote #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `insurance`"
+    ]
+  }
+}

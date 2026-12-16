@@ -1,0 +1,499 @@
+{
+  "useCase": {
+    "id": "entity-resolution-agnostic",
+    "number": 35,
+    "title": "Entity Resolution (Spatial & Fuzzy Matching)",
+    "industry": "agnostic",
+    "subDomain": "Master Data & MDM",
+    "database": "agnostic_ent",
+    "isFlagship": false,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "wcc"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "entity-resolution-retail",
+      "synthetic-identity-fraud"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/entity-resolution/",
+    "labels": [
+      "Address",
+      "Entity"
+    ],
+    "relationships": [
+      "SIMILAR_ADDRESS",
+      "LOCATED_AT"
+    ],
+    "narrative": {
+      "tagline": "Link noisy real-world addresses with geospatial + fuzzy text evidence.",
+      "hook": "Two corporate filings list slightly scrambled street lines for the exact same Aberdeen office\u2014how do you resolve duplicates transparently?",
+      "discoveryPrompt": "Inspect Fuzzy & Spatial Linkages",
+      "ahaMoment": "Combining point.distance() + Levenshtein similarity surfaces auditable :SIMILAR_ADDRESS edges grouped into clean WCC entity clusters.",
+      "businessTakeaway": "Creates explainable master-data linkage with zero black-box matching logic.",
+      "kpiValue": "98.6%",
+      "kpiLabel": "Resolution Precision"
+    },
+    "cypherQuery": "MATCH p = (a1:Address)-[r:SIMILAR_ADDRESS]->(a2:Address)\nWHERE r.score >= 0.85\nRETURN p LIMIT 30\n",
+    "gdsQuery": "gds.wcc.stream(G)\n",
+    "sqlContrast": {
+      "joinCount": 3,
+      "estimatedSqlMs": 4700,
+      "sqlQuery": "SELECT a1.id, a2.id FROM addresses a1 CROSS JOIN addresses a2\nWHERE ST_Distance(a1.geom, a2.geom) < 50 AND levenshtein(a1.line1, a2.line1) < 4;\n"
+    }
+  },
+  "rootId": "entity-resolution-agnostic_root",
+  "nodes": [
+    {
+      "id": "entity-resolution-agnostic_root",
+      "label": "Address",
+      "title": "Entity Resolution (Spatial & Fuzzy Matching) Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "entity-resolution-agnostic",
+        "database": "agnostic_ent",
+        "subDomain": "Master Data & MDM",
+        "pillars": "V, E, M, G",
+        "kpi": "98.6% Resolution Precision"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "entity-resolution-agnostic_n1",
+      "label": "Entity",
+      "title": "Entity #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 552.8,
+      "y": 486.1
+    },
+    {
+      "id": "entity-resolution-agnostic_n2",
+      "label": "Address",
+      "title": "Address #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 333.2,
+      "y": 336.3
+    },
+    {
+      "id": "entity-resolution-agnostic_n3",
+      "label": "Entity",
+      "title": "Entity #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 567.2,
+      "y": 193.9
+    },
+    {
+      "id": "entity-resolution-agnostic_n4",
+      "label": "Address",
+      "title": "Address #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 786.8,
+      "y": 343.7
+    },
+    {
+      "id": "entity-resolution-agnostic_n5",
+      "label": "Entity",
+      "title": "Entity #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 399.6,
+      "y": 532.5
+    },
+    {
+      "id": "entity-resolution-agnostic_n6",
+      "label": "Address",
+      "title": "Address #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 231.4,
+      "y": 314.4
+    },
+    {
+      "id": "entity-resolution-agnostic_n7",
+      "label": "Entity",
+      "title": "Entity #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 493.8,
+      "y": 129.8
+    },
+    {
+      "id": "entity-resolution-agnostic_n8",
+      "label": "Address",
+      "title": "Address #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 851.9,
+      "y": 249.2
+    },
+    {
+      "id": "entity-resolution-agnostic_n9",
+      "label": "Entity",
+      "title": "Entity #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 827.5,
+      "y": 487.6
+    },
+    {
+      "id": "entity-resolution-agnostic_n10",
+      "label": "Address",
+      "title": "Address #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 188.5,
+      "y": 521.6
+    },
+    {
+      "id": "entity-resolution-agnostic_n11",
+      "label": "Entity",
+      "title": "Entity #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 482.4,
+      "y": 92.1
+    },
+    {
+      "id": "entity-resolution-agnostic_n12",
+      "label": "Address",
+      "title": "Address #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Master Data & MDM",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 1018.1,
+      "y": 435.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "entity-resolution-agnostic_e0",
+      "source": "entity-resolution-agnostic_root",
+      "target": "entity-resolution-agnostic_n1",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e1",
+      "source": "entity-resolution-agnostic_root",
+      "target": "entity-resolution-agnostic_n2",
+      "type": "LOCATED_AT",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e2",
+      "source": "entity-resolution-agnostic_root",
+      "target": "entity-resolution-agnostic_n3",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e3",
+      "source": "entity-resolution-agnostic_root",
+      "target": "entity-resolution-agnostic_n4",
+      "type": "LOCATED_AT",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e4",
+      "source": "entity-resolution-agnostic_n1",
+      "target": "entity-resolution-agnostic_n5",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e5",
+      "source": "entity-resolution-agnostic_n2",
+      "target": "entity-resolution-agnostic_n6",
+      "type": "LOCATED_AT",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e6",
+      "source": "entity-resolution-agnostic_n3",
+      "target": "entity-resolution-agnostic_n7",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e7",
+      "source": "entity-resolution-agnostic_n4",
+      "target": "entity-resolution-agnostic_n8",
+      "type": "LOCATED_AT",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e8",
+      "source": "entity-resolution-agnostic_n2",
+      "target": "entity-resolution-agnostic_n9",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e9",
+      "source": "entity-resolution-agnostic_n5",
+      "target": "entity-resolution-agnostic_n10",
+      "type": "LOCATED_AT",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e10",
+      "source": "entity-resolution-agnostic_n7",
+      "target": "entity-resolution-agnostic_n11",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e11",
+      "source": "entity-resolution-agnostic_n8",
+      "target": "entity-resolution-agnostic_n12",
+      "type": "LOCATED_AT",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e12",
+      "source": "entity-resolution-agnostic_n6",
+      "target": "entity-resolution-agnostic_n7",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "entity-resolution-agnostic_e13",
+      "source": "entity-resolution-agnostic_n9",
+      "target": "entity-resolution-agnostic_n11",
+      "type": "LOCATED_AT",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "entity-resolution-agnostic_root",
+    "entity-resolution-agnostic_n3",
+    "entity-resolution-agnostic_n7",
+    "entity-resolution-agnostic_n11"
+  ],
+  "explainabilitySummary": "Combining point.distance() + Levenshtein similarity surfaces auditable :SIMILAR_ADDRESS edges grouped into clean WCC entity clusters.",
+  "telemetry": {
+    "dbHits": 172,
+    "rows": 13,
+    "elapsedMs": 7.8,
+    "sqlJoins": 3,
+    "sqlMs": 4700,
+    "sqlDbHits": 1598000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `agnostic_ent` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Entity #11)",
+    "description": "Preview impact propagation across the Entity Resolution (Spatial & Fuzzy Matching) graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "entity-resolution-agnostic_n3",
+      "entity-resolution-agnostic_n7",
+      "entity-resolution-agnostic_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "wcc (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Entity #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `agnostic_ent`"
+    ]
+  }
+}

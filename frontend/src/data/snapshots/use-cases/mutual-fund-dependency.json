@@ -1,0 +1,496 @@
+{
+  "useCase": {
+    "id": "mutual-fund-dependency",
+    "number": 1,
+    "title": "Mutual Fund Dependency Analytics",
+    "industry": "finserv",
+    "subDomain": "Investment Banking",
+    "database": "finserv_corp",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "portfolio-diversification",
+      "ubo-company-ownership"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/investment-banking/mutual-fund-dependency/",
+    "labels": [
+      "Fund",
+      "Holdings",
+      "Stock"
+    ],
+    "relationships": [
+      "HOLDINGS",
+      "INVESTED_IN"
+    ],
+    "narrative": {
+      "tagline": "Uncover hidden fund-of-funds concentration across nested holdings.",
+      "hook": "When a single semiconductor stock drops 18%, which of your \"diversified\" mutual funds are doubly exposed through nested fund-of-funds holdings?",
+      "discoveryPrompt": "Trace indirect equity exposure across holding tiers",
+      "ahaMoment": "Multi-hop holdings aggregation exposes a 23.4% hidden overlap across four supposedly independent retail funds in 3 ms.",
+      "businessTakeaway": "Prevents silent portfolio concentration shocks and satisfies investment risk compliance with auditable exposure lineage.",
+      "kpiValue": "23.4%",
+      "kpiLabel": "Hidden Overlap Found"
+    },
+    "cypherQuery": "MATCH p = (f:Fund)-[:HOLDINGS|INVESTED_IN*1..4]->(s:Stock {ticker: 'NVDA'})\nRETURN p, f.name AS fund, s.ticker AS stock, length(p) AS hops\nORDER BY hops ASC LIMIT 25\n",
+    "sqlContrast": {
+      "joinCount": 4,
+      "estimatedSqlMs": 1850,
+      "sqlQuery": "WITH RECURSIVE fund_tree AS (\n  SELECT fund_id, holding_id, 1 AS depth FROM fund_holdings\n  UNION ALL\n  SELECT ft.fund_id, fh.holding_id, ft.depth + 1\n  FROM fund_tree ft JOIN fund_holdings fh ON ft.holding_id = fh.fund_id\n  WHERE ft.depth < 4\n)\nSELECT * FROM fund_tree JOIN stocks ON ... WHERE ticker = 'NVDA';\n"
+    }
+  },
+  "rootId": "mutual-fund-dependency_root",
+  "nodes": [
+    {
+      "id": "mutual-fund-dependency_root",
+      "label": "Fund",
+      "title": "Mutual Fund Dependency Analytics Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "mutual-fund-dependency",
+        "database": "finserv_corp",
+        "subDomain": "Investment Banking",
+        "pillars": "V, E, M",
+        "kpi": "23.4% Hidden Overlap Found"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "mutual-fund-dependency_n1",
+      "label": "Holdings",
+      "title": "Holdings #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 797.8,
+      "y": 390.0
+    },
+    {
+      "id": "mutual-fund-dependency_n2",
+      "label": "Stock",
+      "title": "Stock #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 482.4,
+      "y": 463.1
+    },
+    {
+      "id": "mutual-fund-dependency_n3",
+      "label": "Fund",
+      "title": "Fund #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 322.2,
+      "y": 290.0
+    },
+    {
+      "id": "mutual-fund-dependency_n4",
+      "label": "Holdings",
+      "title": "Holdings #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 637.6,
+      "y": 216.9
+    },
+    {
+      "id": "mutual-fund-dependency_n5",
+      "label": "Stock",
+      "title": "Stock #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 825.8,
+      "y": 488.6
+    },
+    {
+      "id": "mutual-fund-dependency_n6",
+      "label": "Fund",
+      "title": "Fund #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 414.3,
+      "y": 512.0
+    },
+    {
+      "id": "mutual-fund-dependency_n7",
+      "label": "Holdings",
+      "title": "Holdings #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 193.7,
+      "y": 310.0
+    },
+    {
+      "id": "mutual-fund-dependency_n8",
+      "label": "Stock",
+      "title": "Stock #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 502.8,
+      "y": 151.4
+    },
+    {
+      "id": "mutual-fund-dependency_n9",
+      "label": "Fund",
+      "title": "Fund #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 886.8,
+      "y": 239.9
+    },
+    {
+      "id": "mutual-fund-dependency_n10",
+      "label": "Holdings",
+      "title": "Holdings #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 741.3,
+      "y": 600.9
+    },
+    {
+      "id": "mutual-fund-dependency_n11",
+      "label": "Stock",
+      "title": "Stock #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 128.2,
+      "y": 304.3
+    },
+    {
+      "id": "mutual-fund-dependency_n12",
+      "label": "Fund",
+      "title": "Fund #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Investment Banking",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 860.6,
+      "y": 118.9
+    }
+  ],
+  "edges": [
+    {
+      "id": "mutual-fund-dependency_e0",
+      "source": "mutual-fund-dependency_root",
+      "target": "mutual-fund-dependency_n1",
+      "type": "HOLDINGS",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e1",
+      "source": "mutual-fund-dependency_root",
+      "target": "mutual-fund-dependency_n2",
+      "type": "INVESTED_IN",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e2",
+      "source": "mutual-fund-dependency_root",
+      "target": "mutual-fund-dependency_n3",
+      "type": "HOLDINGS",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e3",
+      "source": "mutual-fund-dependency_root",
+      "target": "mutual-fund-dependency_n4",
+      "type": "INVESTED_IN",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e4",
+      "source": "mutual-fund-dependency_n1",
+      "target": "mutual-fund-dependency_n5",
+      "type": "HOLDINGS",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e5",
+      "source": "mutual-fund-dependency_n2",
+      "target": "mutual-fund-dependency_n6",
+      "type": "INVESTED_IN",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e6",
+      "source": "mutual-fund-dependency_n3",
+      "target": "mutual-fund-dependency_n7",
+      "type": "HOLDINGS",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e7",
+      "source": "mutual-fund-dependency_n4",
+      "target": "mutual-fund-dependency_n8",
+      "type": "INVESTED_IN",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e8",
+      "source": "mutual-fund-dependency_n2",
+      "target": "mutual-fund-dependency_n9",
+      "type": "HOLDINGS",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e9",
+      "source": "mutual-fund-dependency_n5",
+      "target": "mutual-fund-dependency_n10",
+      "type": "INVESTED_IN",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e10",
+      "source": "mutual-fund-dependency_n7",
+      "target": "mutual-fund-dependency_n11",
+      "type": "HOLDINGS",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e11",
+      "source": "mutual-fund-dependency_n8",
+      "target": "mutual-fund-dependency_n12",
+      "type": "INVESTED_IN",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e12",
+      "source": "mutual-fund-dependency_n6",
+      "target": "mutual-fund-dependency_n7",
+      "type": "HOLDINGS",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mutual-fund-dependency_e13",
+      "source": "mutual-fund-dependency_n9",
+      "target": "mutual-fund-dependency_n11",
+      "type": "INVESTED_IN",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "mutual-fund-dependency_root",
+    "mutual-fund-dependency_n3",
+    "mutual-fund-dependency_n7",
+    "mutual-fund-dependency_n11"
+  ],
+  "explainabilitySummary": "Multi-hop holdings aggregation exposes a 23.4% hidden overlap across four supposedly independent retail funds in 3 ms.",
+  "telemetry": {
+    "dbHits": 160,
+    "rows": 13,
+    "elapsedMs": 5.4,
+    "sqlJoins": 4,
+    "sqlMs": 1850,
+    "sqlDbHits": 629000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `finserv_corp` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Stock #11)",
+    "description": "Preview impact propagation across the Mutual Fund Dependency Analytics graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "mutual-fund-dependency_n3",
+      "mutual-fund-dependency_n7",
+      "mutual-fund-dependency_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Stock #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `finserv_corp`"
+    ]
+  }
+}

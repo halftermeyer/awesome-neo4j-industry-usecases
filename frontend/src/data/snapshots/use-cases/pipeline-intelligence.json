@@ -1,0 +1,505 @@
+{
+  "useCase": {
+    "id": "pipeline-intelligence",
+    "number": 17,
+    "title": "Pipeline Intelligence",
+    "industry": "life-sciences",
+    "subDomain": "Competitive Intelligence",
+    "database": "lifesci_rd",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "publication-intelligence",
+      "patent-intelligence",
+      "multi-omics"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/pipeline-intelligence/",
+    "labels": [
+      "Company",
+      "Drug",
+      "ClinicalTrial",
+      "Phase",
+      "Protein",
+      "Gene",
+      "Disease"
+    ],
+    "relationships": [
+      "IN_PIPELINE",
+      "INVESTIGATED_IN",
+      "HAS_PHASE",
+      "TARGETS",
+      "CODES_FOR",
+      "ASSOCIATED_WITH"
+    ],
+    "narrative": {
+      "tagline": "Spot competitor clinical-trial crowding and therapeutic white space.",
+      "hook": "Which rival biopharma pipelines target the same kinase protein in Phase III\u2014and where are uncontested repurposing opportunities?",
+      "discoveryPrompt": "Map Competitor Target Landscape",
+      "ahaMoment": "Multi-hop traversal connects Company -> Drug -> Protein <- Gene -> Disease to expose crowded vs. white-space clinical targets in seconds.",
+      "businessTakeaway": "Guides billion-dollar R&D portfolio allocation with connected competitive foresight.",
+      "kpiValue": "4 trials",
+      "kpiLabel": "Shared Target Overlap"
+    },
+    "cypherQuery": "MATCH p = (co:Company)-[:IN_PIPELINE]->(d:Drug)-[:TARGETS]->(pr:Protein)<-[:CODES_FOR]-(g:Gene)-[:ASSOCIATED_WITH]->(dis:Disease)\nRETURN p LIMIT 30\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 4300,
+      "sqlQuery": "SELECT co.name, d.name, dis.name FROM companies co\nJOIN drugs d ON d.company_id = co.id JOIN drug_targets dt ON dt.drug_id = d.id\nJOIN proteins pr ON pr.id = dt.protein_id JOIN genes g ON g.protein_id = pr.id\nJOIN gene_disease gd ON gd.gene_id = g.id JOIN diseases dis ON dis.id = gd.disease_id;\n"
+    }
+  },
+  "rootId": "pipeline-intelligence_root",
+  "nodes": [
+    {
+      "id": "pipeline-intelligence_root",
+      "label": "Company",
+      "title": "Pipeline Intelligence Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "pipeline-intelligence",
+        "database": "lifesci_rd",
+        "subDomain": "Competitive Intelligence",
+        "pillars": "V, E, M",
+        "kpi": "4 trials Shared Target Overlap"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "pipeline-intelligence_n1",
+      "label": "Drug",
+      "title": "Drug #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 797.8,
+      "y": 390.0
+    },
+    {
+      "id": "pipeline-intelligence_n2",
+      "label": "ClinicalTrial",
+      "title": "ClinicalTrial #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 482.4,
+      "y": 463.1
+    },
+    {
+      "id": "pipeline-intelligence_n3",
+      "label": "Phase",
+      "title": "Phase #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 322.2,
+      "y": 290.0
+    },
+    {
+      "id": "pipeline-intelligence_n4",
+      "label": "Protein",
+      "title": "Protein #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 637.6,
+      "y": 216.9
+    },
+    {
+      "id": "pipeline-intelligence_n5",
+      "label": "Gene",
+      "title": "Gene #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 825.8,
+      "y": 488.6
+    },
+    {
+      "id": "pipeline-intelligence_n6",
+      "label": "Disease",
+      "title": "Disease #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 414.3,
+      "y": 512.0
+    },
+    {
+      "id": "pipeline-intelligence_n7",
+      "label": "Company",
+      "title": "Company #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 193.7,
+      "y": 310.0
+    },
+    {
+      "id": "pipeline-intelligence_n8",
+      "label": "Drug",
+      "title": "Drug #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 502.8,
+      "y": 151.4
+    },
+    {
+      "id": "pipeline-intelligence_n9",
+      "label": "ClinicalTrial",
+      "title": "ClinicalTrial #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 886.8,
+      "y": 239.9
+    },
+    {
+      "id": "pipeline-intelligence_n10",
+      "label": "Phase",
+      "title": "Phase #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 741.3,
+      "y": 600.9
+    },
+    {
+      "id": "pipeline-intelligence_n11",
+      "label": "Protein",
+      "title": "Protein #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 128.2,
+      "y": 304.3
+    },
+    {
+      "id": "pipeline-intelligence_n12",
+      "label": "Gene",
+      "title": "Gene #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Competitive Intelligence",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 860.6,
+      "y": 118.9
+    }
+  ],
+  "edges": [
+    {
+      "id": "pipeline-intelligence_e0",
+      "source": "pipeline-intelligence_root",
+      "target": "pipeline-intelligence_n1",
+      "type": "IN_PIPELINE",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e1",
+      "source": "pipeline-intelligence_root",
+      "target": "pipeline-intelligence_n2",
+      "type": "INVESTIGATED_IN",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e2",
+      "source": "pipeline-intelligence_root",
+      "target": "pipeline-intelligence_n3",
+      "type": "HAS_PHASE",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e3",
+      "source": "pipeline-intelligence_root",
+      "target": "pipeline-intelligence_n4",
+      "type": "TARGETS",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e4",
+      "source": "pipeline-intelligence_n1",
+      "target": "pipeline-intelligence_n5",
+      "type": "CODES_FOR",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e5",
+      "source": "pipeline-intelligence_n2",
+      "target": "pipeline-intelligence_n6",
+      "type": "ASSOCIATED_WITH",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e6",
+      "source": "pipeline-intelligence_n3",
+      "target": "pipeline-intelligence_n7",
+      "type": "IN_PIPELINE",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e7",
+      "source": "pipeline-intelligence_n4",
+      "target": "pipeline-intelligence_n8",
+      "type": "INVESTIGATED_IN",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e8",
+      "source": "pipeline-intelligence_n2",
+      "target": "pipeline-intelligence_n9",
+      "type": "HAS_PHASE",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e9",
+      "source": "pipeline-intelligence_n5",
+      "target": "pipeline-intelligence_n10",
+      "type": "TARGETS",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e10",
+      "source": "pipeline-intelligence_n7",
+      "target": "pipeline-intelligence_n11",
+      "type": "CODES_FOR",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e11",
+      "source": "pipeline-intelligence_n8",
+      "target": "pipeline-intelligence_n12",
+      "type": "ASSOCIATED_WITH",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e12",
+      "source": "pipeline-intelligence_n6",
+      "target": "pipeline-intelligence_n7",
+      "type": "IN_PIPELINE",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pipeline-intelligence_e13",
+      "source": "pipeline-intelligence_n9",
+      "target": "pipeline-intelligence_n11",
+      "type": "INVESTIGATED_IN",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "pipeline-intelligence_root",
+    "pipeline-intelligence_n3",
+    "pipeline-intelligence_n7",
+    "pipeline-intelligence_n11"
+  ],
+  "explainabilitySummary": "Multi-hop traversal connects Company -> Drug -> Protein <- Gene -> Disease to expose crowded vs. white-space clinical targets in seconds.",
+  "telemetry": {
+    "dbHits": 157,
+    "rows": 13,
+    "elapsedMs": 4.8,
+    "sqlJoins": 6,
+    "sqlMs": 4300,
+    "sqlDbHits": 1462000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `lifesci_rd` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Protein #11)",
+    "description": "Preview impact propagation across the Pipeline Intelligence graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "pipeline-intelligence_n3",
+      "pipeline-intelligence_n7",
+      "pipeline-intelligence_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Protein #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `lifesci_rd`"
+    ]
+  }
+}

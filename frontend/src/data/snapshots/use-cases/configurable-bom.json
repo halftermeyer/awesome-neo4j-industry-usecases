@@ -1,0 +1,497 @@
+{
+  "useCase": {
+    "id": "configurable-bom",
+    "number": 29,
+    "title": "Configurable Bill of Materials (CBOM / 150% BOM)",
+    "industry": "manufacturing",
+    "subDomain": "Product Design & Engineering",
+    "database": "manufacturing",
+    "isFlagship": false,
+    "writeMode": "acid_rollback_tx",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "engineering-traceability",
+      "chemicals-of-concern"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/product-design-and-engineering/configurable-bom/",
+    "labels": [
+      "Product",
+      "ConfigGroup",
+      "Assembly",
+      "Part"
+    ],
+    "relationships": [
+      "REQUIRES",
+      "RESOLVED_LINK"
+    ],
+    "narrative": {
+      "tagline": "Resolve valid, ambiguous, or conflicting 150% BOM product variants live.",
+      "hook": "A customer selects Carbon Frame + 12-Speed Drivetrain + 29\" Tubeless Wheels\u2014is this bike configuration well-defined, under-specified, or over-constrained?",
+      "discoveryPrompt": "Resolve 150% BOM Variant",
+      "ahaMoment": "Cypher 25 constraint pruning resolves the valid sub-BOM tree in milliseconds and flags conflicting option groups immediately.",
+      "businessTakeaway": "Replaces brittle ERP configurator tables with instant, explainable variant validation.",
+      "kpiValue": "150% -> 100%",
+      "kpiLabel": "Variant Resolved Live"
+    },
+    "cypherQuery": "MATCH p = (prod:Product {id: 'MB1'})-[:REQUIRES*1..4]->(part:Part)\nRETURN p LIMIT 40\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 8900,
+      "sqlQuery": "WITH RECURSIVE bom_explode AS (\n  SELECT parent_id, child_id, rule_expr FROM bom_rules WHERE parent_id = 'MB1'\n  UNION ALL SELECT b.parent_id, r.child_id, r.rule_expr FROM bom_explode b JOIN bom_rules r ON b.child_id = r.parent_id\n) SELECT * FROM bom_explode;\n"
+    }
+  },
+  "rootId": "configurable-bom_root",
+  "nodes": [
+    {
+      "id": "configurable-bom_root",
+      "label": "Product",
+      "title": "Configurable Bill of Materials (CBOM / 150% BOM) Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "configurable-bom",
+        "database": "manufacturing",
+        "subDomain": "Product Design & Engineering",
+        "pillars": "V, E, M",
+        "kpi": "150% -> 100% Variant Resolved Live"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "configurable-bom_n1",
+      "label": "ConfigGroup",
+      "title": "ConfigGroup #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 727.2,
+      "y": 449.7
+    },
+    {
+      "id": "configurable-bom_n2",
+      "label": "Assembly",
+      "title": "Assembly #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 389.7,
+      "y": 426.5
+    },
+    {
+      "id": "configurable-bom_n3",
+      "label": "Part",
+      "title": "Part #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 392.8,
+      "y": 230.3
+    },
+    {
+      "id": "configurable-bom_n4",
+      "label": "Product",
+      "title": "Product #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 730.3,
+      "y": 253.5
+    },
+    {
+      "id": "configurable-bom_n5",
+      "label": "ConfigGroup",
+      "title": "ConfigGroup #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 669.9,
+      "y": 544.0
+    },
+    {
+      "id": "configurable-bom_n6",
+      "label": "Assembly",
+      "title": "Assembly #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 289.3,
+      "y": 450.6
+    },
+    {
+      "id": "configurable-bom_n7",
+      "label": "Part",
+      "title": "Part #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 263.5,
+      "y": 212.3
+    },
+    {
+      "id": "configurable-bom_n8",
+      "label": "Product",
+      "title": "Product #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 666.4,
+      "y": 158.7
+    },
+    {
+      "id": "configurable-bom_n9",
+      "label": "ConfigGroup",
+      "title": "ConfigGroup #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 929.9,
+      "y": 342.7
+    },
+    {
+      "id": "configurable-bom_n10",
+      "label": "Assembly",
+      "title": "Assembly #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 502.5,
+      "y": 619.1
+    },
+    {
+      "id": "configurable-bom_n11",
+      "label": "Part",
+      "title": "Part #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 210.6,
+      "y": 189.1
+    },
+    {
+      "id": "configurable-bom_n12",
+      "label": "Product",
+      "title": "Product #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Product Design & Engineering",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 1007.3,
+      "y": 229.2
+    }
+  ],
+  "edges": [
+    {
+      "id": "configurable-bom_e0",
+      "source": "configurable-bom_root",
+      "target": "configurable-bom_n1",
+      "type": "REQUIRES",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e1",
+      "source": "configurable-bom_root",
+      "target": "configurable-bom_n2",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e2",
+      "source": "configurable-bom_root",
+      "target": "configurable-bom_n3",
+      "type": "REQUIRES",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e3",
+      "source": "configurable-bom_root",
+      "target": "configurable-bom_n4",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e4",
+      "source": "configurable-bom_n1",
+      "target": "configurable-bom_n5",
+      "type": "REQUIRES",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e5",
+      "source": "configurable-bom_n2",
+      "target": "configurable-bom_n6",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e6",
+      "source": "configurable-bom_n3",
+      "target": "configurable-bom_n7",
+      "type": "REQUIRES",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e7",
+      "source": "configurable-bom_n4",
+      "target": "configurable-bom_n8",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e8",
+      "source": "configurable-bom_n2",
+      "target": "configurable-bom_n9",
+      "type": "REQUIRES",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e9",
+      "source": "configurable-bom_n5",
+      "target": "configurable-bom_n10",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e10",
+      "source": "configurable-bom_n7",
+      "target": "configurable-bom_n11",
+      "type": "REQUIRES",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e11",
+      "source": "configurable-bom_n8",
+      "target": "configurable-bom_n12",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e12",
+      "source": "configurable-bom_n6",
+      "target": "configurable-bom_n7",
+      "type": "REQUIRES",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "configurable-bom_e13",
+      "source": "configurable-bom_n9",
+      "target": "configurable-bom_n11",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "configurable-bom_root",
+    "configurable-bom_n3",
+    "configurable-bom_n7",
+    "configurable-bom_n11"
+  ],
+  "explainabilitySummary": "Cypher 25 constraint pruning resolves the valid sub-BOM tree in milliseconds and flags conflicting option groups immediately.",
+  "telemetry": {
+    "dbHits": 142,
+    "rows": 13,
+    "elapsedMs": 6.0,
+    "sqlJoins": 6,
+    "sqlMs": 8900,
+    "sqlDbHits": 3026000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `manufacturing` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Part #11)",
+    "description": "Preview impact propagation across the Configurable Bill of Materials (CBOM / 150% BOM) graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "configurable-bom_n3",
+      "configurable-bom_n7",
+      "configurable-bom_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Part #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `manufacturing`"
+    ]
+  }
+}

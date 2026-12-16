@@ -1,0 +1,498 @@
+{
+  "useCase": {
+    "id": "transaction-ring",
+    "number": 8,
+    "title": "Transaction Fraud Ring",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_tx",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [
+      "transaction-base-model"
+    ],
+    "relatedUseCases": [
+      "account-takeover-fraud",
+      "transaction-monitoring",
+      "mule-account-mitigation"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/transaction-ring/",
+    "labels": [
+      "Account",
+      "Transaction"
+    ],
+    "relationships": [
+      "PERFORMS",
+      "BENEFITS_TO"
+    ],
+    "narrative": {
+      "tagline": "Expose 6-hop circular money-laundering loops in milliseconds.",
+      "hook": "$120,000 leaves Account A and cycles through five shell accounts with slight fee decay before returning to Account A within 90 minutes.",
+      "discoveryPrompt": "Ignite Circular Ring Traversal",
+      "ahaMoment": "Cypher closes the 6-hop cycle in 3.1 ms while an equivalent 6-way SQL self-JOIN explodes combinatorially across millions of rows.",
+      "businessTakeaway": "Detects round-tripping and layering rings in real time instead of overnight batch jobs.",
+      "kpiValue": "6 hops",
+      "kpiLabel": "Cycle in 3.1 ms"
+    },
+    "cypherQuery": "MATCH p = (a:Account)-[:PERFORMS]->(:Transaction)-[:BENEFITS_TO]->(:Account)\n          -[:PERFORMS|BENEFITS_TO*2..10]->(a)\nRETURN p LIMIT 15\n",
+    "sqlContrast": {
+      "joinCount": 12,
+      "estimatedSqlMs": 28000,
+      "sqlQuery": "SELECT t1.src FROM tx t1\nJOIN tx t2 ON t1.dst = t2.src JOIN tx t3 ON t2.dst = t3.src\nJOIN tx t4 ON t3.dst = t4.src JOIN tx t5 ON t4.dst = t5.src\nJOIN tx t6 ON t5.dst = t6.src AND t6.dst = t1.src;\n"
+    }
+  },
+  "rootId": "transaction-ring_root",
+  "nodes": [
+    {
+      "id": "transaction-ring_root",
+      "label": "Account",
+      "title": "Transaction Fraud Ring Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "transaction-ring",
+        "database": "finserv_tx",
+        "subDomain": "Retail Banking",
+        "pillars": "V, E, M",
+        "kpi": "6 hops Cycle in 3.1 ms"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "transaction-ring_n1",
+      "label": "Transaction",
+      "title": "Transaction #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 552.8,
+      "y": 486.1
+    },
+    {
+      "id": "transaction-ring_n2",
+      "label": "Account",
+      "title": "Account #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 333.2,
+      "y": 336.3
+    },
+    {
+      "id": "transaction-ring_n3",
+      "label": "Transaction",
+      "title": "Transaction #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 567.2,
+      "y": 193.9
+    },
+    {
+      "id": "transaction-ring_n4",
+      "label": "Account",
+      "title": "Account #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 786.8,
+      "y": 343.7
+    },
+    {
+      "id": "transaction-ring_n5",
+      "label": "Transaction",
+      "title": "Transaction #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 399.6,
+      "y": 532.5
+    },
+    {
+      "id": "transaction-ring_n6",
+      "label": "Account",
+      "title": "Account #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 231.4,
+      "y": 314.4
+    },
+    {
+      "id": "transaction-ring_n7",
+      "label": "Transaction",
+      "title": "Transaction #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 493.8,
+      "y": 129.8
+    },
+    {
+      "id": "transaction-ring_n8",
+      "label": "Account",
+      "title": "Account #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 851.9,
+      "y": 249.2
+    },
+    {
+      "id": "transaction-ring_n9",
+      "label": "Transaction",
+      "title": "Transaction #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 827.5,
+      "y": 487.6
+    },
+    {
+      "id": "transaction-ring_n10",
+      "label": "Account",
+      "title": "Account #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 188.5,
+      "y": 521.6
+    },
+    {
+      "id": "transaction-ring_n11",
+      "label": "Transaction",
+      "title": "Transaction #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 482.4,
+      "y": 92.1
+    },
+    {
+      "id": "transaction-ring_n12",
+      "label": "Account",
+      "title": "Account #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Retail Banking",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 1018.1,
+      "y": 435.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "transaction-ring_e0",
+      "source": "transaction-ring_root",
+      "target": "transaction-ring_n1",
+      "type": "PERFORMS",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e1",
+      "source": "transaction-ring_root",
+      "target": "transaction-ring_n2",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e2",
+      "source": "transaction-ring_root",
+      "target": "transaction-ring_n3",
+      "type": "PERFORMS",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e3",
+      "source": "transaction-ring_root",
+      "target": "transaction-ring_n4",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e4",
+      "source": "transaction-ring_n1",
+      "target": "transaction-ring_n5",
+      "type": "PERFORMS",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e5",
+      "source": "transaction-ring_n2",
+      "target": "transaction-ring_n6",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e6",
+      "source": "transaction-ring_n3",
+      "target": "transaction-ring_n7",
+      "type": "PERFORMS",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e7",
+      "source": "transaction-ring_n4",
+      "target": "transaction-ring_n8",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e8",
+      "source": "transaction-ring_n2",
+      "target": "transaction-ring_n9",
+      "type": "PERFORMS",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e9",
+      "source": "transaction-ring_n5",
+      "target": "transaction-ring_n10",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e10",
+      "source": "transaction-ring_n7",
+      "target": "transaction-ring_n11",
+      "type": "PERFORMS",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e11",
+      "source": "transaction-ring_n8",
+      "target": "transaction-ring_n12",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e12",
+      "source": "transaction-ring_n6",
+      "target": "transaction-ring_n7",
+      "type": "PERFORMS",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "transaction-ring_e13",
+      "source": "transaction-ring_n9",
+      "target": "transaction-ring_n11",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "transaction-ring_root",
+    "transaction-ring_n3",
+    "transaction-ring_n7",
+    "transaction-ring_n11"
+  ],
+  "explainabilitySummary": "Cypher closes the 6-hop cycle in 3.1 ms while an equivalent 6-way SQL self-JOIN explodes combinatorially across millions of rows.",
+  "telemetry": {
+    "dbHits": 142,
+    "rows": 13,
+    "elapsedMs": 6.0,
+    "sqlJoins": 12,
+    "sqlMs": 28000,
+    "sqlDbHits": 9520000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `finserv_tx` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Transaction #11)",
+    "description": "Preview impact propagation across the Transaction Fraud Ring graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "transaction-ring_n3",
+      "transaction-ring_n7",
+      "transaction-ring_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Transaction #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `finserv_tx`"
+    ]
+  }
+}

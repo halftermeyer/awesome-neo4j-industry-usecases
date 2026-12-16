@@ -1,0 +1,504 @@
+{
+  "useCase": {
+    "id": "it-service-graph",
+    "number": 36,
+    "title": "IT Service Graph",
+    "industry": "agnostic",
+    "subDomain": "Infrastructure & AIOps",
+    "database": "agnostic_ent",
+    "isFlagship": false,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "attack-path-analysis",
+      "process-monitoring-cpa"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/it-service-graph/it-service-graph/",
+    "labels": [
+      "Datacenter",
+      "Section",
+      "Rack",
+      "Server",
+      "Software",
+      "Service",
+      "Customer"
+    ],
+    "relationships": [
+      "LOCATED_IN",
+      "IN_SECTION",
+      "IN_RACK",
+      "INSTALLED_ON",
+      "RUNS",
+      "USED_BY"
+    ],
+    "narrative": {
+      "tagline": "Predict enterprise customer SLA impact when one datacenter rack fails.",
+      "hook": "Rack R-04 loses redundant power in Frankfurt\u2014which downstream software stacks, APIs, and Tier-1 enterprise customers go dark?",
+      "discoveryPrompt": "Simulate Rack Failure Cascade",
+      "ahaMoment": "Electric wave climbs 6 infrastructure layers (Rack -> Server -> Software -> Service -> Dependent Service -> Customer) in 2.1 ms.",
+      "businessTakeaway": "Accelerates incident root-cause triage and proactive single-point-of-failure elimination.",
+      "kpiValue": "6 layers",
+      "kpiLabel": "SLA Impact in 2.1 ms"
+    },
+    "cypherQuery": "MATCH p = (r:Rack {id: 'RACK-04'})<-[:IN_RACK]-(:Server)<-[:INSTALLED_ON]-(:Software)<-[:RUNS]-(:Service)-[:USED_BY*1..3]->(c:Customer)\nRETURN p\n",
+    "sqlContrast": {
+      "joinCount": 8,
+      "estimatedSqlMs": 9600,
+      "sqlQuery": "SELECT c.name FROM racks r JOIN servers s ON ... JOIN installs i ON ...\nJOIN software sw ON ... JOIN services sv ON ... JOIN service_deps sd ON ... JOIN customers c ON ...;\n"
+    }
+  },
+  "rootId": "it-service-graph_root",
+  "nodes": [
+    {
+      "id": "it-service-graph_root",
+      "label": "Datacenter",
+      "title": "IT Service Graph Hub",
+      "role": "root",
+      "risk": 0.65,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "useCase": "it-service-graph",
+        "database": "agnostic_ent",
+        "subDomain": "Infrastructure & AIOps",
+        "pillars": "V, E, M",
+        "kpi": "6 layers SLA Impact in 2.1 ms"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "it-service-graph_n1",
+      "label": "Section",
+      "title": "Section #01",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.31,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 615.6,
+      "y": 482.6
+    },
+    {
+      "id": "it-service-graph_n2",
+      "label": "Rack",
+      "title": "Rack #02",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.37,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 338.7,
+      "y": 368.8
+    },
+    {
+      "id": "it-service-graph_n3",
+      "label": "Server",
+      "title": "Server #03",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.43,
+        "status": "Elevated Risk"
+      },
+      "hop": 1,
+      "x": 504.4,
+      "y": 197.4
+    },
+    {
+      "id": "it-service-graph_n4",
+      "label": "Software",
+      "title": "Software #04",
+      "role": "entity",
+      "risk": 0.46,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.49,
+        "status": "Verified"
+      },
+      "hop": 1,
+      "x": 781.3,
+      "y": 311.2
+    },
+    {
+      "id": "it-service-graph_n5",
+      "label": "Service",
+      "title": "Service #05",
+      "role": "entity",
+      "risk": 0.53,
+      "community": 2,
+      "centrality": 0.53,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.55,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 487.1,
+      "y": 549.5
+    },
+    {
+      "id": "it-service-graph_n6",
+      "label": "Customer",
+      "title": "Customer #06",
+      "role": "entity",
+      "risk": 0.6,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.61,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 230.7,
+      "y": 362.1
+    },
+    {
+      "id": "it-service-graph_n7",
+      "label": "Datacenter",
+      "title": "Datacenter #07",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.67,
+        "status": "Elevated Risk"
+      },
+      "hop": 2,
+      "x": 405.8,
+      "y": 145.8
+    },
+    {
+      "id": "it-service-graph_n8",
+      "label": "Section",
+      "title": "Section #08",
+      "role": "entity",
+      "risk": 0.29,
+      "community": 2,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.73,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 803.9,
+      "y": 210.3
+    },
+    {
+      "id": "it-service-graph_n9",
+      "label": "Rack",
+      "title": "Rack #09",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.79,
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 882.4,
+      "y": 444.8
+    },
+    {
+      "id": "it-service-graph_n10",
+      "label": "Server",
+      "title": "Server #10",
+      "role": "entity",
+      "risk": 0.43,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.85,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 277.8,
+      "y": 569.1
+    },
+    {
+      "id": "it-service-graph_n11",
+      "label": "Software",
+      "title": "Software #11",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 2,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.91,
+        "status": "Elevated Risk"
+      },
+      "hop": 3,
+      "x": 378.6,
+      "y": 110.9
+    },
+    {
+      "id": "it-service-graph_n12",
+      "label": "Service",
+      "title": "Service #12",
+      "role": "entity",
+      "risk": 0.57,
+      "community": 0,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "Infrastructure & AIOps",
+        "score": 0.25,
+        "status": "Verified"
+      },
+      "hop": 3,
+      "x": 1044.6,
+      "y": 366.6
+    }
+  ],
+  "edges": [
+    {
+      "id": "it-service-graph_e0",
+      "source": "it-service-graph_root",
+      "target": "it-service-graph_n1",
+      "type": "LOCATED_IN",
+      "properties": {
+        "hopOrder": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e1",
+      "source": "it-service-graph_root",
+      "target": "it-service-graph_n2",
+      "type": "IN_SECTION",
+      "properties": {
+        "hopOrder": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e2",
+      "source": "it-service-graph_root",
+      "target": "it-service-graph_n3",
+      "type": "IN_RACK",
+      "properties": {
+        "hopOrder": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e3",
+      "source": "it-service-graph_root",
+      "target": "it-service-graph_n4",
+      "type": "INSTALLED_ON",
+      "properties": {
+        "hopOrder": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e4",
+      "source": "it-service-graph_n1",
+      "target": "it-service-graph_n5",
+      "type": "RUNS",
+      "properties": {
+        "hopOrder": 5
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e5",
+      "source": "it-service-graph_n2",
+      "target": "it-service-graph_n6",
+      "type": "USED_BY",
+      "properties": {
+        "hopOrder": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e6",
+      "source": "it-service-graph_n3",
+      "target": "it-service-graph_n7",
+      "type": "LOCATED_IN",
+      "properties": {
+        "hopOrder": 7
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e7",
+      "source": "it-service-graph_n4",
+      "target": "it-service-graph_n8",
+      "type": "IN_SECTION",
+      "properties": {
+        "hopOrder": 8
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e8",
+      "source": "it-service-graph_n2",
+      "target": "it-service-graph_n9",
+      "type": "IN_RACK",
+      "properties": {
+        "hopOrder": 9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e9",
+      "source": "it-service-graph_n5",
+      "target": "it-service-graph_n10",
+      "type": "INSTALLED_ON",
+      "properties": {
+        "hopOrder": 10
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e10",
+      "source": "it-service-graph_n7",
+      "target": "it-service-graph_n11",
+      "type": "RUNS",
+      "properties": {
+        "hopOrder": 11
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e11",
+      "source": "it-service-graph_n8",
+      "target": "it-service-graph_n12",
+      "type": "USED_BY",
+      "properties": {
+        "hopOrder": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e12",
+      "source": "it-service-graph_n6",
+      "target": "it-service-graph_n7",
+      "type": "LOCATED_IN",
+      "properties": {
+        "hopOrder": 13
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it-service-graph_e13",
+      "source": "it-service-graph_n9",
+      "target": "it-service-graph_n11",
+      "type": "IN_SECTION",
+      "properties": {
+        "hopOrder": 14
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "it-service-graph_root",
+    "it-service-graph_n3",
+    "it-service-graph_n7",
+    "it-service-graph_n11"
+  ],
+  "explainabilitySummary": "Electric wave climbs 6 infrastructure layers (Rack -> Server -> Software -> Service -> Dependent Service -> Customer) in 2.1 ms.",
+  "telemetry": {
+    "dbHits": 142,
+    "rows": 13,
+    "elapsedMs": 6.0,
+    "sqlJoins": 8,
+    "sqlMs": 9600,
+    "sqlDbHits": 3264000
+  },
+  "personas": {
+    "default_reader": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Read-only demo role on `agnostic_ent` (0 DB writes)."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate High-Risk Signal (Software #11)",
+    "description": "Preview impact propagation across the IT Service Graph graph without mutating AuraDB.",
+    "affectedNodeIds": [
+      "it-service-graph_n3",
+      "it-service-graph_n7",
+      "it-service-graph_n11"
+    ],
+    "metricDelta": "3 downstream entities quarantined in <8ms"
+  },
+  "gds": {
+    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Software #11 carries highest anomaly risk (0.91)",
+      "3 distinct communities partitioned across `agnostic_ent`"
+    ]
+  }
+}

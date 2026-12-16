@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+frontend/dist/
+frontend/.vite/
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Environment & secrets (NEVER commit Aura credentials)
+.env
+.env.local
+.env.*.local
+*.credentials
+aura-*.txt
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,569 @@
+{
+  "useCase": {
+    "id": "unified-quality-graph",
+    "number": 27,
+    "title": "The Unified Quality Graph",
+    "industry": "life-sciences",
+    "subDomain": "Quality",
+    "database": "lifesci_cq",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "recall-traceability",
+      "chemicals-of-concern",
+      "deviation-root-cause",
+      "patient-journey"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/unified-quality-graph/",
+    "labels": [
+      "Complaint",
+      "Product",
+      "Batch",
+      "Deviation",
+      "Equipment",
+      "RootCause",
+      "CAPA",
+      "Material",
+      "Chemical",
+      "Supplier",
+      "Distributor",
+      "Site"
+    ],
+    "relationships": [
+      "ABOUT",
+      "PRODUCES",
+      "AFFECTS",
+      true,
+      "CAUSED_BY",
+      "RESOLVED_BY",
+      "USED_IN",
+      "CONTAINED_IN",
+      "SUPPLIES",
+      "SHIPPED_TO",
+      "MADE_AT"
+    ],
+    "rbacPersonas": [
+      {
+        "id": "admin",
+        "label": "VP Quality & FDA Auditor",
+        "neo4jRole": "qa_auditor",
+        "summary": "Complete closed-loop GMP visibility from customer complaint to supplier lot, CAPA, and distributor shipments.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO qa_auditor;"
+      },
+      {
+        "id": "supplier_view",
+        "label": "External Supplier Portal (PBAC)",
+        "neo4jRole": "supplier_portal",
+        "summary": "Sub-graph PBAC restricts external partners to their own materials and batches\u2014hiding internal CAPA & complaint records.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq NODES Supplier, Material, Batch TO supplier_portal;\nDENY MATCH {*} ON GRAPH lifesci_cq NODES Complaint, CAPA, Deviation TO supplier_portal;\n"
+      }
+    ],
+    "narrative": {
+      "tagline": "One unified GMP graph from customer complaint to supplier raw material.",
+      "hook": "One adverse customer complaint arrives on Batch B-204. In one single traversal, uncover the faulty sterilizer, an open CAPA, a restricted chemical alias, and the 2 distributors needing immediate quarantine.",
+      "discoveryPrompt": "Launch Closed-Loop GMP Wave",
+      "ahaMoment": "A single 6-hop electric wave bridges Complaint -> Batch -> Deviation -> CAPA AND backward to Supplier Lot + forward to Distributors in 3.0 ms\u2014uniting 4 siloed quality systems.",
+      "businessTakeaway": "Replaces days of cross-system ERP/LIMS/QMS reconciliation with instant FDA-auditable root-cause and surgical recall scoping.",
+      "kpiValue": "6 hops",
+      "kpiLabel": "4 Silos Unified in 3 ms"
+    },
+    "cypherQuery": "MATCH p1 = (cmp:Complaint {id: 'CMP-701'})-[:ABOUT]->(b:Batch)<-[:AFFECTS]-(dev:Deviation)-[:CAUSED_BY]->(rc:RootCause)<-[:RESOLVED_BY]-(capa:CAPA)\nOPTIONAL MATCH p2 = (sup:Supplier)-[:SUPPLIES]->(m:Material)-[:USED_IN]->(b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN p1, p2\n",
+    "sqlContrast": {
+      "joinCount": 9,
+      "estimatedSqlMs": 16200,
+      "sqlQuery": "SELECT * FROM complaints cmp\nJOIN batches b ON cmp.batch_id = b.id\nJOIN deviations dev ON dev.batch_id = b.id\nJOIN root_causes rc ON dev.rc_id = rc.id\nJOIN capas ca ON ca.rc_id = rc.id\nJOIN batch_materials bm ON bm.batch_id = b.id\nJOIN materials m ON bm.mat_id = m.id\nJOIN suppliers s ON m.supplier_id = s.id\nJOIN shipments sh ON sh.batch_id = b.id\nJOIN distributors d ON sh.dist_id = d.id;\n"
+    }
+  },
+  "rootId": "comp_772",
+  "nodes": [
+    {
+      "id": "comp_772",
+      "label": "Complaint",
+      "title": "Complaint #CMP-2026-772",
+      "role": "root",
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "severity": "Critical (FDA Class I)",
+        "symptom": "Particulate Haze",
+        "region": "EU-DE",
+        "reported": "2026-11-04"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "comp_779",
+      "label": "Complaint",
+      "title": "Complaint #CMP-2026-779",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "severity": "Critical",
+        "symptom": "Sub-visible Particulates",
+        "region": "US-MA",
+        "reported": "2026-11-06"
+      },
+      "hop": 4,
+      "x": 927.7,
+      "y": 363.3
+    },
+    {
+      "id": "lot_041",
+      "label": "Batch",
+      "title": "Finished Lot LOT-2026-041",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "product": "CardioMab 50mg Vial",
+        "unitsReleased": 42000,
+        "status": "Recall Candidate"
+      },
+      "hop": 1,
+      "x": 639.4,
+      "y": 237.3
+    },
+    {
+      "id": "lot_042",
+      "label": "Batch",
+      "title": "Finished Lot LOT-2026-042",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "product": "CardioMab 50mg Vial",
+        "unitsReleased": 38500,
+        "status": "Quarantined"
+      },
+      "hop": 3,
+      "x": 856.6,
+      "y": 285.0
+    },
+    {
+      "id": "lot_039",
+      "label": "Batch",
+      "title": "Finished Lot LOT-2026-039",
+      "role": "entity",
+      "risk": 0.12,
+      "community": 2,
+      "centrality": 0.28,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "product": "CardioMab 50mg Vial",
+        "unitsReleased": 40000,
+        "status": "Released (Clean)"
+      },
+      "hop": 3,
+      "x": 645.4,
+      "y": 493.5
+    },
+    {
+      "id": "mat_api",
+      "label": "Material",
+      "title": "API Bulk Lot API-8812",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 0,
+      "centrality": 0.52,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "compound": "mAb-CM50",
+        "assay": "99.4%"
+      },
+      "hop": 2,
+      "x": 748.5,
+      "y": 242.4
+    },
+    {
+      "id": "mat_stopper",
+      "label": "Material",
+      "title": "Elastomer Stopper Lot EL-904",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 1,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "spec": "20mm Chlorobutyl",
+        "leachablesPpm": 18.4,
+        "specLimit": 5.0
+      },
+      "hop": 2,
+      "x": 711.4,
+      "y": 437.6
+    },
+    {
+      "id": "sup_helio",
+      "label": "Supplier",
+      "title": "HelioMed Polymers GmbH",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "site": "Basel, CH",
+        "auditRating": "Conditional",
+        "openCapas": 3
+      },
+      "hop": 3,
+      "x": 263.4,
+      "y": 395.0
+    },
+    {
+      "id": "sup_nord",
+      "label": "Supplier",
+      "title": "NordBio APIs AB",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 2,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "site": "Uppsala, SE",
+        "auditRating": "Approved",
+        "openCapas": 0
+      },
+      "hop": 3,
+      "x": 474.6,
+      "y": 186.5
+    },
+    {
+      "id": "dev_409",
+      "label": "Deviation",
+      "title": "Deviation #DEV-409",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 1,
+      "centrality": 0.81,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "description": "Silicone curing oven excursion (+14C)",
+        "date": "2026-09-18"
+      },
+      "hop": 4,
+      "x": 363.9,
+      "y": 494.4
+    },
+    {
+      "id": "capa_118",
+      "label": "CAPA",
+      "title": "CAPA #CAPA-2026-118",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 1,
+      "centrality": 0.76,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "owner": "QA Engineering",
+        "status": "Open - Overdue",
+        "effectiveness": "Pending"
+      },
+      "hop": 5,
+      "x": 929.7,
+      "y": 464.9
+    },
+    {
+      "id": "line_f3",
+      "label": "Equipment",
+      "title": "Fill-Finish Line F3",
+      "role": "entity",
+      "risk": 0.42,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "facility": "Dublin Sterile Plant",
+        "lastCalibration": "2026-10-01"
+      },
+      "hop": 2,
+      "x": 371.5,
+      "y": 437.6
+    },
+    {
+      "id": "dist_eu",
+      "label": "Distributor",
+      "title": "EuroPharma ColdChain",
+      "role": "entity",
+      "risk": 0.68,
+      "community": 0,
+      "centrality": 0.49,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "pallets": 18,
+        "countries": "DE, FR, NL"
+      },
+      "hop": 2,
+      "x": 408.6,
+      "y": 242.4
+    },
+    {
+      "id": "dist_us",
+      "label": "Distributor",
+      "title": "McKesson Biologics US",
+      "role": "entity",
+      "risk": 0.64,
+      "community": 0,
+      "centrality": 0.45,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "pallets": 14,
+        "countries": "US"
+      },
+      "hop": 4,
+      "x": 411.1,
+      "y": 144.4
+    },
+    {
+      "id": "sop_204",
+      "label": "Document",
+      "title": "SOP-QA-204 Incoming Inspection",
+      "role": "entity",
+      "risk": 0.55,
+      "community": 1,
+      "centrality": 0.41,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "version": "v4.2",
+        "gap": "Missing leachables FTIR gate"
+      },
+      "hop": 6,
+      "x": 843.5,
+      "y": 568.5
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "comp_772",
+      "target": "lot_041",
+      "type": "REPORTED_ON",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e2",
+      "source": "comp_779",
+      "target": "lot_042",
+      "type": "REPORTED_ON",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e3",
+      "source": "lot_041",
+      "target": "mat_stopper",
+      "type": "USED_MATERIAL",
+      "properties": {
+        "qty": 42500
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e4",
+      "source": "lot_042",
+      "target": "mat_stopper",
+      "type": "USED_MATERIAL",
+      "properties": {
+        "qty": 39000
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e5",
+      "source": "lot_041",
+      "target": "mat_api",
+      "type": "USED_MATERIAL",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e6",
+      "source": "lot_039",
+      "target": "mat_api",
+      "type": "USED_MATERIAL",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e7",
+      "source": "mat_stopper",
+      "target": "sup_helio",
+      "type": "SUPPLIED_BY",
+      "properties": {
+        "po": "PO-99214"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e8",
+      "source": "mat_api",
+      "target": "sup_nord",
+      "type": "SUPPLIED_BY",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e9",
+      "source": "sup_helio",
+      "target": "dev_409",
+      "type": "TRIGGERED_DEVIATION",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e10",
+      "source": "dev_409",
+      "target": "capa_118",
+      "type": "LINKED_TO_CAPA",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e11",
+      "source": "capa_118",
+      "target": "sop_204",
+      "type": "REVISES_DOC",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e12",
+      "source": "lot_041",
+      "target": "line_f3",
+      "type": "PRODUCED_ON",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e13",
+      "source": "lot_042",
+      "target": "line_f3",
+      "type": "PRODUCED_ON",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e14",
+      "source": "lot_041",
+      "target": "dist_eu",
+      "type": "SHIPPED_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e15",
+      "source": "lot_042",
+      "target": "dist_us",
+      "type": "SHIPPED_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "comp_772",
+    "lot_041",
+    "mat_stopper",
+    "sup_helio",
+    "dev_409",
+    "capa_118"
+  ],
+  "explainabilitySummary": "Two transatlantic FDA Class I particulate complaints converge in 4 hops on Elastomer Stopper Lot EL-904 from HelioMed Polymers, linked directly to an unclosed curing-oven deviation (DEV-409) and overdue CAPA-2026-118.",
+  "telemetry": {
+    "dbHits": 154,
+    "rows": 15,
+    "elapsedMs": 8.6,
+    "sqlJoins": 8,
+    "sqlMs": 5410,
+    "sqlDbHits": 2180000
+  },
+  "personas": {
+    "qa_auditor": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full FDA QA Auditor view: complaints, deviations, CAPAs, and full batch genealogy visible."
+    },
+    "supplier_portal": {
+      "redactedProperties": {},
+      "prunedNodeIds": [
+        "comp_772",
+        "comp_779",
+        "dev_409",
+        "capa_118"
+      ],
+      "summary": "Supplier Portal PBAC view: DENY MATCH on Complaint, Deviation, and CAPA nodes prunes 4 confidential QA records completely."
+    }
+  },
+  "whatIf": {
+    "title": "Isolate Stopper Lot EL-904 & Scope Recall",
+    "description": "Compute exact forward blast radius of Elastomer Stopper Lot EL-904 so only affected lots (041 & 042) are recalled while clean Lot 039 stays on market.",
+    "affectedNodeIds": [
+      "mat_stopper",
+      "lot_041",
+      "lot_042",
+      "dist_eu",
+      "dist_us",
+      "comp_772",
+      "comp_779"
+    ],
+    "metricDelta": "80,500 vials scoped surgically \u00b7 40,000 clean vials in Lot 039 spared"
+  },
+  "gds": {
+    "algorithm": "Betweenness Centrality + Impact Blast Radius (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Elastomer Stopper Lot EL-904 holds peak betweenness centrality (0.96) across complaints & lots",
+      "Lot 039 shares API-8812 but sits outside EL-904's blast radius (zero particulate exposure)",
+      "CAPA-2026-118 connects directly to SOP-QA-204 incoming inspection gap"
+    ]
+  }
+}

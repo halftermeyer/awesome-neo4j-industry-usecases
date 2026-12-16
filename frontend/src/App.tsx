@@ -1,0 +1,513 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { CommandPalette } from "./atlas/CommandPalette";
+import { DirectoryView } from "./atlas/DirectoryView";
+import { GraphAtlas } from "./atlas/GraphAtlas";
+import { CodeTelemetryPanel } from "./hud/CodeTelemetryPanel";
+import { NarrativeCard } from "./hud/NarrativeCard";
+import { NodeInspector } from "./hud/NodeInspector";
+import { PersonaSwitcher } from "./hud/PersonaSwitcher";
+import {
+  fetchAgaStatus,
+  fetchCatalog,
+  fetchUseCaseGraph,
+  runAgaStream,
+  teardownAgaSession,
+  triggerWhatIf,
+} from "./lib/api";
+import { ElectricWaveStage } from "./stage/ElectricWaveStage";
+import { TourBar } from "./tour/TourBar";
+import type {
+  AgaRunResult,
+  AgaStatus,
+  CatalogPayload,
+  GraphNode,
+  UseCaseGraphPayload,
+  WhatIfExecutionResult,
+} from "./types/demo";
+
+type ViewMode = "atlas" | "list" | "stage";
+
+const AUTO_ADVANCE_MS = 14000;
+
+export const App: React.FC = () => {
+  const [catalog, setCatalog] = useState<CatalogPayload | null>(null);
+  const [view, setView] = useState<ViewMode>("atlas");
+  const [activeUseCaseId, setActiveUseCaseId] = useState<string | null>(null);
+  const [graph, setGraph] = useState<UseCaseGraphPayload | null>(null);
+  const [activeRootId, setActiveRootId] = useState<string>("");
+  const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
+
+  const [theme, setTheme] = useState<"nocturnal" | "boardroom">("nocturnal");
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [codeCollapsed, setCodeCollapsed] = useState(false);
+
+  // Stage controls
+  const [speedMode, setSpeedMode] = useState<"story" | "lightning">("story");
+  const [xrayMode, setXrayMode] = useState(false);
+  const [waveTrigger, setWaveTrigger] = useState(0);
+  const [whatIfActive, setWhatIfActive] = useState(false);
+  const [whatIfResult, setWhatIfResult] = useState<WhatIfExecutionResult | null>(null);
+
+  // AGA controls
+  const [gdsActive, setGdsActive] = useState(false);
+  const [gdsRunning, setGdsRunning] = useState(false);
+  const [gdsProgress, setGdsProgress] = useState<{ progress: number; message: string } | null>(null);
+  const [gdsResult, setGdsResult] = useState<AgaRunResult | null>(null);
+  const [agaStatus, setAgaStatus] = useState<AgaStatus | null>(null);
+
+  // Guided Tour state
+  const [activePlaylistId, setActivePlaylistId] = useState<string>("executive-highlights");
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [timerProgress, setTimerProgress] = useState(0);
+
+  // Apply theme attribute to document root
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  // Initial load: catalog + AGA status + hash parsing
+  useEffect(() => {
+    const syncFromHash = (cat: CatalogPayload) => {
+      const hash = window.location.hash;
+      if (hash === "#list") {
+        setView("list");
+      } else if (hash.startsWith("#demo/")) {
+        const id = hash.slice("#demo/".length);
+        if (cat.useCases.some((u) => u.id === id)) {
+          setActiveUseCaseId(id);
+          setView("stage");
+        }
+      } else {
+        setView("atlas");
+      }
+    };
+
+    let loadedCatalog: CatalogPayload | null = null;
+    const onHashChange = () => {
+      if (loadedCatalog) syncFromHash(loadedCatalog);
+    };
+    window.addEventListener("hashchange", onHashChange);
+
+    fetchCatalog().then((cat) => {
+      loadedCatalog = cat;
+      setCatalog(cat);
+      syncFromHash(cat);
+    });
+    fetchAgaStatus().then(setAgaStatus);
+
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  // Load use case graph whenever activeUseCaseId changes
+  const loadUseCase = useCallback(async (id: string, persona?: string) => {
+    const data = await fetchUseCaseGraph(id, persona);
+    setGraph(data);
+    setActiveRootId(data.rootId);
+    setSelectedNode(null);
+    setWhatIfActive(false);
+    setWhatIfResult(null);
+    setGdsActive(false);
+    setGdsResult(null);
+    setWaveTrigger((v) => v + 1);
+  }, []);
+
+  const openUseCase = useCallback(
+    (id: string) => {
+      setActiveUseCaseId(id);
+      setView("stage");
+      window.location.hash = `#demo/${id}`;
+      loadUseCase(id);
+    },
+    [loadUseCase]
+  );
+
+  // Also load when activeUseCaseId is set via initial URL hash
+  useEffect(() => {
+    if (activeUseCaseId && (!graph || graph.useCase.id !== activeUseCaseId)) {
+      loadUseCase(activeUseCaseId);
+    }
+  }, [activeUseCaseId, graph, loadUseCase]);
+
+  const activePlaylist = useMemo(
+    () => catalog?.playlists.find((p) => p.id === activePlaylistId) || catalog?.playlists[0],
+    [catalog, activePlaylistId]
+  );
+
+  const currentIndex = useMemo(() => {
+    if (!activePlaylist || !activeUseCaseId) return -1;
+    return activePlaylist.useCaseIds.indexOf(activeUseCaseId);
+  }, [activePlaylist, activeUseCaseId]);
+
+  const stepTour = useCallback(
+    (delta: number) => {
+      if (!activePlaylist || activePlaylist.useCaseIds.length === 0) return;
+      const list = activePlaylist.useCaseIds;
+      const base = currentIndex >= 0 ? currentIndex : 0;
+      const nextIdx = (base + delta + list.length) % list.length;
+      openUseCase(list[nextIdx]);
+      setTimerProgress(0);
+    },
+    [activePlaylist, currentIndex, openUseCase]
+  );
+
+  const jumpToPlaylistIndex = useCallback(
+    (idx: number) => {
+      if (!activePlaylist || !activePlaylist.useCaseIds[idx]) return;
+      openUseCase(activePlaylist.useCaseIds[idx]);
+      setTimerProgress(0);
+    },
+    [activePlaylist, openUseCase]
+  );
+
+  // Auto-advance Guided Tour timer ring
+  useEffect(() => {
+    if (!isPlaying || !activePlaylist) {
+      setTimerProgress(0);
+      return;
+    }
+    if (view !== "stage" && activePlaylist.useCaseIds.length > 0) {
+      openUseCase(activePlaylist.useCaseIds[0]);
+    }
+    const started = performance.now();
+    const interval = window.setInterval(() => {
+      const elapsed = performance.now() - started;
+      const pct = Math.min(1, elapsed / AUTO_ADVANCE_MS);
+      setTimerProgress(pct);
+      if (pct >= 1) {
+        stepTour(1);
+      }
+    }, 80);
+    return () => window.clearInterval(interval);
+  }, [isPlaying, activeUseCaseId, activePlaylist, view, openUseCase, stepTour]);
+
+  // Presenter Keyboard Shortcuts (AoC-2026 faithful)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+        return;
+      }
+      if (cmdOpen) return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+
+      if (e.key === "ArrowRight") {
+        setIsPlaying(false);
+        stepTour(1);
+      } else if (e.key === "ArrowLeft") {
+        setIsPlaying(false);
+        stepTour(-1);
+      } else if (e.key === " ") {
+        e.preventDefault();
+        setIsPlaying((p) => !p);
+      } else if (e.key.toLowerCase() === "r" && view === "stage") {
+        setWaveTrigger((v) => v + 1);
+      } else if (e.key.toLowerCase() === "x" && view === "stage") {
+        setXrayMode((v) => !v);
+      } else if (e.key.toLowerCase() === "s" && view === "stage") {
+        setSpeedMode((v) => (v === "story" ? "lightning" : "story"));
+      } else if (e.key.toLowerCase() === "g" || e.key === "Escape") {
+        setIsPlaying(false);
+        setView("atlas");
+        window.location.hash = "#graph";
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [cmdOpen, stepTour, view]);
+
+  const handleSwitchPersona = async (persona: string) => {
+    if (!activeUseCaseId) return;
+    setIsPlaying(false);
+    const updated = await fetchUseCaseGraph(activeUseCaseId, persona);
+    setGraph(updated);
+    setSelectedNode(null);
+    setWaveTrigger((v) => v + 1);
+  };
+
+  const handleToggleWhatIf = async () => {
+    if (!activeUseCaseId) return;
+    setIsPlaying(false);
+    if (whatIfActive) {
+      setWhatIfActive(false);
+      setWhatIfResult(null);
+      return;
+    }
+    setWhatIfActive(true);
+    const res = await triggerWhatIf(activeUseCaseId);
+    setWhatIfResult(res);
+    setWaveTrigger((v) => v + 1);
+  };
+
+  const handleRunAga = async () => {
+    if (!activeUseCaseId) return;
+    setIsPlaying(false);
+    if (gdsActive) {
+      setGdsActive(false);
+      setGdsResult(null);
+      return;
+    }
+    setGdsRunning(true);
+    setGdsProgress({ progress: 10, message: "Connecting to pooled AGA session..." });
+    try {
+      const res = await runAgaStream(activeUseCaseId, (_stage, progress, message) => {
+        setGdsProgress({ progress, message });
+      });
+      setGdsResult(res);
+      setGdsActive(true);
+      fetchAgaStatus().then(setAgaStatus);
+    } finally {
+      setGdsRunning(false);
+    }
+  };
+
+  const handleTeardownAga = async () => {
+    await teardownAgaSession();
+    setGdsActive(false);
+    setGdsResult(null);
+    fetchAgaStatus().then(setAgaStatus);
+  };
+
+  if (!catalog) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          height: "100%",
+          fontFamily: "var(--font-display)",
+          color: "var(--accent-cyan)",
+        }}
+      >
+        Initializing Neo4j Industry Atlas...
+      </div>
+    );
+  }
+
+  const activeIndustry = graph
+    ? catalog.industries.find((i) => i.id === graph.useCase.industry)
+    : undefined;
+
+  const isLive = Boolean(catalog.runtime?.auraConnected);
+
+  return (
+    <div className="app-shell">
+      {/* Top Floating Presenter Header */}
+      <header className="top-bar">
+        <button
+          className="glass-pill brand-pill"
+          onClick={() => {
+            setIsPlaying(false);
+            setView("atlas");
+            window.location.hash = "#graph";
+          }}
+        >
+          <span className="brand-dot" />
+          <span className="brand-title">Neo4j Industry Atlas</span>
+          <span className="brand-sub">37 Use Cases · 9 Aura DBs</span>
+        </button>
+
+        {/* #graph <-> #list <-> Stage mode switcher */}
+        <div className="segmented" role="navigation" aria-label="View mode">
+          <button
+            className={view === "atlas" ? "active" : ""}
+            onClick={() => {
+              setIsPlaying(false);
+              setView("atlas");
+              window.location.hash = "#graph";
+            }}
+          >
+            #graph Atlas
+          </button>
+          <button
+            className={view === "list" ? "active" : ""}
+            onClick={() => {
+              setIsPlaying(false);
+              setView("list");
+              window.location.hash = "#list";
+            }}
+          >
+            #list Directory
+          </button>
+          {activeUseCaseId && (
+            <button
+              className={view === "stage" ? "active" : ""}
+              onClick={() => {
+                setView("stage");
+                window.location.hash = `#demo/${activeUseCaseId}`;
+              }}
+            >
+              Active Stage
+            </button>
+          )}
+        </div>
+
+        {/* Right utilities: Search (Cmd+K), Mode pill, AGA pill, Boardroom Light toggle */}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button className="icon-btn" onClick={() => setCmdOpen(true)}>
+            Search <span className="kbd">⌘K</span>
+          </button>
+
+          <div className="glass-pill" style={{ fontSize: 11.5 }}>
+            <span className={`status-dot ${isLive ? "live" : "offline"}`} />
+            <span>{isLive ? "Aura Live" : "Offline Snapshot"}</span>
+          </div>
+
+          {agaStatus && (agaStatus.jobsExecuted > 0 || agaStatus.state === "ready") && (
+            <button
+              className="icon-btn danger"
+              onClick={handleTeardownAga}
+              title="Stop shared Aura Graph Analytics session & clear cache"
+            >
+              AGA: {agaStatus.memory} · Teardown
+            </button>
+          )}
+
+          <button
+            className="icon-btn"
+            onClick={() => setTheme((t) => (t === "nocturnal" ? "boardroom" : "nocturnal"))}
+            title="Switch Nocturnal Stage / Boardroom Light projector theme"
+          >
+            {theme === "nocturnal" ? "☀ Boardroom" : "☾ Nocturnal"}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Viewport */}
+      {view === "atlas" && (
+        <GraphAtlas catalog={catalog} theme={theme} onSelectUseCase={openUseCase} />
+      )}
+
+      {view === "list" && <DirectoryView catalog={catalog} onSelectUseCase={openUseCase} />}
+
+      {view === "stage" && graph && (
+        <>
+          <ElectricWaveStage
+            graph={graph}
+            theme={theme}
+            industryColor={activeIndustry?.color || "#5dd8ff"}
+            speedMode={speedMode}
+            xrayMode={xrayMode}
+            whatIfActive={whatIfActive}
+            gdsActive={gdsActive}
+            waveTrigger={waveTrigger}
+            activeRootId={activeRootId}
+            selectedNodeId={selectedNode?.id ?? null}
+            onSelectNode={(node) => {
+              setIsPlaying(false);
+              setSelectedNode(node);
+            }}
+            onRerootNode={(nid) => {
+              setIsPlaying(false);
+              setActiveRootId(nid);
+              setWaveTrigger((v) => v + 1);
+            }}
+          />
+
+          <PersonaSwitcher graph={graph} onSwitchPersona={handleSwitchPersona} />
+
+          <NarrativeCard
+            graph={graph}
+            industry={activeIndustry}
+            whatIfActive={whatIfActive}
+            whatIfResult={whatIfResult}
+            gdsActive={gdsActive}
+            gdsRunning={gdsRunning}
+            gdsProgress={gdsProgress}
+            gdsResult={gdsResult}
+            onToggleWhatIf={handleToggleWhatIf}
+            onRunAga={handleRunAga}
+          />
+
+          <CodeTelemetryPanel
+            graph={graph}
+            collapsed={codeCollapsed}
+            onToggleCollapse={() => setCodeCollapsed((c) => !c)}
+          />
+
+          {/* Explainability Path Ribbon (bottom-center) */}
+          <div className="explain-ribbon">
+            <div
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                color: "var(--accent-emerald)",
+                marginBottom: 3,
+              }}
+            >
+              Explainability Path · {graph.explainabilityPath.length - 1} Hops (Double-click any node
+              to re-root Electric Wave)
+            </div>
+            <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
+              {graph.explainabilitySummary}
+            </div>
+          </div>
+
+          <NodeInspector
+            node={selectedNode}
+            onClose={() => setSelectedNode(null)}
+            onReroot={(nid) => {
+              setActiveRootId(nid);
+              setWaveTrigger((v) => v + 1);
+            }}
+          />
+        </>
+      )}
+
+      {/* Persistent AoC-2026 Guided Tour Bar */}
+      <TourBar
+        mode={view}
+        playlists={catalog.playlists}
+        activePlaylistId={activePlaylistId}
+        currentIndex={currentIndex}
+        isPlaying={isPlaying}
+        timerProgress={timerProgress}
+        speedMode={speedMode}
+        xrayMode={xrayMode}
+        onSelectPlaylist={(pid) => {
+          setActivePlaylistId(pid);
+          setIsPlaying(false);
+          const pl = catalog.playlists.find((p) => p.id === pid);
+          if (pl && pl.useCaseIds.length > 0 && view === "stage") {
+            openUseCase(pl.useCaseIds[0]);
+          }
+        }}
+        onStep={(delta) => {
+          setIsPlaying(false);
+          stepTour(delta);
+        }}
+        onJumpToIndex={(idx) => {
+          setIsPlaying(false);
+          jumpToPlaylistIndex(idx);
+        }}
+        onTogglePlay={() => setIsPlaying((p) => !p)}
+        onReplayWave={() => setWaveTrigger((v) => v + 1)}
+        onToggleSpeed={() => setSpeedMode((s) => (s === "story" ? "lightning" : "story"))}
+        onToggleXray={() => setXrayMode((x) => !x)}
+        onReturnToAtlas={() => {
+          setIsPlaying(false);
+          setView("atlas");
+          window.location.hash = "#graph";
+        }}
+      />
+
+      <CommandPalette
+        open={cmdOpen}
+        catalog={catalog}
+        onClose={() => setCmdOpen(false)}
+        onSelectUseCase={openUseCase}
+        onSelectPlaylist={(pid) => {
+          setActivePlaylistId(pid);
+          const pl = catalog.playlists.find((p) => p.id === pid);
+          if (pl && pl.useCaseIds[0]) {
+            openUseCase(pl.useCaseIds[0]);
+          }
+        }}
+      />
+    </div>
+  );
+};
