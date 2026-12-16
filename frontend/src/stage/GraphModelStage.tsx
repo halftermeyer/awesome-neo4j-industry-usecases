@@ -613,31 +613,58 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
       projectedSupersRef.current = superHitAnchors;
 
+      // Lookup supertype 3D spheres by label so supertype-declared relationships (e.g. (:WorkflowStep)-[:PRECEDES]->(:WorkflowStep))
+      // anchor cleanly onto the Venn shell rim in Venn mode or onto the abstract star in IS_A mode!
+      const superSphereByLabel = new Map(superSpheres.map((sh) => [sh.st.label, sh]));
+
       // 3. Draw Solid Domain Directed Relationship Filaments + Arrowheads + Labels
       const relHitAnchors: Array<{ key: string; lx: number; ly: number }> = [];
 
       for (const se of schemaEdges) {
         const { rel, key, isSelfLoop, pairIndex, pairTotal } = se;
-        const p3S = posMap.get(rel.sourceLabel);
-        const p3T = posMap.get(rel.targetLabel);
-        const prS = projMap.get(rel.sourceLabel);
-        const prT = projMap.get(rel.targetLabel);
+        const superSrc = superSphereByLabel.get(rel.sourceLabel);
+        const superTgt = superSphereByLabel.get(rel.targetLabel);
+
+        const resolveEndpoint = (lbl: string, superMatch: typeof superSrc): Vec3 | undefined => {
+          if (superMatch) {
+            if (hierarchyMode === "isa") return superMatch.isaPos3D;
+            // In Venn mode, anchor cleanly onto the upper-outer rim of the translucent 3D Venn shell
+            const c = superMatch.center3D;
+            const rLen = Math.hypot(c.x, c.z);
+            const rx = rLen > 1 ? c.x / rLen : 0.7;
+            const rz = rLen > 1 ? c.z / rLen : 0.7;
+            return {
+              x: c.x + rx * superMatch.radius3D * 0.62,
+              y: c.y - superMatch.radius3D * 0.74,
+              z: c.z + rz * superMatch.radius3D * 0.62,
+            };
+          }
+          return posMap.get(lbl);
+        };
+
+        const p3S = resolveEndpoint(rel.sourceLabel, superSrc);
+        const p3T = resolveEndpoint(rel.targetLabel, superTgt);
+        const prS = p3S ? project3D(p3S, cam, cx, cy) : undefined;
+        const prT = p3T ? project3D(p3T, cam, cx, cy) : undefined;
         if (!p3S || !p3T || !prS?.visible || !prT?.visible) continue;
 
-        const srcColor = labelColorMap.get(rel.sourceLabel) || industryColor;
-        const tgtColor = labelColorMap.get(rel.targetLabel) || industryColor;
+        const srcColor = superSrc?.st.color || labelColorMap.get(rel.sourceLabel) || industryColor;
+        const tgtColor = superTgt?.st.color || labelColorMap.get(rel.targetLabel) || industryColor;
 
         const isEdgeHot =
           !hasFocus ||
           activeRelFocus === key ||
           (activeNodeFocus !== null &&
-            (rel.sourceLabel === activeNodeFocus || rel.targetLabel === activeNodeFocus)) ||
+            (rel.sourceLabel === activeNodeFocus ||
+              rel.targetLabel === activeNodeFocus ||
+              Boolean(rel.appliesToSubtypes?.includes(activeNodeFocus)))) ||
           (activeSuperFocus !== null &&
-            litLabels.has(rel.sourceLabel) &&
-            litLabels.has(rel.targetLabel));
+            (rel.sourceLabel === activeSuperFocus ||
+              rel.targetLabel === activeSuperFocus ||
+              (litLabels.has(rel.sourceLabel) && litLabels.has(rel.targetLabel))));
         const isDirectlySelected = activeRelFocus === key;
         const avgFog = (prS.fog + prT.fog) * 0.5;
-        const edgeAlpha = isDirectlySelected ? 1.0 : isEdgeHot ? 0.82 * avgFog : 0.14 * avgFog;
+        const edgeAlpha = isDirectlySelected ? 1.0 : isEdgeHot ? 0.85 * avgFog : 0.14 * avgFog;
 
         if (isSelfLoop) {
           // True 3D Cubic Bezier teardrop self-loop anchored at p3S at BOTH u=0 and u=1

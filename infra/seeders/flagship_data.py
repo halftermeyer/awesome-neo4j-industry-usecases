@@ -26,8 +26,9 @@ def _node(
     centrality: float = 0.35,
     on_critical_path: bool = False,
     highlight_color: str | None = None,
+    extra_labels: list[str] | None = None,
 ) -> dict[str, Any]:
-    return {
+    node: dict[str, Any] = {
         "id": nid,
         "label": label,
         "title": title,
@@ -39,6 +40,9 @@ def _node(
         "highlightColor": highlight_color,
         "properties": props,
     }
+    if extra_labels:
+        node["extraLabels"] = extra_labels
+    return node
 
 
 def _edge(
@@ -454,15 +458,15 @@ def build_patient_journey() -> dict[str, Any]:
 
 def build_process_monitoring_cpa() -> dict[str, Any]:
     nodes = [
-        _node("st_start", "Operation", "OP-010 Battery Cell Receiving", {"durationHrs": 4.0, "slackHrs": 0.0, "station": "Bay A1"}, role="root", risk=0.30, community=0, centrality=0.74, on_critical_path=True),
-        _node("st_celltest", "Operation", "OP-020 Cell Impedance Grading", {"durationHrs": 6.5, "slackHrs": 0.0, "station": "Lab B2"}, role="entity", risk=0.45, community=0, centrality=0.81, on_critical_path=True),
-        _node("st_module", "Operation", "OP-030 Module Laser Welding", {"durationHrs": 9.0, "slackHrs": 0.0, "station": "Robot Cell W4", "oee": "78%"}, role="alert", risk=0.92, community=1, centrality=0.97, on_critical_path=True),
-        _node("st_bms", "Operation", "OP-040 BMS Firmware Flash & Thermal", {"durationHrs": 5.5, "slackHrs": 0.0, "station": "Bench T1"}, role="entity", risk=0.68, community=1, centrality=0.84, on_critical_path=True),
-        _node("st_pack", "Operation", "OP-050 Pack Enclosure & Leak Test", {"durationHrs": 7.0, "slackHrs": 0.0, "station": "Line P2"}, role="entity", risk=0.61, community=1, centrality=0.86, on_critical_path=True),
-        _node("st_eol", "Operation", "OP-060 End-of-Line HV Certification", {"durationHrs": 4.0, "slackHrs": 0.0, "station": "Bay Z9", "totalCritHrs": 36.0}, role="entity", risk=0.52, community=1, centrality=0.88, on_critical_path=True),
-        _node("st_tray", "Operation", "OP-022 Aluminum Tray CNC Milling", {"durationHrs": 5.0, "slackHrs": 4.5, "station": "CNC-07"}, role="entity", risk=0.20, community=2, centrality=0.44),
-        _node("st_cool", "Operation", "OP-032 Cooling Plate Brazing", {"durationHrs": 6.0, "slackHrs": 4.5, "station": "Furnace F2"}, role="entity", risk=0.26, community=2, centrality=0.49),
-        _node("st_harness", "Operation", "OP-035 HV Wiring Harness Prep", {"durationHrs": 3.5, "slackHrs": 6.0, "station": "Sub-Asm H1"}, role="entity", risk=0.14, community=2, centrality=0.35),
+        _node("st_start", "Operation", "OP-010 Battery Cell Receiving", {"durationHrs": 4.0, "slackHrs": 0.0, "station": "Bay A1"}, role="root", risk=0.30, community=0, centrality=0.74, on_critical_path=True, extra_labels=["WorkflowStep"]),
+        _node("st_celltest", "Operation", "OP-020 Cell Impedance Grading", {"durationHrs": 6.5, "slackHrs": 0.0, "station": "Lab B2"}, role="entity", risk=0.45, community=0, centrality=0.81, on_critical_path=True, extra_labels=["WorkflowStep"]),
+        _node("st_module", "Operation", "OP-030 Module Laser Welding", {"durationHrs": 9.0, "slackHrs": 0.0, "station": "Robot Cell W4", "oee": "78%"}, role="alert", risk=0.92, community=1, centrality=0.97, on_critical_path=True, extra_labels=["WorkflowStep"]),
+        _node("st_bms", "Operation", "OP-040 BMS Firmware Flash & Thermal", {"durationHrs": 5.5, "slackHrs": 0.0, "station": "Bench T1"}, role="entity", risk=0.68, community=1, centrality=0.84, on_critical_path=True, extra_labels=["WorkflowStep"]),
+        _node("st_pack", "Operation", "OP-050 Pack Enclosure & Leak Test", {"durationHrs": 7.0, "slackHrs": 0.0, "station": "Line P2"}, role="entity", risk=0.61, community=1, centrality=0.86, on_critical_path=True, extra_labels=["WorkflowStep"]),
+        _node("st_eol", "Operation", "OP-060 End-of-Line HV Certification", {"durationHrs": 4.0, "slackHrs": 0.0, "station": "Bay Z9", "totalCritHrs": 36.0}, role="entity", risk=0.52, community=1, centrality=0.88, on_critical_path=True, extra_labels=["WorkflowStep"]),
+        _node("st_tray", "Operation", "OP-022 Aluminum Tray CNC Milling", {"durationHrs": 5.0, "slackHrs": 4.5, "station": "CNC-07"}, role="entity", risk=0.20, community=2, centrality=0.44, extra_labels=["WorkflowStep"]),
+        _node("st_cool", "Operation", "OP-032 Cooling Plate Brazing", {"durationHrs": 6.0, "slackHrs": 4.5, "station": "Furnace F2"}, role="entity", risk=0.26, community=2, centrality=0.49, extra_labels=["WorkflowStep"]),
+        _node("st_harness", "Operation", "OP-035 HV Wiring Harness Prep", {"durationHrs": 3.5, "slackHrs": 6.0, "station": "Sub-Asm H1"}, role="entity", risk=0.14, community=2, centrality=0.35, extra_labels=["WorkflowStep"]),
         _node("sup_cathode", "Supplier", "KoreaCell Dynamics (Tier-1)", {"leadTimeDays": 12, "onTimePct": "84%", "delayRisk": "High"}, role="alert", risk=0.89, community=0, centrality=0.72),
         _node("sup_laser", "Supplier", "OptiWeld Optics GmbH", {"part": "Collimator Lens", "sparesOnHand": 1}, role="alert", risk=0.85, community=1, centrality=0.67),
         _node("ord_oem", "Order", "OEM Delivery #ORD-8820 (240 Packs)", {"slaDeadline": "2026-12-20", "penaltyPerDay": "$85,000"}, role="alert", risk=0.82, community=1, centrality=0.79, on_critical_path=True),

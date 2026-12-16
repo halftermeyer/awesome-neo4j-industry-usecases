@@ -1315,11 +1315,11 @@ useCases:
       kpiValue: "42.5 hrs"
       kpiLabel: Critical Path (0 Slack)
     cypherQuery: |
-      MATCH p = (ko:KickOff)-[:TIME|DEPENDS_ON*1..8]->(j:Job)-[:RUNS_ON]->(m:Machine)
-      WHERE j.onCriticalPath = true
-      RETURN p, j.id AS job, j.durationHours AS duration, m.name AS machine
+      MATCH p = (start:WorkflowStep {id: 'st_start'})-[:PRECEDES*1..6]->(step:WorkflowStep)
+      WHERE step.onCriticalPath = true
+      RETURN p, step.id AS step, step.durationHrs AS duration, step.slackHrs AS slack
     gdsQuery: |
-      gds.dag.longest_path.stream(G, relationship_weight_property="duration")
+      CALL gds.dag.longestPath.stream('process-monitoring-cpa-proj', { relationshipWeightProperty: 'weight' })
     sqlContrast:
       joinCount: 8
       estimatedSqlMs: 12400

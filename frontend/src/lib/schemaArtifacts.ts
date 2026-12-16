@@ -33,6 +33,8 @@ export interface DerivedRelType {
   targetLabel: string;
   count: number;
   properties: Array<{ name: string; cypherType: string }>;
+  declaredOnSupertype?: boolean;
+  appliesToSubtypes?: string[];
 }
 
 function inferCypherType(value: unknown): string {
@@ -369,16 +371,42 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
     relAgg.set(key, agg);
   }
 
-  const relTypes: DerivedRelType[] = Array.from(relAgg.values()).map((r) => ({
-    type: r.type,
-    sourceLabel: r.sourceLabel,
-    targetLabel: r.targetLabel,
-    count: r.count,
-    properties: Array.from(r.propTypes.entries()).map(([name, cypherType]) => ({
-      name,
-      cypherType,
-    })),
-  }));
+  const relTypes: DerivedRelType[] = Array.from(relAgg.values()).map((r) => {
+    // Promote CPA :PRECEDES self-loop onto the :WorkflowStep supertype so it governs all workflow steps via multi-label inheritance
+    if (
+      graph.useCase.id === "process-monitoring-cpa" &&
+      r.type === "PRECEDES" &&
+      r.sourceLabel === r.targetLabel
+    ) {
+      const wfSuper = supertypes.find(
+        (st) => st.label === "WorkflowStep" && st.childLabels.includes(r.sourceLabel)
+      );
+      if (wfSuper) {
+        return {
+          type: r.type,
+          sourceLabel: wfSuper.label,
+          targetLabel: wfSuper.label,
+          count: r.count,
+          properties: Array.from(r.propTypes.entries()).map(([name, cypherType]) => ({
+            name,
+            cypherType,
+          })),
+          declaredOnSupertype: true,
+          appliesToSubtypes: wfSuper.childLabels,
+        };
+      }
+    }
+    return {
+      type: r.type,
+      sourceLabel: r.sourceLabel,
+      targetLabel: r.targetLabel,
+      count: r.count,
+      properties: Array.from(r.propTypes.entries()).map(([name, cypherType]) => ({
+        name,
+        cypherType,
+      })),
+    };
+  });
 
   const lblPreview = nodeTypes
     .slice(0, 4)
@@ -448,8 +476,14 @@ export function generateCypherGraphType(graph: UseCaseGraphPayload): string {
       rt.properties.length > 0
         ? ` => { ${rt.properties.map((p) => `${p.name} :: ${p.cypherType}`).join(", ")} }`
         : "";
+    const superNote =
+      rt.declaredOnSupertype && rt.appliesToSubtypes?.length
+        ? `  // Supertype rule — applies to all :${rt.sourceLabel} subtypes (${rt.appliesToSubtypes
+            .map((s) => `:${s}`)
+            .join(", ")}) via multi-label inheritance\n`
+        : "";
     entries.push(
-      `  (:\`${rt.sourceLabel}\`)-[:\`${rt.type}\`${propsBlock}]->(:\`${rt.targetLabel}\`)`
+      `${superNote}  (:\`${rt.sourceLabel}\`)-[:\`${rt.type}\`${propsBlock}]->(:\`${rt.targetLabel}\`)`
     );
   }
 
@@ -507,7 +541,19 @@ export function generateOntologyGraphSpec(graph: UseCaseGraphPayload): string {
       sourceNodeType: rt.sourceLabel,
       targetNodeType: rt.targetLabel,
       directed: true,
-      description: `Directed :${rt.type} relationship from :${rt.sourceLabel} to :${rt.targetLabel}.`,
+      ...(rt.declaredOnSupertype
+        ? {
+            declaredOnSupertype: true,
+            appliesToSubtypes: rt.appliesToSubtypes || [],
+          }
+        : {}),
+      description: rt.declaredOnSupertype
+        ? `Directed :${rt.type} sequencing rule declared on abstract supertype :${rt.sourceLabel} — applies to all subtypes (${(
+            rt.appliesToSubtypes || []
+          )
+            .map((s) => `:${s}`)
+            .join(", ")}) via multi-label inheritance.`
+        : `Directed :${rt.type} relationship from :${rt.sourceLabel} to :${rt.targetLabel}.`,
       properties: rt.properties.map((p) => ({
         name: p.name,
         type: p.cypherType,

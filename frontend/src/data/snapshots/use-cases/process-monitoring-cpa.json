@@ -56,8 +56,8 @@
       "kpiValue": "42.5 hrs",
       "kpiLabel": "Critical Path (0 Slack)"
     },
-    "cypherQuery": "MATCH p = (ko:KickOff)-[:TIME|DEPENDS_ON*1..8]->(j:Job)-[:RUNS_ON]->(m:Machine)\nWHERE j.onCriticalPath = true\nRETURN p, j.id AS job, j.durationHours AS duration, m.name AS machine\n",
-    "gdsQuery": "gds.dag.longest_path.stream(G, relationship_weight_property=\"duration\")\n",
+    "cypherQuery": "MATCH p = (start:WorkflowStep {id: 'st_start'})-[:PRECEDES*1..6]->(step:WorkflowStep)\nWHERE step.onCriticalPath = true\nRETURN p, step.id AS step, step.durationHrs AS duration, step.slackHrs AS slack\n",
+    "gdsQuery": "CALL gds.dag.longestPath.stream('process-monitoring-cpa-proj', { relationshipWeightProperty: 'weight' })\n",
     "sqlContrast": {
       "joinCount": 8,
       "estimatedSqlMs": 12400,
@@ -81,6 +81,9 @@
         "slackHrs": 0.0,
         "station": "Bay A1"
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 0,
       "x": 560.0,
       "y": 340.0
@@ -100,6 +103,9 @@
         "slackHrs": 0.0,
         "station": "Lab B2"
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 1,
       "x": 644.2,
       "y": 231.2
@@ -120,6 +126,9 @@
         "station": "Robot Cell W4",
         "oee": "78%"
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 2,
       "x": 765.9,
       "y": 233.4
@@ -139,6 +148,9 @@
         "slackHrs": 0.0,
         "station": "Bench T1"
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 3,
       "x": 890.0,
       "y": 278.8
@@ -158,6 +170,9 @@
         "slackHrs": 0.0,
         "station": "Line P2"
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 3,
       "x": 655.0,
       "y": 510.8
@@ -178,6 +193,9 @@
         "station": "Bay Z9",
         "totalCritHrs": 36.0
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 4,
       "x": 974.2,
       "y": 366.2
@@ -197,6 +215,9 @@
         "slackHrs": 4.5,
         "station": "CNC-07"
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 1,
       "x": 668.6,
       "y": 426.5
@@ -216,6 +237,9 @@
         "slackHrs": 4.5,
         "station": "Furnace F2"
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 2,
       "x": 611.0,
       "y": 480.0
@@ -235,6 +259,9 @@
         "slackHrs": 6.0,
         "station": "Sub-Asm H1"
       },
+      "extraLabels": [
+        "WorkflowStep"
+      ],
       "hop": 2,
       "x": 297.2,
       "y": 290.3

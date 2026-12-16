@@ -23,12 +23,18 @@ export function buildScenarioQueries(
   graph: UseCaseGraphPayload
 ): Record<QueryTriggerId, ActiveQuerySpec> {
   const { useCase } = graph;
+  const isCpa = useCase.id === "process-monitoring-cpa";
   const rootNode = graph.nodes.find((n) => n.id === graph.rootId) || graph.nodes[0];
-  const rootLabel = rootNode?.label || useCase.labels[0] || "Entity";
+  const rootLabel = isCpa ? "WorkflowStep" : rootNode?.label || useCase.labels[0] || "Entity";
   const rootTitle = (rootNode?.title || useCase.title).replace(/'/g, "\\'");
-  const relList = (useCase.relationships.length > 0 ? useCase.relationships : ["CONNECTED_TO"])
-    .slice(0, 4)
-    .join("|");
+  const liveEdgeTypes = Array.from(new Set(graph.edges.map((e) => e.type)));
+  const relPool =
+    liveEdgeTypes.length > 0
+      ? liveEdgeTypes
+      : useCase.relationships.length > 0
+      ? useCase.relationships
+      : ["CONNECTED_TO"];
+  const relList = relPool.slice(0, 4).join("|");
   const affectedIds = JSON.stringify((graph.whatIf?.affectedNodeIds || []).slice(0, 5));
   const explainIds = JSON.stringify(graph.explainabilityPath || []);
   const gdsAlgos =
@@ -78,12 +84,32 @@ RETURN count(DISTINCT impacted) AS blastRadiusNodes,
        collect(DISTINCT coalesce(impacted.title, impacted.id))[..8] AS affectedEntities
 // Outcome: ${graph.whatIf?.metricDelta || "0 writes persisted to AuraDB"}`;
 
-  const gdsCypher = `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
+  const gdsCypher = isCpa
+    ? `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
+// Algorithm: dagLongestPath (Critical Path Analysis over :WorkflowStep & :PRECEDES)
+CALL gds.graph.project(
+  'process-monitoring-cpa-proj',
+  ["WorkflowStep", "Operation", "Order", "Supplier", "IoTSensor"],
+  { PRECEDES: { properties: "weight" }, FULFILLS: { properties: "weight" } }
+)
+YIELD graphName, nodeCount, relationshipCount;
+
+CALL gds.dag.longestPath.stream('process-monitoring-cpa-proj', {
+  relationshipWeightProperty: 'weight'
+})
+YIELD sourceNode, targetNode, totalCost, nodeIds
+RETURN gds.util.asNode(sourceNode).title AS startStep,
+       gds.util.asNode(targetNode).title AS endStep,
+       round(totalCost, 1) AS criticalPathHrs,
+       [id IN nodeIds | gds.util.asNode(id).title] AS criticalChain
+ORDER BY criticalPathHrs DESC
+LIMIT 5`
+    : `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
 // Algorithm: ${gdsAlgos}
 CALL gds.graph.project(
   '${useCase.id}-proj',
   ${JSON.stringify(useCase.labels.slice(0, 5))},
-  ${JSON.stringify(useCase.relationships.slice(0, 5))}
+  ${JSON.stringify(relPool.slice(0, 5))}
 )
 YIELD graphName, nodeCount, relationshipCount;
 

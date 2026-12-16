@@ -422,6 +422,24 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
               <div style={{ fontSize: 10.5, color: "var(--text-secondary)", marginTop: 3 }}>
                 Directed relationship · {selectedRel.count} sample edges
               </div>
+              {selectedRel.declaredOnSupertype && selectedRel.appliesToSubtypes?.length ? (
+                <div
+                  style={{
+                    marginTop: 5,
+                    padding: "5px 7px",
+                    borderRadius: 7,
+                    background: "rgba(255, 211, 107, 0.1)",
+                    border: "1px solid rgba(255, 211, 107, 0.28)",
+                    fontSize: 10,
+                    color: "var(--text-primary)",
+                    lineHeight: 1.4,
+                  }}
+                >
+                  Declared on <code>:{selectedRel.sourceLabel}</code> supertype — applies to all
+                  subtypes ({selectedRel.appliesToSubtypes.map((s) => `:${s}`).join(", ")}) via
+                  multi-label inheritance.
+                </div>
+              ) : null}
               {selectedRel.properties.length > 0 && (
                 <div style={{ marginTop: 6, fontFamily: "var(--font-mono)", fontSize: 10.5 }}>
                   {selectedRel.properties.map((p) => (

@@ -66,6 +66,9 @@ def seed_flagship(driver: Any, uc: dict[str, Any]) -> None:
         )
         for node in payload["nodes"]:
             label = node["label"]
+            extra_labels = node.get("extraLabels") or []
+            all_labels = [label, *[lbl for lbl in extra_labels if lbl != label]]
+            label_clause = "".join(f":`{lbl}`" for lbl in all_labels)
             props = {
                 **node["properties"],
                 "id": node["id"],
@@ -81,7 +84,7 @@ def seed_flagship(driver: Any, uc: dict[str, Any]) -> None:
                 "onCriticalPath": node["onCriticalPath"],
             }
             session.run(
-                f"MERGE (n:DemoEntity:`{label}` {{id: $id}}) SET n += $props",
+                f"MERGE (n:DemoEntity{label_clause} {{id: $id}}) SET n += $props",
                 id=node["id"],
                 props=props,
             )
