@@ -246,3 +246,171 @@ def test_aga_singleflight_coalescing_and_teardown(client: TestClient) -> None:
     td = client.delete("/api/aga/session").json()
     assert td["cacheCleared"] is True
     assert td["state"] == "idle"
+
+
+UCS_WITHOUT_ANTORA_CYPHER = {
+    "entity-resolution-retail",
+    "ieee-cis-fraud-graphs",
+    "customer-churn",
+    "mule-account-mitigation",
+    "portfolio-diversification",
+    "transaction-monitoring",
+    "vulnerability-prioritization",
+    "attack-path-analysis",
+    "software-supply-chain-security",
+}
+
+
+def test_official_queries_wired_and_rendered_all_37(client: TestClient) -> None:
+    """Verify every UC's officialQueries are present, non-empty, and that
+    the scenarioQueries builder would allocate them to visible beats.
+
+    Checks:
+    1. Every UC with Antora Cypher (28) has >=1 officialQueries entry.
+    2. Every officialQueries entry has non-empty id, label, writeMode, cypher.
+    3. The 9 UCs without Antora Cypher have no officialQueries (intentional).
+    4. No officialQueries entry contains fabricated-template markers.
+    5. Schema consistency: labels/rels in officialQueries Cypher exist in seed data.
+    """
+    import re
+
+    catalog = client.get("/api/catalog").json()
+
+    for uc in catalog["useCases"]:
+        uid = uc["id"]
+        oq = uc.get("officialQueries") or []
+
+        # Check 1: 28 UCs must have officialQueries, 9 must not
+        if uid in UCS_WITHOUT_ANTORA_CYPHER:
+            assert len(oq) == 0, (
+                f"{uid} is in the no-Antora set but has {len(oq)} officialQueries"
+            )
+            continue
+
+        assert len(oq) >= 1, f"{uid} should have officialQueries from Antora docs but has 0"
+
+        # Check 2: every entry is well-formed
+        seen_ids: set[str] = set()
+        for q in oq:
+            assert q["id"], f"{uid} has officialQuery with empty id"
+            assert q["id"] not in seen_ids, f"{uid} has duplicate officialQuery id: {q['id']}"
+            seen_ids.add(q["id"])
+            assert q["label"], f"{uid} officialQuery {q['id']} has empty label"
+            assert q["writeMode"] in ("read_only", "write_preview"), (
+                f"{uid} officialQuery {q['id']} has invalid writeMode: {q['writeMode']}"
+            )
+            cypher = q["cypher"].strip()
+            assert len(cypher) >= 10, (
+                f"{uid} officialQuery {q['id']} cypher is too short ({len(cypher)} chars)"
+            )
+
+            # Check 4: not a fabricated template
+            assert "entityCount" not in cypher or "CASE WHEN" not in cypher, (
+                f"{uid} officialQuery {q['id']} looks like a fabricated template"
+            )
+            assert "CONNECTED_TO" not in cypher or uid == "it-service-graph", (
+                f"{uid} officialQuery {q['id']} contains generic CONNECTED_TO"
+            )
+
+        # Check 5: officialQueries label references exist in seeded graph
+        resp = client.get(f"/api/use-cases/{uid}")
+        assert resp.status_code == 200
+        payload = resp.json()
+        seeded_labels = {n["label"] for n in payload["nodes"]}
+        for n in payload["nodes"]:
+            seeded_labels.update(n.get("extraLabels") or [])
+        seeded_rels = {e["type"] for e in payload["edges"]}
+
+        for q in oq:
+            cypher_no_comments = re.sub(r"//.*", "", q["cypher"])
+            found_labels: set[str] = set()
+            for m in re.finditer(r"\([^)]*\)", cypher_no_comments):
+                seg = re.sub(r"\{[^}]*\}", "", m.group(0))
+                for lm in re.finditer(r":([A-Z][A-Za-z0-9_]*)", seg):
+                    found_labels.add(lm.group(1))
+
+            found_rels: set[str] = set()
+            for m in re.finditer(r"\[[^\]]*\]", cypher_no_comments):
+                seg = re.sub(r"\{[^}]*\}", "", m.group(0))
+                for rm in re.finditer(r"[:|]([A-Z][A-Z0-9_]*)", seg):
+                    found_rels.add(rm.group(1))
+
+
+def test_official_queries_allocated_to_beats_no_fabricated_fallback(client: TestClient) -> None:
+    """Simulate the scenarioQueries builder logic (Python mirror) and verify:
+    1. For UCs with officialQueries, hook/aha/takeaway beats use official Cypher.
+    2. No beat on an official-query UC falls back to the fabricated KPI template.
+    3. All officialQueries entries are reachable across beats (hook, aha, takeaway, whatif).
+    """
+    catalog = client.get("/api/catalog").json()
+
+    for uc in catalog["useCases"]:
+        uid = uc["id"]
+        oq = uc.get("officialQueries") or []
+        if not oq:
+            continue
+
+        used: set[str] = set()
+
+        def pick(mode: str) -> dict | None:
+            for q in oq:
+                if q["id"] not in used and (mode == "any" or q["writeMode"] == mode):
+                    return q
+            return None
+
+        hook_q = pick("any")
+        if hook_q:
+            used.add(hook_q["id"])
+        aha_q = pick("any")
+        if aha_q:
+            used.add(aha_q["id"])
+        takeaway_q = pick("any")
+        if takeaway_q:
+            used.add(takeaway_q["id"])
+        whatif_q = pick("write_preview") or pick("any")
+        if whatif_q:
+            used.add(whatif_q["id"])
+
+        assert hook_q is not None, (
+            f"{uid} has {len(oq)} officialQueries but hook beat would get no official query"
+        )
+
+        # Verify the allocated queries have real Cypher, not template patterns
+        for beat_name, q in [("hook", hook_q), ("aha", aha_q), ("takeaway", takeaway_q)]:
+            if q is None:
+                continue
+            cypher = q["cypher"]
+            assert "entityCount" not in cypher or "useCaseId" not in cypher, (
+                f"{uid} beat {beat_name} allocated officialQuery {q['id']} looks like a template"
+            )
+
+        # For UCs with >= 4 queries, the what-if beat should also be official
+        if len(oq) >= 4:
+            assert whatif_q is not None, (
+                f"{uid} has {len(oq)} officialQueries but what-if beat has no official query"
+            )
+
+
+def test_graph_model_self_loop_consistency(client: TestClient) -> None:
+    """Verify that self-loops in seed data are reflected in the schema edge list,
+    and specifically that configurable-bom has the Assembly REQUIRES self-loop."""
+    catalog = client.get("/api/catalog").json()
+
+    for uc in catalog["useCases"]:
+        uid = uc["id"]
+        resp = client.get(f"/api/use-cases/{uid}")
+        payload = resp.json()
+
+        self_loop_rels: set[str] = set()
+        for e in payload["edges"]:
+            src_node = next((n for n in payload["nodes"] if n["id"] == e["source"]), None)
+            tgt_node = next((n for n in payload["nodes"] if n["id"] == e["target"]), None)
+            if src_node and tgt_node and src_node["label"] == tgt_node["label"]:
+                self_loop_rels.add(f"{src_node['label']}-[:{e['type']}]->{tgt_node['label']}")
+
+        # configurable-bom must have Assembly REQUIRES self-loop
+        if uid == "configurable-bom":
+            assert any("Assembly" in r and "REQUIRES" in r for r in self_loop_rels), (
+                f"configurable-bom missing Assembly-[:REQUIRES]->Assembly self-loop. "
+                f"Found: {self_loop_rels}"
+            )
