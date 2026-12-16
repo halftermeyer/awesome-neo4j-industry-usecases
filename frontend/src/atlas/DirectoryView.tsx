@@ -42,10 +42,18 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({ catalog, onSelectU
 
               <div className="directory-grid">
                 {items.map((uc) => (
-                  <button
+                  <div
                     key={uc.id}
+                    role="button"
+                    tabIndex={0}
                     className={`uc-card ${uc.isFlagship ? "flagship" : ""}`}
                     onClick={() => onSelectUseCase(uc.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectUseCase(uc.id);
+                      }
+                    }}
                   >
                     <div
                       style={{
@@ -65,7 +73,26 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({ catalog, onSelectU
                       >
                         #{String(uc.number).padStart(2, "0")} · db:{uc.database}
                       </span>
-                      {uc.isFlagship ? (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <a
+                          href={uc.docUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 600,
+                            padding: "2px 7px",
+                            borderRadius: 999,
+                            border: "1px solid var(--panel-border)",
+                            color: "var(--accent-cyan)",
+                            textDecoration: "none",
+                            background: "rgba(93, 216, 255, 0.08)",
+                          }}
+                          title={`Open official Neo4j documentation for ${uc.title}`}
+                        >
+                          Neo4j Docs ↗
+                        </a>
                         <span
                           style={{
                             fontSize: 10,
@@ -78,9 +105,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({ catalog, onSelectU
                         >
                           FLAGSHIP
                         </span>
-                      ) : (
-                        <span style={{ fontSize: 10, color: "var(--text-muted)" }}>PREVIEW</span>
-                      )}
+                      </span>
                     </div>
                     <div
                       style={{
@@ -117,7 +142,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({ catalog, onSelectU
                         {uc.pillars.join(" · ")}
                       </span>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </section>

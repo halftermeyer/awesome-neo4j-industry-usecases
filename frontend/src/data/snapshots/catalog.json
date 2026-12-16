@@ -246,7 +246,7 @@
       "industry": "finserv",
       "subDomain": "Investment Banking",
       "database": "finserv_corp",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -283,7 +283,23 @@
         "joinCount": 4,
         "estimatedSqlMs": 1850,
         "sqlQuery": "WITH RECURSIVE fund_tree AS (\n  SELECT fund_id, holding_id, 1 AS depth FROM fund_holdings\n  UNION ALL\n  SELECT ft.fund_id, fh.holding_id, ft.depth + 1\n  FROM fund_tree ft JOIN fund_holdings fh ON ft.holding_id = fh.fund_id\n  WHERE ft.depth < 4\n)\nSELECT * FROM fund_tree JOIN stocks ON ... WHERE ticker = 'NVDA';\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "portfolio_risk_vp",
+          "label": "Portfolio Risk VP (Full)",
+          "neo4jRole": "portfolio_risk_vp",
+          "summary": "Full institutional 13F holdings visibility across all funds.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO portfolio_risk_vp;"
+        },
+        {
+          "id": "retail_advisor",
+          "label": "Retail Advisor (PBAC Redacted)",
+          "neo4jRole": "retail_advisor",
+          "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO retail_advisor;\nDENY READ {portfolioCode} ON GRAPH finserv_corp NODES Fund TO retail_advisor;\nDENY READ {positions} ON GRAPH finserv_corp NODES Holdings TO retail_advisor;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role retail_advisor"
+        }
+      ]
     },
     {
       "id": "regulatory-dependency-mapping",
@@ -292,7 +308,7 @@
       "industry": "finserv",
       "subDomain": "Investment Banking",
       "database": "finserv_corp",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "seed_enriched_gds_stream",
       "pillars": [
         "V",
@@ -333,7 +349,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 2600,
         "sqlQuery": "WITH RECURSIVE reg_dep AS (\n  SELECT section_id, depends_on_id, 1 AS lvl FROM reg_edges WHERE depends_on_id = 'MIFIDPRU 1.1'\n  UNION ALL\n  SELECT r.section_id, r.depends_on_id, d.lvl + 1 FROM reg_edges r JOIN reg_dep d ON r.depends_on_id = d.section_id\n) SELECT DISTINCT * FROM reg_dep;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "chief_compliance_officer",
+          "label": "Chief Compliance Officer (Full)",
+          "neo4jRole": "chief_compliance_officer",
+          "summary": "Full access to regulatory clauses and internal audit notes.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO chief_compliance_officer;"
+        },
+        {
+          "id": "external_auditor",
+          "label": "External Auditor (RBAC Redacted)",
+          "neo4jRole": "external_auditor",
+          "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO external_auditor;\nDENY READ {internalOwner} ON GRAPH finserv_corp NODES Standard TO external_auditor;\nDENY READ {auditNote} ON GRAPH finserv_corp NODES Section TO external_auditor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_auditor"
+        }
+      ]
     },
     {
       "id": "account-takeover-fraud",
@@ -419,7 +451,7 @@
       "industry": "finserv",
       "subDomain": "Retail Banking",
       "database": "finserv_tx",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -459,7 +491,23 @@
         "joinCount": 4,
         "estimatedSqlMs": 1400,
         "sqlQuery": "SELECT c.*, a.* FROM face_embeddings f1\nCROSS JOIN face_embeddings f2\nJOIN customers c ON c.face_id = f2.id\nJOIN accounts a ON a.customer_id = c.id\nWHERE cosine_sim(f1.vec, f2.vec) >= 0.88;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "kyc_investigator",
+          "label": "KYC Investigator (Full)",
+          "neo4jRole": "kyc_investigator",
+          "summary": "Full biometric match metadata and customer PII visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO kyc_investigator;"
+        },
+        {
+          "id": "tier1_onboarding",
+          "label": "Tier-1 Onboarding (PII Redacted)",
+          "neo4jRole": "tier1_onboarding",
+          "summary": "Customer SSN and email masked by Neo4j property RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO tier1_onboarding;\nDENY READ {ssn, email} ON GRAPH finserv_tx NODES Customer TO tier1_onboarding;"
+        }
+      ]
     },
     {
       "id": "deposit-analysis",
@@ -468,7 +516,7 @@
       "industry": "finserv",
       "subDomain": "Retail Banking",
       "database": "finserv_tx",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "seed_enriched_gds_stream",
       "pillars": [
         "V",
@@ -512,7 +560,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 3100,
         "sqlQuery": "SELECT a1.id, SUM(t.amount) FROM accounts a1\nJOIN transactions t ON t.src = a1.id\nJOIN accounts a2 ON t.dst = a2.id\nGROUP BY a1.id HAVING SUM(t.amount) > 50000;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "treasury_head",
+          "label": "Head of Treasury (Full)",
+          "neo4jRole": "treasury_head",
+          "summary": "Full VIP commercial deposit balances and RM contacts visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO treasury_head;"
+        },
+        {
+          "id": "branch_analyst",
+          "label": "Branch Analyst (VIP Redacted)",
+          "neo4jRole": "branch_analyst",
+          "summary": "VIP account balances and RM contact info masked via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_analyst;\nDENY READ {rmContact} ON GRAPH finserv_tx NODES Customer TO branch_analyst;\nDENY READ {balanceUsdM} ON GRAPH finserv_tx NODES Account TO branch_analyst;"
+        }
+      ]
     },
     {
       "id": "entity-resolution-retail",
@@ -521,7 +585,7 @@
       "industry": "finserv",
       "subDomain": "Retail Banking",
       "database": "agnostic_ent",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -568,7 +632,23 @@
         "joinCount": 6,
         "estimatedSqlMs": 5200,
         "sqlQuery": "SELECT * FROM customers c1\nJOIN customers c2 ON c1.email = c2.email OR c1.phone = c2.phone\nOR levenshtein(c1.address, c2.address) < 3;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "mdm_steward",
+          "label": "MDM Steward (Full)",
+          "neo4jRole": "mdm_steward",
+          "summary": "Full SSNs and combined $655.5K golden LTV visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO mdm_steward;"
+        },
+        {
+          "id": "call_center_agent",
+          "label": "Call Center Agent (PII Masked)",
+          "neo4jRole": "call_center_agent",
+          "summary": "Customer SSN and wealth LTV masked via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO call_center_agent;\nDENY READ {ssn, ltvUsd} ON GRAPH agnostic_ent NODES Customer TO call_center_agent;"
+        }
+      ]
     },
     {
       "id": "synthetic-identity-fraud",
@@ -577,7 +657,7 @@
       "industry": "finserv",
       "subDomain": "Retail Banking",
       "database": "finserv_tx",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "seed_enriched_gds_stream",
       "pillars": [
         "V",
@@ -624,7 +704,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 4100,
         "sqlQuery": "SELECT c1.id, c2.id FROM customer_pii c1\nJOIN customer_pii c2 ON c1.pii_val = c2.pii_val AND c1.customer_id < c2.customer_id;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "fraud_investigator",
+          "label": "Fraud Investigator (Full)",
+          "neo4jRole": "fraud_investigator",
+          "summary": "Full synthetic ring PII and passport anomaly metadata visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fraud_investigator;"
+        },
+        {
+          "id": "credit_underwriter",
+          "label": "Credit Underwriter (PII Masked)",
+          "neo4jRole": "credit_underwriter",
+          "summary": "Raw SSNs masked while preserving graph ring connectivity.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO credit_underwriter;\nDENY READ {ssn} ON GRAPH finserv_tx NODES Customer TO credit_underwriter;\nDENY READ {ocrAnomaly} ON GRAPH finserv_tx NODES Passport TO credit_underwriter;"
+        }
+      ]
     },
     {
       "id": "transaction-ring",
@@ -633,7 +729,7 @@
       "industry": "finserv",
       "subDomain": "Retail Banking",
       "database": "finserv_tx",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -672,7 +768,23 @@
         "joinCount": 12,
         "estimatedSqlMs": 28000,
         "sqlQuery": "SELECT t1.src FROM tx t1\nJOIN tx t2 ON t1.dst = t2.src JOIN tx t3 ON t2.dst = t3.src\nJOIN tx t4 ON t3.dst = t4.src JOIN tx t5 ON t4.dst = t5.src\nJOIN tx t6 ON t5.dst = t6.src AND t6.dst = t1.src;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "aml_officer",
+          "label": "AML Officer (Full)",
+          "neo4jRole": "aml_officer",
+          "summary": "Full IBAN and beneficial account owner visibility.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO aml_officer;"
+        },
+        {
+          "id": "ops_reviewer",
+          "label": "Ops Reviewer (IBAN Masked)",
+          "neo4jRole": "ops_reviewer",
+          "summary": "Customer IBANs and owner names masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ops_reviewer;\nDENY READ {iban, owner} ON GRAPH finserv_tx NODES Account TO ops_reviewer;"
+        }
+      ]
     },
     {
       "id": "transaction-monitoring",
@@ -681,7 +793,7 @@
       "industry": "finserv",
       "subDomain": "Retail Banking",
       "database": "finserv_tx",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -724,7 +836,23 @@
         "joinCount": 7,
         "estimatedSqlMs": 9200,
         "sqlQuery": "WITH RECURSIVE flows AS (\n  SELECT src, dst, 1 AS hop FROM transfers\n  UNION ALL\n  SELECT f.src, t.dst, f.hop + 1 FROM flows f JOIN transfers t ON f.dst = t.src WHERE f.hop < 3\n) SELECT * FROM flows JOIN accounts a ON flows.dst = a.id JOIN high_risk_countries h ON a.country = h.code;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "sanctions_director",
+          "label": "Sanctions Director (Full)",
+          "neo4jRole": "sanctions_director",
+          "summary": "Full SWIFT MT103 references and IBANs visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO sanctions_director;"
+        },
+        {
+          "id": "correspondent_analyst",
+          "label": "Correspondent Analyst (Masked)",
+          "neo4jRole": "correspondent_analyst",
+          "summary": "IBAN and SWIFT references masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO correspondent_analyst;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO correspondent_analyst;\nDENY READ {swiftRef} ON GRAPH finserv_tx NODES Transaction TO correspondent_analyst;"
+        }
+      ]
     },
     {
       "id": "ieee-cis-fraud-graphs",
@@ -733,7 +861,7 @@
       "industry": "finserv",
       "subDomain": "Retail Banking",
       "database": "finserv_tx",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "seed_enriched_gds_stream",
       "pillars": [
         "V",
@@ -784,7 +912,23 @@
         "joinCount": 6,
         "estimatedSqlMs": 7800,
         "sqlQuery": "SELECT t.*, COUNT(DISTINCT c.id) OVER (PARTITION BY t.device_id) FROM transactions t\nJOIN cards c ON t.card_id = c.id JOIN devices d ON t.device_id = d.id;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "ml_fraud_lead",
+          "label": "ML Fraud Lead (Full)",
+          "neo4jRole": "ml_fraud_lead",
+          "summary": "Full card BIN/hash metadata and FastRP graph features visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ml_fraud_lead;"
+        },
+        {
+          "id": "model_auditor",
+          "label": "Model Auditor (PCI Masked)",
+          "neo4jRole": "model_auditor",
+          "summary": "Card hashes and email domains masked via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO model_auditor;\nDENY READ {panHash} ON GRAPH finserv_tx NODES Card TO model_auditor;\nDENY READ {domain} ON GRAPH finserv_tx NODES Email TO model_auditor;"
+        }
+      ]
     },
     {
       "id": "customer-churn",
@@ -793,7 +937,7 @@
       "industry": "finserv",
       "subDomain": "Retail Banking",
       "database": "finserv_tx",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "seed_enriched_gds_stream",
       "pillars": [
         "V",
@@ -838,7 +982,23 @@
         "joinCount": 4,
         "estimatedSqlMs": 3900,
         "sqlQuery": "SELECT u.id, COUNT(t.id) FROM users u JOIN cards c ON c.user_id = u.id\nJOIN transactions t ON t.card_id = c.id GROUP BY u.id;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "retention_vp",
+          "label": "Retention VP (Full)",
+          "neo4jRole": "retention_vp",
+          "summary": "Full VIP customer spend and contact info visible for retention outreach.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO retention_vp;"
+        },
+        {
+          "id": "marketing_analyst",
+          "label": "Marketing Analyst (PII Masked)",
+          "neo4jRole": "marketing_analyst",
+          "summary": "Customer phone numbers and exact spend redacted via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO marketing_analyst;\nDENY READ {phone, annualSpendUsd} ON GRAPH finserv_tx NODES User TO marketing_analyst;"
+        }
+      ]
     },
     {
       "id": "ubo-company-ownership",
@@ -911,7 +1071,7 @@
       "industry": "finserv",
       "subDomain": "Whitepapers",
       "database": "finserv_tx",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "seed_enriched_gds_stream",
       "pillars": [
         "V",
@@ -956,7 +1116,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 11000,
         "sqlQuery": "-- Betweenness centrality requires all-pairs shortest paths (infeasible in standard SQL)\nSELECT src, dst, COUNT(*) FROM transfers GROUP BY src, dst;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "fincrime_lead",
+          "label": "FinCrime Lead (Full)",
+          "neo4jRole": "fincrime_lead",
+          "summary": "Full victim & mule account IBANs and phone numbers visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fincrime_lead;"
+        },
+        {
+          "id": "branch_teller",
+          "label": "Branch Teller (PII Masked)",
+          "neo4jRole": "branch_teller",
+          "summary": "Customer phone numbers and IBANs masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_teller;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO branch_teller;\nDENY READ {phone} ON GRAPH finserv_tx NODES Customer TO branch_teller;"
+        }
+      ]
     },
     {
       "id": "portfolio-diversification",
@@ -965,7 +1141,7 @@
       "industry": "finserv",
       "subDomain": "Whitepapers",
       "database": "finserv_corp",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "seed_enriched_gds_stream",
       "pillars": [
         "V",
@@ -1008,7 +1184,23 @@
         "joinCount": 4,
         "estimatedSqlMs": 8400,
         "sqlQuery": "SELECT a.ticker, b.ticker, CORR(a.ret, b.ret) FROM returns a\nJOIN returns b ON a.dt = b.dt AND a.ticker < b.ticker GROUP BY a.ticker, b.ticker;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "quant_pm",
+          "label": "Quant Portfolio Manager (Full)",
+          "neo4jRole": "quant_pm",
+          "summary": "Full desk allocation and link-prediction scores visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO quant_pm;"
+        },
+        {
+          "id": "compliance_observer",
+          "label": "Compliance Observer (Redacted)",
+          "neo4jRole": "compliance_observer",
+          "summary": "Proprietary desk allocation sizes redacted via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO compliance_observer;\nDENY READ {deskAllocationUsdM} ON GRAPH finserv_corp NODES Stock TO compliance_observer;"
+        }
+      ]
     },
     {
       "id": "claims-fraud",
@@ -1093,7 +1285,7 @@
       "industry": "insurance",
       "subDomain": "Underwriting",
       "database": "insurance",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "acid_rollback_tx",
       "pillars": [
         "V",
@@ -1128,7 +1320,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 3200,
         "sqlQuery": "SELECT q1.id, q2.id FROM quotes q1\nJOIN quotes q2 ON q1.session_id = q2.session_id AND q2.created_at > q1.created_at\nWHERE levenshtein(q1.postcode, q2.postcode) <= 2;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "underwriting_siu",
+          "label": "Underwriting SIU (Full)",
+          "neo4jRole": "underwriting_siu",
+          "summary": "Full applicant IP, garaging ZIP, and quote mutation history visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO underwriting_siu;"
+        },
+        {
+          "id": "sales_agent",
+          "label": "Sales Agent (SIU Pruned)",
+          "neo4jRole": "sales_agent",
+          "summary": "Applicant IP masked and SIU alias replay quotes pruned via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO sales_agent;\nDENY READ {applicantIp} ON GRAPH insurance NODES Quote TO sales_agent;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role sales_agent"
+        }
+      ]
     },
     {
       "id": "pipeline-intelligence",
@@ -1137,7 +1345,7 @@
       "industry": "life-sciences",
       "subDomain": "Competitive Intelligence",
       "database": "lifesci_rd",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1183,7 +1391,23 @@
         "joinCount": 6,
         "estimatedSqlMs": 4300,
         "sqlQuery": "SELECT co.name, d.name, dis.name FROM companies co\nJOIN drugs d ON d.company_id = co.id JOIN drug_targets dt ON dt.drug_id = d.id\nJOIN proteins pr ON pr.id = dt.protein_id JOIN genes g ON g.protein_id = pr.id\nJOIN gene_disease gd ON gd.gene_id = g.id JOIN diseases dis ON dis.id = gd.disease_id;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "bd_strategy_vp",
+          "label": "BD Strategy VP (Full)",
+          "neo4jRole": "bd_strategy_vp",
+          "summary": "Full M&A deal budgets and rival Phase III target overlap visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bd_strategy_vp;"
+        },
+        {
+          "id": "external_partner",
+          "label": "External Partner (PBAC Pruned)",
+          "neo4jRole": "external_partner",
+          "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_partner;\nDENY READ {dealBudgetUsdM} ON GRAPH lifesci_rd NODES Company TO external_partner;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role external_partner"
+        }
+      ]
     },
     {
       "id": "publication-intelligence",
@@ -1192,7 +1416,7 @@
       "industry": "life-sciences",
       "subDomain": "Competitive Intelligence",
       "database": "lifesci_rd",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1239,7 +1463,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 3600,
         "sqlQuery": "SELECT a.name, p.title FROM authors a JOIN pub_authors pa ON a.id = pa.author_id\nJOIN publications p ON p.id = pa.pub_id JOIN pub_mentions pm ON pm.pub_id = p.id;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "medical_affairs",
+          "label": "Medical Affairs (Full)",
+          "neo4jRole": "medical_affairs",
+          "summary": "Full KOL contact details and internal scientific ratings visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO medical_affairs;"
+        },
+        {
+          "id": "external_agency",
+          "label": "External Agency (Redacted)",
+          "neo4jRole": "external_agency",
+          "summary": "KOL emails and internal advisory ratings masked via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_agency;\nDENY READ {email} ON GRAPH lifesci_rd NODES Author TO external_agency;\nDENY READ {internalRating} ON GRAPH lifesci_rd NODES Publication TO external_agency;"
+        }
+      ]
     },
     {
       "id": "patent-intelligence",
@@ -1248,7 +1488,7 @@
       "industry": "life-sciences",
       "subDomain": "Competitive Intelligence",
       "database": "lifesci_rd",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1293,7 +1533,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 3400,
         "sqlQuery": "WITH RECURSIVE claim_tree AS (\n  SELECT id, parent_id FROM claims WHERE parent_id IS NULL\n  UNION ALL SELECT c.id, c.parent_id FROM claims c JOIN claim_tree ct ON c.parent_id = ct.id\n) SELECT * FROM claim_tree;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "ip_counsel",
+          "label": "IP Counsel (Full)",
+          "neo4jRole": "ip_counsel",
+          "summary": "Full attorney-client FTO notes and claim trees visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO ip_counsel;"
+        },
+        {
+          "id": "rd_scientist",
+          "label": "R&D Scientist (Legal Redacted)",
+          "neo4jRole": "rd_scientist",
+          "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO rd_scientist;\nDENY READ {legalCounselNote} ON GRAPH lifesci_rd NODES Patent TO rd_scientist;"
+        }
+      ]
     },
     {
       "id": "drug-safety",
@@ -1302,7 +1558,7 @@
       "industry": "life-sciences",
       "subDomain": "Medical Care",
       "database": "lifesci_cq",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1344,7 +1600,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 4900,
         "sqlQuery": "SELECT d1.name, d2.name, r.term, COUNT(*) FROM cases c\nJOIN case_drugs cd1 ON c.id = cd1.case_id AND cd1.role = 'PS'\nJOIN case_drugs cd2 ON c.id = cd2.case_id AND cd2.role = 'C'\nJOIN case_reactions cr ON c.id = cr.case_id GROUP BY 1,2,3;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "pharmacovigilance_md",
+          "label": "Pharmacovigilance MD (Full)",
+          "neo4jRole": "pharmacovigilance_md",
+          "summary": "Full FAERS reporter identifiers and patient demographics visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO pharmacovigilance_md;"
+        },
+        {
+          "id": "regulatory_viewer",
+          "label": "Regulatory Viewer (HIPAA Masked)",
+          "neo4jRole": "regulatory_viewer",
+          "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO regulatory_viewer;\nDENY READ {reporterId, patientAge} ON GRAPH lifesci_cq NODES Case TO regulatory_viewer;"
+        }
+      ]
     },
     {
       "id": "patient-journey",
@@ -1431,7 +1703,7 @@
       "industry": "life-sciences",
       "subDomain": "Research & Development",
       "database": "lifesci_rd",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1478,7 +1750,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 4400,
         "sqlQuery": "SELECT g.symbol, p2.uniprot FROM diff_expr de JOIN genes g ON de.gene_id = g.id\nJOIN proteins p1 ON p1.gene_id = g.id JOIN ppi ON ppi.src = p1.id JOIN proteins p2 ON ppi.dst = p2.id;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "bioinformatics_lead",
+          "label": "Bioinformatics Lead (Full)",
+          "neo4jRole": "bioinformatics_lead",
+          "summary": "Full donor biopsy codes and project budgets visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bioinformatics_lead;"
+        },
+        {
+          "id": "academic_collaborator",
+          "label": "Academic Collaborator (Masked)",
+          "neo4jRole": "academic_collaborator",
+          "summary": "Donor identifiers and internal budgets redacted via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO academic_collaborator;\nDENY READ {donorCode} ON GRAPH lifesci_rd NODES Sample TO academic_collaborator;\nDENY READ {budgetUsdK} ON GRAPH lifesci_rd NODES Project TO academic_collaborator;"
+        }
+      ]
     },
     {
       "id": "multi-omics",
@@ -1487,7 +1775,7 @@
       "industry": "life-sciences",
       "subDomain": "Research & Development",
       "database": "lifesci_rd",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1530,7 +1818,23 @@
         "joinCount": 6,
         "estimatedSqlMs": 6100,
         "sqlQuery": "SELECT g.symbol, pw.name, dr.name FROM genes g JOIN proteins pr ON ...\nJOIN pathway_proteins pp ON ... JOIN pathways pw ON ... JOIN drug_disease dd ON ...;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "translational_vp",
+          "label": "Translational VP (Full)",
+          "neo4jRole": "translational_vp",
+          "summary": "Full UK Biobank cohort IDs and plasma proteomics values visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO translational_vp;"
+        },
+        {
+          "id": "external_consortium",
+          "label": "External Consortium (Masked)",
+          "neo4jRole": "external_consortium",
+          "summary": "Cohort identifiers masked via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_consortium;\nDENY READ {patientCohort} ON GRAPH lifesci_rd NODES Disease TO external_consortium;"
+        }
+      ]
     },
     {
       "id": "chemicals-of-concern",
@@ -1539,7 +1843,7 @@
       "industry": "life-sciences",
       "subDomain": "Quality",
       "database": "lifesci_cq",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1582,7 +1886,23 @@
         "joinCount": 7,
         "estimatedSqlMs": 9500,
         "sqlQuery": "WITH RECURSIVE bom AS (\n  SELECT mat_id, parent_mat_id FROM mat_bom\n  UNION ALL SELECT b.mat_id, m.parent_mat_id FROM bom b JOIN mat_bom m ON b.parent_mat_id = m.mat_id\n) SELECT * FROM synonyms JOIN chemicals ON ... JOIN bom ON ... JOIN products ON ...;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "ehs_compliance_vp",
+          "label": "EHS Compliance VP (Full)",
+          "neo4jRole": "ehs_compliance_vp",
+          "summary": "Full supplier codes and EU revenue exposure visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO ehs_compliance_vp;"
+        },
+        {
+          "id": "supplier_auditor",
+          "label": "Supplier Auditor (Redacted)",
+          "neo4jRole": "supplier_auditor",
+          "summary": "Commercial revenue and rival supplier codes masked via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO supplier_auditor;\nDENY READ {euRevenueUsdM} ON GRAPH lifesci_cq NODES Product TO supplier_auditor;\nDENY READ {supplierCode} ON GRAPH lifesci_cq NODES Material TO supplier_auditor;"
+        }
+      ]
     },
     {
       "id": "deviation-root-cause",
@@ -1591,7 +1911,7 @@
       "industry": "life-sciences",
       "subDomain": "Quality",
       "database": "lifesci_cq",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1614,7 +1934,7 @@
       ],
       "relationships": [
         "AFFECTS",
-        true,
+        "ON",
         "CAUSED_BY",
         "RESOLVED_BY"
       ],
@@ -1632,7 +1952,23 @@
         "joinCount": 5,
         "estimatedSqlMs": 3100,
         "sqlQuery": "SELECT d1.id, d2.id, rc.name FROM deviations d1 JOIN deviations d2 ON d1.equip_id = d2.equip_id\nJOIN root_causes rc ON d1.rc_id = rc.id JOIN capas c ON c.rc_id = rc.id;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "global_qa_vp",
+          "label": "Global QA VP (Full)",
+          "neo4jRole": "global_qa_vp",
+          "summary": "Full cross-plant QA leads and CAPA savings visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO global_qa_vp;"
+        },
+        {
+          "id": "fda_inspector",
+          "label": "FDA Inspector (Cost Redacted)",
+          "neo4jRole": "fda_inspector",
+          "summary": "Internal cost metrics and individual QA names redacted via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO fda_inspector;\nDENY READ {qaLead} ON GRAPH lifesci_cq NODES Deviation TO fda_inspector;\nDENY READ {costSavingsUsdK} ON GRAPH lifesci_cq NODES CAPA TO fda_inspector;"
+        }
+      ]
     },
     {
       "id": "recall-traceability",
@@ -1641,7 +1977,7 @@
       "industry": "life-sciences",
       "subDomain": "Quality",
       "database": "lifesci_cq",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1686,7 +2022,23 @@
         "joinCount": 6,
         "estimatedSqlMs": 7200,
         "sqlQuery": "WITH RECURSIVE lot_trace AS (...) SELECT * FROM lot_trace JOIN batches ON ... JOIN shipments ON ...;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "recall_director",
+          "label": "Recall Director (Full)",
+          "neo4jRole": "recall_director",
+          "summary": "Full supplier contract values and DEA distributor licenses visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO recall_director;"
+        },
+        {
+          "id": "distributor_portal",
+          "label": "Distributor Portal (PBAC Pruned)",
+          "neo4jRole": "distributor_portal",
+          "summary": "Rival distributors pruned and contract financials redacted via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO distributor_portal;\nDENY READ {contractValueUsdM} ON GRAPH lifesci_cq NODES Supplier TO distributor_portal;\nDENY READ {deaLicense} ON GRAPH lifesci_cq NODES Distributor TO distributor_portal;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role distributor_portal"
+        }
+      ]
     },
     {
       "id": "unified-quality-graph",
@@ -1730,7 +2082,7 @@
         "ABOUT",
         "PRODUCES",
         "AFFECTS",
-        true,
+        "ON",
         "CAUSED_BY",
         "RESOLVED_BY",
         "USED_IN",
@@ -1778,7 +2130,7 @@
       "industry": "manufacturing",
       "subDomain": "Supply Chain Management",
       "database": "manufacturing",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1816,7 +2168,23 @@
         "joinCount": 6,
         "estimatedSqlMs": 11800,
         "sqlQuery": "WITH RECURSIVE routes AS (\n  SELECT src, dst, dist, dist AS leg FROM roads WHERE src = 'Le Havre' AND dist <= 320\n  UNION ALL SELECT r.src, rd.dst, r.dist + rd.dist, rd.dist FROM routes r JOIN roads rd ON r.dst = rd.src WHERE rd.dist <= 320\n) SELECT * FROM routes WHERE dst = 'Nice' ORDER BY dist LIMIT 1;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "fleet_dispatcher",
+          "label": "Fleet Dispatcher (Full)",
+          "neo4jRole": "fleet_dispatcher",
+          "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO fleet_dispatcher;"
+        },
+        {
+          "id": "driver_app",
+          "label": "Driver App (VIN Redacted)",
+          "neo4jRole": "driver_app",
+          "summary": "Vehicle VIN redacted for consumer navigation view via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO driver_app;\nDENY READ {vin} ON GRAPH manufacturing NODES Car TO driver_app;"
+        }
+      ]
     },
     {
       "id": "configurable-bom",
@@ -1825,7 +2193,7 @@
       "industry": "manufacturing",
       "subDomain": "Product Design & Engineering",
       "database": "manufacturing",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "acid_rollback_tx",
       "pillars": [
         "V",
@@ -1863,7 +2231,23 @@
         "joinCount": 6,
         "estimatedSqlMs": 8900,
         "sqlQuery": "WITH RECURSIVE bom_explode AS (\n  SELECT parent_id, child_id, rule_expr FROM bom_rules WHERE parent_id = 'MB1'\n  UNION ALL SELECT b.parent_id, r.child_id, r.rule_expr FROM bom_explode b JOIN bom_rules r ON b.child_id = r.parent_id\n) SELECT * FROM bom_explode;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "plm_architect",
+          "label": "PLM Architect (Full)",
+          "neo4jRole": "plm_architect",
+          "summary": "Full unit costs, supplier margins, and 150% variant rules visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plm_architect;"
+        },
+        {
+          "id": "tier2_supplier",
+          "label": "Tier-2 Supplier (PBAC Pruned)",
+          "neo4jRole": "tier2_supplier",
+          "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tier2_supplier;\nDENY READ {unitMarginUsd} ON GRAPH manufacturing NODES Product TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Assembly TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Part TO tier2_supplier;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role tier2_supplier"
+        }
+      ]
     },
     {
       "id": "engineering-traceability",
@@ -1872,7 +2256,7 @@
       "industry": "manufacturing",
       "subDomain": "Product Design & Engineering",
       "database": "manufacturing",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -1913,7 +2297,23 @@
         "joinCount": 7,
         "estimatedSqlMs": 7400,
         "sqlQuery": "WITH RECURSIVE req_chain AS (...) SELECT * FROM customer_requests cr\nJOIN req_chain rc ON ... JOIN designs d ON ... JOIN test_cases tc ON ...;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "chief_safety_eng",
+          "label": "Chief Safety Eng (Full)",
+          "neo4jRole": "chief_safety_eng",
+          "summary": "Full OEM contract penalties and ASIL-D HIL audit trail visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO chief_safety_eng;"
+        },
+        {
+          "id": "tuv_auditor",
+          "label": "T\u00dcV Auditor (Commercial Masked)",
+          "neo4jRole": "tuv_auditor",
+          "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tuv_auditor;\nDENY READ {contractPenaltyUsdK} ON GRAPH manufacturing NODES CustomerRequest TO tuv_auditor;"
+        }
+      ]
     },
     {
       "id": "process-monitoring-cpa",
@@ -1978,7 +2378,23 @@
         "joinCount": 8,
         "estimatedSqlMs": 12400,
         "sqlQuery": "WITH RECURSIVE dag_paths AS (\n  SELECT job_id, duration, duration AS total_dur FROM jobs WHERE is_start = true\n  UNION ALL SELECT e.to_job, j.duration, d.total_dur + j.duration\n  FROM dag_paths d JOIN job_deps e ON d.job_id = e.from_job JOIN jobs j ON j.id = e.to_job\n) SELECT * FROM dag_paths ORDER BY total_dur DESC LIMIT 1;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "plant_director",
+          "label": "Plant Director (Full)",
+          "neo4jRole": "plant_director",
+          "summary": "Plant Director view: full SLA penalty ($85k/day), OEE, and live IoT telemetry.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plant_director;"
+        },
+        {
+          "id": "line_supervisor",
+          "label": "Line Supervisor (SLA Redacted)",
+          "neo4jRole": "line_supervisor",
+          "summary": "Line Supervisor view: commercial SLA penalties redacted while critical-path slack and IoT warnings stay live.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO line_supervisor;\nDENY READ {penaltyPerDay} ON GRAPH manufacturing NODES ord_oem TO line_supervisor;"
+        }
+      ]
     },
     {
       "id": "vulnerability-prioritization",
@@ -1987,7 +2403,7 @@
       "industry": "cybersecurity",
       "subDomain": "Exposure Management",
       "database": "cybersecurity",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -2033,7 +2449,23 @@
         "joinCount": 7,
         "estimatedSqlMs": 8100,
         "sqlQuery": "SELECT cve.id, cs.name FROM cves cve JOIN cisa_kev k ON k.cve_id = cve.id\nJOIN app_cves ac ON ac.cve_id = cve.id JOIN apps a ON a.id = ac.app_id AND a.public_facing = true\nJOIN identities i ON i.app_id = a.id JOIN iam_policies p ON ... JOIN cloud_services cs ON ...;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "ciso_secops",
+          "label": "CISO / SecOps (Full)",
+          "neo4jRole": "ciso_secops",
+          "summary": "Full AWS IAM ARNs and crown-jewel record counts visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO ciso_secops;"
+        },
+        {
+          "id": "app_dev_team",
+          "label": "App Dev Team (ABAC Pruned)",
+          "neo4jRole": "app_dev_team",
+          "summary": "IAM ARNs & PCI volume masked; unrelated HR services pruned via ABAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO app_dev_team;\nDENY READ {arn} ON GRAPH cybersecurity NODES Identity TO app_dev_team;\nDENY READ {recordsM} ON GRAPH cybersecurity NODES CloudService TO app_dev_team;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role app_dev_team"
+        }
+      ]
     },
     {
       "id": "attack-path-analysis",
@@ -2124,7 +2556,7 @@
       "industry": "cybersecurity",
       "subDomain": "Supply Chain & AppSec",
       "database": "cybersecurity",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -2167,7 +2599,23 @@
         "joinCount": 7,
         "estimatedSqlMs": 13200,
         "sqlQuery": "WITH RECURSIVE sbom AS (\n  SELECT lib_id, parent_id FROM sbom_deps WHERE lib_id = 'log-core'\n  UNION ALL SELECT s.lib_id, d.parent_id FROM sbom s JOIN sbom_deps d ON s.parent_id = d.lib_id\n) SELECT * FROM sbom JOIN runtime_containers rc ON sbom.parent_id = rc.artifact_id;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "appsec_lead",
+          "label": "AppSec Lead (Full)",
+          "neo4jRole": "appsec_lead",
+          "summary": "Full cluster internal IPs, OCI digests, and maintainer groups visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO appsec_lead;"
+        },
+        {
+          "id": "external_vendor",
+          "label": "External Vendor (PBAC Pruned)",
+          "neo4jRole": "external_vendor",
+          "summary": "Production cluster IPs & digests masked via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO external_vendor;\nDENY READ {internalIp} ON GRAPH cybersecurity NODES ComputeInstance TO external_vendor;\nDENY READ {sha256} ON GRAPH cybersecurity NODES Artifact TO external_vendor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_vendor"
+        }
+      ]
     },
     {
       "id": "entity-resolution-agnostic",
@@ -2176,7 +2624,7 @@
       "industry": "agnostic",
       "subDomain": "Master Data & MDM",
       "database": "agnostic_ent",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "seed_enriched_gds_stream",
       "pillars": [
         "V",
@@ -2216,7 +2664,23 @@
         "joinCount": 3,
         "estimatedSqlMs": 4700,
         "sqlQuery": "SELECT a1.id, a2.id FROM addresses a1 CROSS JOIN addresses a2\nWHERE ST_Distance(a1.geom, a2.geom) < 50 AND levenshtein(a1.line1, a2.line1) < 4;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "data_governance_lead",
+          "label": "Data Governance Lead (Full)",
+          "neo4jRole": "data_governance_lead",
+          "summary": "Full vendor EIN tax IDs and spatial coordinates visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO data_governance_lead;"
+        },
+        {
+          "id": "procurement_viewer",
+          "label": "Procurement Viewer (EIN Masked)",
+          "neo4jRole": "procurement_viewer",
+          "summary": "Vendor EIN tax IDs masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO procurement_viewer;\nDENY READ {taxId} ON GRAPH agnostic_ent NODES Entity TO procurement_viewer;"
+        }
+      ]
     },
     {
       "id": "it-service-graph",
@@ -2225,7 +2689,7 @@
       "industry": "agnostic",
       "subDomain": "Infrastructure & AIOps",
       "database": "agnostic_ent",
-      "isFlagship": false,
+      "isFlagship": true,
       "writeMode": "read_only",
       "pillars": [
         "V",
@@ -2270,7 +2734,23 @@
         "joinCount": 8,
         "estimatedSqlMs": 9600,
         "sqlQuery": "SELECT c.name FROM racks r JOIN servers s ON ... JOIN installs i ON ...\nJOIN software sw ON ... JOIN services sv ON ... JOIN service_deps sd ON ... JOIN customers c ON ...;\n"
-      }
+      },
+      "rbacPersonas": [
+        {
+          "id": "sre_incident_cmd",
+          "label": "SRE Incident Commander (Full)",
+          "neo4jRole": "sre_incident_cmd",
+          "summary": "Full server IPs, SLA penalty rates, and customer ARR visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO sre_incident_cmd;"
+        },
+        {
+          "id": "dc_technician",
+          "label": "DC Technician (ARR Masked)",
+          "neo4jRole": "dc_technician",
+          "summary": "Customer ARR and financial SLA penalties masked via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO dc_technician;\nDENY READ {arrUsdM} ON GRAPH agnostic_ent NODES Customer TO dc_technician;\nDENY READ {penaltyPerMinUsd} ON GRAPH agnostic_ent NODES Service TO dc_technician;"
+        }
+      ]
     },
     {
       "id": "effective-access-analysis",
@@ -2371,7 +2851,7 @@
         "industryId": "finserv",
         "title": "Mutual Fund Dependency Analytics",
         "subtitle": "Uncover hidden fund-of-funds concentration across nested holdings.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2382,7 +2862,7 @@
         "x": -384.3,
         "y": 0.4,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "regulatory-dependency-mapping",
@@ -2390,7 +2870,7 @@
         "industryId": "finserv",
         "title": "Regulatory Dependency Mapping",
         "subtitle": "Trace cascading compliance impact when one banking rule changes.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2402,7 +2882,7 @@
         "x": -448.8,
         "y": -26.9,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "account-takeover-fraud",
@@ -2430,7 +2910,7 @@
         "industryId": "finserv",
         "title": "Automated Facial Recognition",
         "subtitle": "Combine biometric vector similarity with identity-graph context.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2441,7 +2921,7 @@
         "x": -437.2,
         "y": -81.0,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "deposit-analysis",
@@ -2449,7 +2929,7 @@
         "industryId": "finserv",
         "title": "Deposit Analysis",
         "subtitle": "Spot coordinated deposit flight and liquidity hubs before outflows spike.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "M",
@@ -2460,7 +2940,7 @@
         "x": -364.6,
         "y": -91.6,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "entity-resolution-retail",
@@ -2468,7 +2948,7 @@
         "industryId": "finserv",
         "title": "Entity Resolution (Retail Banking)",
         "subtitle": "Unify fragmented KYC silos into one auditable golden customer view.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2481,7 +2961,7 @@
         "x": -414.2,
         "y": -133.0,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "synthetic-identity-fraud",
@@ -2489,7 +2969,7 @@
         "industryId": "finserv",
         "title": "Synthetic Identity Fraud",
         "subtitle": "Bust out synthetic identity factories sharing recycled PII fragments.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2501,7 +2981,7 @@
         "x": -340.3,
         "y": -134.6,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "transaction-ring",
@@ -2509,7 +2989,7 @@
         "industryId": "finserv",
         "title": "Transaction Fraud Ring",
         "subtitle": "Expose 6-hop circular money-laundering loops in milliseconds.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2520,7 +3000,7 @@
         "x": -380.5,
         "y": -181.5,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "transaction-monitoring",
@@ -2528,7 +3008,7 @@
         "industryId": "finserv",
         "title": "Transaction Monitoring (High-Risk Jurisdictions)",
         "subtitle": "Catch indirect third-party routing to sanctioned jurisdictions.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2540,7 +3020,7 @@
         "x": -307.2,
         "y": -174.2,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "ieee-cis-fraud-graphs",
@@ -2548,7 +3028,7 @@
         "industryId": "finserv",
         "title": "Transaction Fraud Detection (IEEE-CIS)",
         "subtitle": "Supercharge fraud ML classifiers with serverless FastRP graph embeddings.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2560,7 +3040,7 @@
         "x": -336.8,
         "y": -225.3,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "customer-churn",
@@ -2568,7 +3048,7 @@
         "industryId": "finserv",
         "title": "Customer Churn Prediction",
         "subtitle": "Predict attrition from structural relationship decay before balances hit zero.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "G"
@@ -2578,7 +3058,7 @@
         "x": -266.0,
         "y": -209.2,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "ubo-company-ownership",
@@ -2606,7 +3086,7 @@
         "industryId": "finserv",
         "title": "Mule Account Mitigation",
         "subtitle": "Pinpoint pass-through money mules using Betweenness Centrality shifts.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2618,7 +3098,7 @@
         "x": -217.9,
         "y": -238.7,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "portfolio-diversification",
@@ -2626,7 +3106,7 @@
         "industryId": "finserv",
         "title": "Portfolio Diversification with Link Prediction",
         "subtitle": "Expose the illusion of diversification before market contagion hits.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2637,7 +3117,7 @@
         "x": -224.5,
         "y": -294.2,
         "color": "#ffd36b",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "ind_cybersecurity",
@@ -2656,7 +3136,7 @@
         "industryId": "cybersecurity",
         "title": "Vulnerability Prioritization & Exposure Management (VPEM)",
         "subtitle": "Crush CVSS alert fatigue by isolating internet-reachable crown-jewel CVEs.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2668,7 +3148,7 @@
         "x": 234.8,
         "y": -229.4,
         "color": "#ff4d5e",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "attack-path-analysis",
@@ -2697,7 +3177,7 @@
         "industryId": "cybersecurity",
         "title": "Software Supply Chain Security (SBOM Graphs)",
         "subtitle": "Trace zero-day transitive libraries from code repo to live cloud containers.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2709,7 +3189,7 @@
         "x": 380.9,
         "y": -38.6,
         "color": "#ff4d5e",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "ind_life-sciences",
@@ -2728,7 +3208,7 @@
         "industryId": "life-sciences",
         "title": "Pipeline Intelligence",
         "subtitle": "Spot competitor clinical-trial crowding and therapeutic white space.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2739,7 +3219,7 @@
         "x": 384.3,
         "y": -0.4,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "publication-intelligence",
@@ -2747,7 +3227,7 @@
         "industryId": "life-sciences",
         "title": "Publication Intelligence",
         "subtitle": "Detect emerging research breakthroughs years before clinical trials start.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2759,7 +3239,7 @@
         "x": 447.8,
         "y": 35.1,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "patent-intelligence",
@@ -2767,7 +3247,7 @@
         "industryId": "life-sciences",
         "title": "Patent Intelligence",
         "subtitle": "Navigate recursive patent claim trees and freedom-to-operate citations.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2778,7 +3258,7 @@
         "x": 376.0,
         "y": 60.0,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "drug-safety",
@@ -2786,7 +3266,7 @@
         "industryId": "life-sciences",
         "title": "Drug Safety (FAERS)",
         "subtitle": "Surface polypharmacy adverse-event signals across FDA FAERS reports.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2797,7 +3277,7 @@
         "x": 428.2,
         "y": 104.7,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "patient-journey",
@@ -2826,7 +3306,7 @@
         "industryId": "life-sciences",
         "title": "Single-omics Data Integration",
         "subtitle": "Connect RNA-seq differential genes directly into protein interaction networks.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2837,7 +3317,7 @@
         "x": 389.9,
         "y": 169.7,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "multi-omics",
@@ -2845,7 +3325,7 @@
         "industryId": "life-sciences",
         "title": "Multi-omics Data Integration",
         "subtitle": "Triangulate genomics, proteomics, and pathways for target validation.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2856,7 +3336,7 @@
         "x": 310.8,
         "y": 170.4,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "chemicals-of-concern",
@@ -2864,7 +3344,7 @@
         "industryId": "life-sciences",
         "title": "Finding Chemicals of Concern",
         "subtitle": "Find every SKU containing a newly banned PFAS substance under any alias.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2875,7 +3355,7 @@
         "x": 334.4,
         "y": 227.3,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "deviation-root-cause",
@@ -2883,7 +3363,7 @@
         "industryId": "life-sciences",
         "title": "Deviation Root Cause & CAPA",
         "subtitle": "Prove whether a CAPA actually stopped recurring plant deviations.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2894,7 +3374,7 @@
         "x": 256.9,
         "y": 215.5,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "recall-traceability",
@@ -2902,7 +3382,7 @@
         "industryId": "life-sciences",
         "title": "Recall Scoping & Traceability",
         "subtitle": "Scope a product recall to the exact contaminated batches\u2014no more, no less.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2913,7 +3393,7 @@
         "x": 264.2,
         "y": 274.9,
         "color": "#4fe39a",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "unified-quality-graph",
@@ -2952,7 +3432,7 @@
         "industryId": "manufacturing",
         "title": "Electric Vehicle (EV) Route Planning",
         "subtitle": "Optimize range-constrained EV charging routes with Quantified Path Patterns.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2963,7 +3443,7 @@
         "x": 146.1,
         "y": 268.0,
         "color": "#ffa24d",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "configurable-bom",
@@ -2971,7 +3451,7 @@
         "industryId": "manufacturing",
         "title": "Configurable Bill of Materials (CBOM / 150% BOM)",
         "subtitle": "Resolve valid, ambiguous, or conflicting 150% BOM product variants live.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -2982,7 +3462,7 @@
         "x": 58.4,
         "y": 336.6,
         "color": "#ffa24d",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "engineering-traceability",
@@ -2990,7 +3470,7 @@
         "industryId": "manufacturing",
         "title": "Engineering Traceability",
         "subtitle": "Audit end-to-end 5G router traceability from customer request to test pass.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -3001,7 +3481,7 @@
         "x": -49.8,
         "y": 287.4,
         "color": "#ffa24d",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "process-monitoring-cpa",
@@ -3060,7 +3540,7 @@
         "industryId": "insurance",
         "title": "Insurance Quote Fraud",
         "subtitle": "Catch real-time quote farming via ACID rollback scoring.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -3071,7 +3551,7 @@
         "x": -446.2,
         "y": 45.2,
         "color": "#b9a6ff",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "ind_agnostic",
@@ -3090,7 +3570,7 @@
         "industryId": "agnostic",
         "title": "Entity Resolution (Spatial & Fuzzy Matching)",
         "subtitle": "Link noisy real-world addresses with geospatial + fuzzy text evidence.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -3102,7 +3582,7 @@
         "x": -146.1,
         "y": -268.0,
         "color": "#8fd8ff",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "it-service-graph",
@@ -3110,7 +3590,7 @@
         "industryId": "agnostic",
         "title": "IT Service Graph",
         "subtitle": "Predict enterprise customer SLA impact when one datacenter rack fails.",
-        "isFlagship": false,
+        "isFlagship": true,
         "pillars": [
           "V",
           "E",
@@ -3121,7 +3601,7 @@
         "x": -0.0,
         "y": -339.5,
         "color": "#8fd8ff",
-        "radius": 8
+        "radius": 13
       },
       {
         "id": "effective-access-analysis",

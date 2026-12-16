@@ -41,7 +41,7 @@
       "ABOUT",
       "PRODUCES",
       "AFFECTS",
-      true,
+      "ON",
       "CAUSED_BY",
       "RESOLVED_BY",
       "USED_IN",
@@ -102,7 +102,10 @@
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "comp_779",
@@ -122,7 +125,10 @@
       },
       "hop": 4,
       "x": 927.7,
-      "y": 363.3
+      "y": 363.3,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "lot_041",
@@ -141,7 +147,10 @@
       },
       "hop": 1,
       "x": 639.4,
-      "y": 237.3
+      "y": 237.3,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
       "id": "lot_042",
@@ -160,7 +169,10 @@
       },
       "hop": 3,
       "x": 856.6,
-      "y": 285.0
+      "y": 285.0,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
       "id": "lot_039",
@@ -179,7 +191,10 @@
       },
       "hop": 3,
       "x": 645.4,
-      "y": 493.5
+      "y": 493.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
       "id": "mat_api",
@@ -197,7 +212,10 @@
       },
       "hop": 2,
       "x": 748.5,
-      "y": 242.4
+      "y": 242.4,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
       "id": "mat_stopper",
@@ -216,7 +234,10 @@
       },
       "hop": 2,
       "x": 711.4,
-      "y": 437.6
+      "y": 437.6,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
       "id": "sup_helio",
@@ -235,7 +256,10 @@
       },
       "hop": 3,
       "x": 263.4,
-      "y": 395.0
+      "y": 395.0,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
       "id": "sup_nord",
@@ -254,7 +278,10 @@
       },
       "hop": 3,
       "x": 474.6,
-      "y": 186.5
+      "y": 186.5,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
       "id": "dev_409",
@@ -272,7 +299,10 @@
       },
       "hop": 4,
       "x": 363.9,
-      "y": 494.4
+      "y": 494.4,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "capa_118",
@@ -291,7 +321,10 @@
       },
       "hop": 5,
       "x": 929.7,
-      "y": 464.9
+      "y": 464.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "line_f3",
@@ -309,7 +342,10 @@
       },
       "hop": 2,
       "x": 371.5,
-      "y": 437.6
+      "y": 437.6,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
       "id": "dist_eu",
@@ -327,7 +363,10 @@
       },
       "hop": 2,
       "x": 408.6,
-      "y": 242.4
+      "y": 242.4,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
       "id": "dist_us",
@@ -345,7 +384,10 @@
       },
       "hop": 4,
       "x": 411.1,
-      "y": 144.4
+      "y": 144.4,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
       "id": "sop_204",

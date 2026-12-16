@@ -221,12 +221,236 @@ const GENERIC_SUPERTYPES: SupertypeTemplate[] = [
   },
 ];
 
+/**
+ * Canonical reusable domain ontologies across all 9 Neo4j Aura domain databases.
+ * Mirrors `DATABASE_SUPERTYPES` in `infra/seeders/domain_ontology.py` so exported
+ * Cypher Graph Types, Ontology Graph Specs, and seeded `extraLabels` stay 100% aligned.
+ */
+const DATABASE_ONTOLOGIES: Record<string, SupertypeTemplate[]> = {
+  finserv_corp: [
+    {
+      label: "LegalEntity",
+      color: "#5dd8ff",
+      description: "Legal actors, funds, securities, and market entities in corporate finance.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) => ["Company", "Person", "Fund", "Holdings", "Stock", "Sector", "Institution"].includes(l),
+    },
+    {
+      label: "GovernanceRule",
+      color: "#ff4d5e",
+      description: "Regulatory standards, statutory clauses, and sanction watchlists.",
+      sharedProperties: [{ name: "status", cypherType: "STRING", required: false }],
+      match: (l) => ["Standard", "Section", "SanctionList"].includes(l),
+    },
+    {
+      label: "Location",
+      color: "#4fe39a",
+      description: "Physical or regulatory registration geographies.",
+      sharedProperties: [{ name: "country", cypherType: "STRING", required: false }],
+      match: (l) => ["Address", "Jurisdiction", "Country"].includes(l),
+    },
+  ],
+  finserv_tx: [
+    {
+      label: "Party",
+      color: "#5dd8ff",
+      description: "Customers, accounts, merchants, and retail banking principals.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) => ["Customer", "User", "Account", "Merchant", "Identity"].includes(l),
+    },
+    {
+      label: "IdentityCredential",
+      color: "#b9a6ff",
+      description: "Biometrics, devices, payment instruments, and PII verification anchors.",
+      sharedProperties: [{ name: "verified", cypherType: "BOOLEAN", required: false }],
+      match: (l) =>
+        ["Device", "IP", "Email", "Phone", "Address", "Passport", "Face", "Card", "Session"].includes(l),
+    },
+    {
+      label: "FinancialEvent",
+      color: "#ffd36b",
+      description: "Transactions, transfers, authentication steps, and risk signals.",
+      sharedProperties: [{ name: "timestamp", cypherType: "STRING", required: false }],
+      match: (l) =>
+        [
+          "Transaction",
+          "Transfer",
+          "Authentication",
+          "ChangeEmail",
+          "ChangePhone",
+          "AddExternalAccount",
+          "Alert",
+          "Country",
+          "HighRiskJurisdiction",
+        ].includes(l),
+    },
+  ],
+  insurance: [
+    {
+      label: "ClaimParty",
+      color: "#5dd8ff",
+      description: "Claimants, policyholders, witnesses, providers, and legal intermediaries.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) =>
+        ["Claimant", "Person", "Policyholder", "Driver", "Witness", "Provider", "BodyShop", "Attorney", "Applicant"].includes(l),
+    },
+    {
+      label: "InsuranceArtifact",
+      color: "#b9a6ff",
+      description: "Policies, claims, quotes, vehicles, and underwriting sessions.",
+      sharedProperties: [{ name: "status", cypherType: "STRING", required: false }],
+      match: (l) => ["Claim", "Policy", "Quote", "Vehicle", "Accident", "Device", "Session"].includes(l),
+    },
+  ],
+  lifesci_rd: [
+    {
+      label: "ResearchActor",
+      color: "#5dd8ff",
+      description: "Biopharma sponsors, authors, patent assignees, and research institutes.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) => ["Company", "Author", "Institution", "Owner", "Project"].includes(l),
+    },
+    {
+      label: "BiomedicalEntity",
+      color: "#4fe39a",
+      description: "Genes, proteins, drugs, targets, pathways, variants, and diseases.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) =>
+        ["Drug", "Protein", "Gene", "Disease", "SNP", "Target", "Mechanism", "Pathway", "Tissue", "GO"].includes(l),
+    },
+    {
+      label: "KnowledgeArtifact",
+      color: "#ffd36b",
+      description: "Clinical trials, publications, patents, claims, and omics assays.",
+      sharedProperties: [{ name: "year", cypherType: "INTEGER", required: false }],
+      match: (l) =>
+        ["ClinicalTrial", "Phase", "Publication", "Patent", "Family", "Claim", "Experiment", "Sample", "Comparison"].includes(l),
+    },
+  ],
+  lifesci_cq: [
+    {
+      label: "Actor",
+      color: "#5dd8ff",
+      description: "Patients, clinicians, GMP manufacturers, suppliers, and distributors.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) =>
+        ["Patient", "Provider", "Physician", "Manufacturer", "Supplier", "Site", "Distributor", "Facility"].includes(l),
+    },
+    {
+      label: "ClinicalOrQualityEvent",
+      color: "#ff4d5e",
+      description: "Clinical encounters, FAERS safety cases, GMP deviations, and CAPAs.",
+      sharedProperties: [{ name: "status", cypherType: "STRING", required: false }],
+      match: (l) =>
+        [
+          "Encounter",
+          "Diagnosis",
+          "Procedure",
+          "Case",
+          "MedDraTerm",
+          "Outcome",
+          "Deviation",
+          "RootCause",
+          "CAPA",
+          "Complaint",
+          "Audit",
+          "Recall",
+          "LabTest",
+          "Observation",
+        ].includes(l),
+    },
+    {
+      label: "RegulatedMaterial",
+      color: "#4fe39a",
+      description: "Drugs, chemicals, raw materials, finished batches, and GMP equipment.",
+      sharedProperties: [{ name: "status", cypherType: "STRING", required: false }],
+      match: (l) =>
+        ["Drug", "Medication", "Chemical", "Synonym", "Material", "Product", "Batch", "Component", "Equipment"].includes(l),
+    },
+  ],
+  manufacturing: [
+    {
+      label: "WorkflowStep",
+      color: "#ffd36b",
+      description: "Scheduled manufacturing operations and EV routing waypoints.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) => ["Operation", "Process", "Job", "KickOff", "Start", "End", "City", "Geo"].includes(l),
+    },
+    {
+      label: "Resource",
+      color: "#5dd8ff",
+      description: "Plant machines, sensors, vehicles, chargers, and suppliers.",
+      sharedProperties: [{ name: "status", cypherType: "STRING", required: false }],
+      match: (l) => ["Operation", "Supplier", "Machine", "IoTSensor", "ChargingStation", "Car", "Plant"].includes(l),
+    },
+    {
+      label: "CommercialArtifact",
+      color: "#4fe39a",
+      description: "Products, 150% CBOM assemblies, parts, requirements, designs, and orders.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) =>
+        ["Order", "Supplier", "Product", "ConfigGroup", "Assembly", "Part", "CustomerRequest", "Requirement", "Design", "TestCase"].includes(l),
+    },
+  ],
+  cybersecurity: [
+    {
+      label: "Principal",
+      color: "#ff4d5e",
+      description: "Identities, IAM roles, policies, and workload credentials.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) => ["Identity", "IAMRole", "IAMPolicy", "User", "ServiceAccount", "Maintainer"].includes(l),
+    },
+    {
+      label: "Infrastructure",
+      color: "#5dd8ff",
+      description: "Cloud assets, applications, SBOM libraries, OCI artifacts, and compute nodes.",
+      sharedProperties: [{ name: "exposure", cypherType: "STRING", required: false }],
+      match: (l) =>
+        ["CloudAsset", "CloudService", "Application", "Library", "Artifact", "Repository", "ComputeInstance", "Database", "Host", "Subnet"].includes(l),
+    },
+    {
+      label: "ExposureSignal",
+      color: "#ffd36b",
+      description: "CVEs, CISA KEV advisories, and crown-jewel blast-radius targets.",
+      sharedProperties: [{ name: "cvss", cypherType: "FLOAT", required: false }],
+      match: (l) => ["CVE", "CISA_KEV", "Vulnerability", "CrownJewel", "Finding", "Alert"].includes(l),
+    },
+  ],
+  agnostic_ent: [
+    {
+      label: "Principal",
+      color: "#5dd8ff",
+      description: "Users, groups, roles, customers, and master-data entities.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) => ["User", "Group", "Role", "Customer", "Entity", "Person"].includes(l),
+    },
+    {
+      label: "EnterpriseAsset",
+      color: "#b9a6ff",
+      description: "Datacenters, racks, servers, software, services, and identity attributes.",
+      sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
+      match: (l) =>
+        ["Resource", "Datacenter", "Section", "Rack", "Server", "Software", "Service", "Email", "Phone", "Address", "Passport"].includes(l),
+    },
+    {
+      label: "GovernanceSignal",
+      color: "#ff4d5e",
+      description: "IAM permissions, policies, and operational incidents.",
+      sharedProperties: [{ name: "status", cypherType: "STRING", required: false }],
+      match: (l) => ["Permission", "Policy", "Incident"].includes(l),
+    },
+  ],
+};
+
 function buildLabelHierarchy(
   graph: UseCaseGraphPayload,
   rawLabels: string[],
   alertLabels: Set<string>
 ): LabelSupertype[] {
-  const templates = FLAGSHIP_HIERARCHIES[graph.useCase.id] || GENERIC_SUPERTYPES;
+  const templates =
+    FLAGSHIP_HIERARCHIES[graph.useCase.id] ||
+    DATABASE_ONTOLOGIES[graph.useCase.database] ||
+    GENERIC_SUPERTYPES;
   const supertypes: LabelSupertype[] = [];
 
   for (const tpl of templates) {

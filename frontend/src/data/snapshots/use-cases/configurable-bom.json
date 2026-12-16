@@ -6,7 +6,7 @@
     "industry": "manufacturing",
     "subDomain": "Product Design & Engineering",
     "database": "manufacturing",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "acid_rollback_tx",
     "pillars": [
       "V",
@@ -44,454 +44,477 @@
       "joinCount": 6,
       "estimatedSqlMs": 8900,
       "sqlQuery": "WITH RECURSIVE bom_explode AS (\n  SELECT parent_id, child_id, rule_expr FROM bom_rules WHERE parent_id = 'MB1'\n  UNION ALL SELECT b.parent_id, r.child_id, r.rule_expr FROM bom_explode b JOIN bom_rules r ON b.child_id = r.parent_id\n) SELECT * FROM bom_explode;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "plm_architect",
+        "label": "PLM Architect (Full)",
+        "neo4jRole": "plm_architect",
+        "summary": "Full unit costs, supplier margins, and 150% variant rules visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plm_architect;"
+      },
+      {
+        "id": "tier2_supplier",
+        "label": "Tier-2 Supplier (PBAC Pruned)",
+        "neo4jRole": "tier2_supplier",
+        "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tier2_supplier;\nDENY READ {unitMarginUsd} ON GRAPH manufacturing NODES Product TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Assembly TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Part TO tier2_supplier;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role tier2_supplier"
+      }
+    ]
   },
-  "rootId": "configurable-bom_root",
+  "rootId": "bm_prod",
   "nodes": [
     {
-      "id": "configurable-bom_root",
+      "id": "bm_prod",
       "label": "Product",
-      "title": "Configurable Bill of Materials (CBOM / 150% BOM) Hub",
+      "title": "EV SUV Platform X9 (150% BOM)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.64,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.95,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "configurable-bom",
-        "database": "manufacturing",
-        "subDomain": "Product Design & Engineering",
-        "pillars": "V, E, M",
-        "kpi": "150% -> 100% Variant Resolved Live"
+        "modelYear": 2026,
+        "variants": 14400,
+        "unitMarginUsd": 9200
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     },
     {
-      "id": "configurable-bom_n1",
+      "id": "bm_cg1",
       "label": "ConfigGroup",
-      "title": "ConfigGroup #01",
+      "title": "Powertrain: Dual-Motor AWD",
+      "role": "alert",
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "optionCode": "OPT-AWD-95",
+        "region": "EU/NA"
+      },
+      "hop": 1,
+      "x": 663.2,
+      "y": 206.5,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_cg2",
+      "label": "ConfigGroup",
+      "title": "Battery: 108 kWh Long-Range",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "optionCode": "OPT-BAT-108",
+        "region": "EU/NA"
+      },
+      "hop": 1,
+      "x": 693.1,
+      "y": 446.1,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_cg3",
+      "label": "ConfigGroup",
+      "title": "Powertrain: Single-Motor RWD",
+      "role": "entity",
+      "risk": 0.31,
+      "community": 1,
+      "centrality": 0.45,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "optionCode": "OPT-RWD-72",
+        "region": "EU"
+      },
+      "hop": 1,
+      "x": 308.2,
+      "y": 355.1,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_asm1",
+      "label": "Assembly",
+      "title": "800V SiC Inverter Assembly",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "bomTier": 2,
+        "leadTimeDays": 28,
+        "unitCostUsd": 1840
+      },
+      "hop": 2,
+      "x": 835.5,
+      "y": 197.4,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_asm2",
+      "label": "Assembly",
+      "title": "Thermal Heat-Pump Pack",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 0,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "bomTier": 2,
+        "leadTimeDays": 19,
+        "unitCostUsd": 960
+      },
+      "hop": 2,
+      "x": 781.3,
+      "y": 482.6,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_asm3",
+      "label": "Assembly",
+      "title": "400V Standard Drive Unit",
       "role": "entity",
       "risk": 0.25,
       "community": 1,
-      "centrality": 0.33,
+      "centrality": 0.41,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.31,
-        "status": "Verified"
+        "bomTier": 2,
+        "leadTimeDays": 14,
+        "unitCostUsd": 1120
       },
-      "hop": 1,
-      "x": 727.2,
-      "y": 449.7
+      "hop": 2,
+      "x": 284.5,
+      "y": 482.6,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     },
     {
-      "id": "configurable-bom_n2",
-      "label": "Assembly",
-      "title": "Assembly #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 389.7,
-      "y": 426.5
-    },
-    {
-      "id": "configurable-bom_n3",
+      "id": "bm_p1",
       "label": "Part",
-      "title": "Part #03",
+      "title": "SiC MOSFET Module 1200V",
       "role": "alert",
-      "risk": 0.91,
+      "risk": 0.96,
       "community": 0,
-      "centrality": 0.88,
+      "centrality": 0.97,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "partNo": "PN-SIC-8841",
+        "stockDays": 6,
+        "unitCostUsd": 410
       },
-      "hop": 1,
-      "x": 392.8,
-      "y": 230.3
+      "hop": 3,
+      "x": 1023.4,
+      "y": 254.0,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     },
     {
-      "id": "configurable-bom_n4",
-      "label": "Product",
-      "title": "Product #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 730.3,
-      "y": 253.5
-    },
-    {
-      "id": "configurable-bom_n5",
-      "label": "ConfigGroup",
-      "title": "ConfigGroup #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 669.9,
-      "y": 544.0
-    },
-    {
-      "id": "configurable-bom_n6",
-      "label": "Assembly",
-      "title": "Assembly #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 289.3,
-      "y": 450.6
-    },
-    {
-      "id": "configurable-bom_n7",
+      "id": "bm_p2",
       "label": "Part",
-      "title": "Part #07",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 263.5,
-      "y": 212.3
-    },
-    {
-      "id": "configurable-bom_n8",
-      "label": "Product",
-      "title": "Product #08",
+      "title": "Liquid Cold-Plate Manifold",
       "role": "entity",
-      "risk": 0.29,
-      "community": 2,
+      "risk": 0.61,
+      "community": 0,
       "centrality": 0.68,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 666.4,
-      "y": 158.7
-    },
-    {
-      "id": "configurable-bom_n9",
-      "label": "ConfigGroup",
-      "title": "ConfigGroup #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 929.9,
-      "y": 342.7
-    },
-    {
-      "id": "configurable-bom_n10",
-      "label": "Assembly",
-      "title": "Assembly #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.85,
-        "status": "Verified"
+        "partNo": "PN-CLD-4410",
+        "stockDays": 22,
+        "unitCostUsd": 220
       },
       "hop": 3,
-      "x": 502.5,
-      "y": 619.1
+      "x": 693.4,
+      "y": 579.9,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     },
     {
-      "id": "configurable-bom_n11",
+      "id": "bm_p3",
       "label": "Part",
-      "title": "Part #11",
+      "title": "HV Busbar Copper Harness",
       "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.82,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.91,
-        "status": "Elevated Risk"
+        "partNo": "PN-BUS-9021",
+        "stockDays": 18,
+        "unitCostUsd": 185
       },
       "hop": 3,
-      "x": 210.6,
-      "y": 189.1
+      "x": 96.6,
+      "y": 426.0,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     },
     {
-      "id": "configurable-bom_n12",
-      "label": "Product",
-      "title": "Product #12",
+      "id": "bm_p4",
+      "label": "Part",
+      "title": "IGBT Standard Switch",
       "role": "entity",
-      "risk": 0.57,
-      "community": 0,
-      "centrality": 0.36,
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.31,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.25,
-        "status": "Verified"
+        "partNo": "PN-IGB-1120",
+        "stockDays": 45,
+        "unitCostUsd": 130
       },
       "hop": 3,
-      "x": 1007.3,
-      "y": 229.2
+      "x": 426.6,
+      "y": 100.1,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_p5",
+      "label": "Part",
+      "title": "NMC-811 Cell Module (12s)",
+      "role": "entity",
+      "risk": 0.78,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "partNo": "PN-NMC-7730",
+        "stockDays": 14,
+        "unitCostUsd": 1240
+      },
+      "hop": 2,
+      "x": 338.7,
+      "y": 197.4,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "configurable-bom_e0",
-      "source": "configurable-bom_root",
-      "target": "configurable-bom_n1",
+      "id": "bm1",
+      "source": "bm_prod",
+      "target": "bm_cg1",
       "type": "REQUIRES",
       "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "configurable-bom_e1",
-      "source": "configurable-bom_root",
-      "target": "configurable-bom_n2",
-      "type": "RESOLVED_LINK",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "configurable-bom_e2",
-      "source": "configurable-bom_root",
-      "target": "configurable-bom_n3",
-      "type": "REQUIRES",
-      "properties": {
-        "hopOrder": 3
+        "rule": "XOR(AWD,RWD)"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "configurable-bom_e3",
-      "source": "configurable-bom_root",
-      "target": "configurable-bom_n4",
-      "type": "RESOLVED_LINK",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "configurable-bom_e4",
-      "source": "configurable-bom_n1",
-      "target": "configurable-bom_n5",
+      "id": "bm2",
+      "source": "bm_prod",
+      "target": "bm_cg2",
       "type": "REQUIRES",
       "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "configurable-bom_e5",
-      "source": "configurable-bom_n2",
-      "target": "configurable-bom_n6",
-      "type": "RESOLVED_LINK",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "configurable-bom_e6",
-      "source": "configurable-bom_n3",
-      "target": "configurable-bom_n7",
-      "type": "REQUIRES",
-      "properties": {
-        "hopOrder": 7
+        "rule": "AWD=>BAT108"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "configurable-bom_e7",
-      "source": "configurable-bom_n4",
-      "target": "configurable-bom_n8",
-      "type": "RESOLVED_LINK",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "configurable-bom_e8",
-      "source": "configurable-bom_n2",
-      "target": "configurable-bom_n9",
+      "id": "bm3",
+      "source": "bm_prod",
+      "target": "bm_cg3",
       "type": "REQUIRES",
       "properties": {
-        "hopOrder": 9
+        "rule": "XOR(AWD,RWD)"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "configurable-bom_e9",
-      "source": "configurable-bom_n5",
-      "target": "configurable-bom_n10",
+      "id": "bm4",
+      "source": "bm_cg1",
+      "target": "bm_asm1",
       "type": "RESOLVED_LINK",
       "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "configurable-bom_e10",
-      "source": "configurable-bom_n7",
-      "target": "configurable-bom_n11",
-      "type": "REQUIRES",
-      "properties": {
-        "hopOrder": 11
+        "variant": "100% AWD"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "configurable-bom_e11",
-      "source": "configurable-bom_n8",
-      "target": "configurable-bom_n12",
+      "id": "bm5",
+      "source": "bm_cg2",
+      "target": "bm_asm1",
       "type": "RESOLVED_LINK",
       "properties": {
-        "hopOrder": 12
+        "voltage": "800V"
       },
-      "onCriticalPath": false,
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "configurable-bom_e12",
-      "source": "configurable-bom_n6",
-      "target": "configurable-bom_n7",
+      "id": "bm6",
+      "source": "bm_asm1",
+      "target": "bm_p1",
       "type": "REQUIRES",
       "properties": {
-        "hopOrder": 13
+        "qty": 6
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "bm7",
+      "source": "bm_asm1",
+      "target": "bm_p3",
+      "type": "REQUIRES",
+      "properties": {
+        "qty": 2
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "bm8",
+      "source": "bm_cg2",
+      "target": "bm_asm2",
+      "type": "RESOLVED_LINK",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm9",
+      "source": "bm_asm2",
+      "target": "bm_p2",
+      "type": "REQUIRES",
+      "properties": {
+        "qty": 1
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "configurable-bom_e13",
-      "source": "configurable-bom_n9",
-      "target": "configurable-bom_n11",
+      "id": "bm10",
+      "source": "bm_cg2",
+      "target": "bm_p5",
       "type": "RESOLVED_LINK",
       "properties": {
-        "hopOrder": 14
+        "qty": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm11",
+      "source": "bm_cg3",
+      "target": "bm_asm3",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "variant": "100% RWD"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm12",
+      "source": "bm_asm3",
+      "target": "bm_p4",
+      "type": "REQUIRES",
+      "properties": {
+        "qty": 4
       },
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "configurable-bom_root",
-    "configurable-bom_n3",
-    "configurable-bom_n7",
-    "configurable-bom_n11"
+    "bm_prod",
+    "bm_cg1",
+    "bm_asm1",
+    "bm_p1"
   ],
-  "explainabilitySummary": "Cypher 25 constraint pruning resolves the valid sub-BOM tree in milliseconds and flags conflicting option groups immediately.",
+  "explainabilitySummary": "Live 150% -> 100% CBOM variant resolution validates AWD + 108 kWh rules in 2.5ms, flagging a 6-day stock bottleneck on 1200V SiC MOSFET Module #PN-SIC-8841.",
   "telemetry": {
-    "dbHits": 142,
-    "rows": 13,
-    "elapsedMs": 6.0,
-    "sqlJoins": 6,
-    "sqlMs": 8900,
-    "sqlDbHits": 3026000
+    "dbHits": 96,
+    "rows": 12,
+    "elapsedMs": 2.5,
+    "sqlJoins": 7,
+    "sqlMs": 3290,
+    "sqlDbHits": 860000
   },
   "personas": {
-    "default_reader": {
+    "plm_architect": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `manufacturing` (0 DB writes)."
+      "summary": "Full unit costs, supplier margins, and 150% variant rules visible."
+    },
+    "tier2_supplier": {
+      "redactedProperties": {
+        "Product": [
+          "unitMarginUsd"
+        ],
+        "Assembly": [
+          "unitCostUsd"
+        ],
+        "Part": [
+          "unitCostUsd"
+        ]
+      },
+      "prunedNodeIds": [
+        "bm_cg3",
+        "bm_asm3"
+      ],
+      "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Part #11)",
-    "description": "Preview impact propagation across the Configurable Bill of Materials (CBOM / 150% BOM) graph without mutating AuraDB.",
+    "title": "Substitute Alternate SiC Wafer Lot for PN-SIC-8841",
+    "description": "Check all 100% AWD/800V vehicle builds unblocked by qualifying secondary SiC module (0 DB writes).",
     "affectedNodeIds": [
-      "configurable-bom_n3",
-      "configurable-bom_n7",
-      "configurable-bom_n11"
+      "bm_p1",
+      "bm_asm1",
+      "bm_cg1",
+      "bm_prod"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "1,420 Q1 AWD builds unblocked; 150%->100% BOM validated in 2.5ms"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
-    "highlightMetric": "centrality",
+    "algorithm": "BOM Explosion + Dependency Centrality (AGA .stream())",
+    "highlightMetric": "risk",
     "topFindings": [
-      "Part #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `manufacturing`"
+      "800V SiC Inverter Assembly is shared by both AWD and 108 kWh Long-Range options",
+      "PN-SIC-8841 (6 days stock) is the #1 single-part bottleneck across all high-margin builds"
     ]
   }
 }

@@ -125,7 +125,10 @@
       },
       "hop": 1,
       "x": 639.4,
-      "y": 237.3
+      "y": 237.3,
+      "extraLabels": [
+        "Principal"
+      ]
     },
     {
       "id": "grp_platform",
@@ -143,7 +146,10 @@
       },
       "hop": 2,
       "x": 748.5,
-      "y": 242.4
+      "y": 242.4,
+      "extraLabels": [
+        "Principal"
+      ]
     },
     {
       "id": "grp_legacy",
@@ -161,7 +167,10 @@
       },
       "hop": 3,
       "x": 856.6,
-      "y": 285.0
+      "y": 285.0,
+      "extraLabels": [
+        "Principal"
+      ]
     },
     {
       "id": "role_sre",
@@ -179,7 +188,10 @@
       },
       "hop": 4,
       "x": 927.7,
-      "y": 363.3
+      "y": 363.3,
+      "extraLabels": [
+        "Principal"
+      ]
     },
     {
       "id": "role_viewer",
@@ -197,7 +209,10 @@
       },
       "hop": 2,
       "x": 391.1,
-      "y": 427.4
+      "y": 427.4,
+      "extraLabels": [
+        "Principal"
+      ]
     },
     {
       "id": "ent_write",
@@ -249,7 +264,10 @@
       },
       "hop": 6,
       "x": 843.5,
-      "y": 568.5
+      "y": 568.5,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
     },
     {
       "id": "res_ma",
@@ -267,7 +285,10 @@
       },
       "hop": 6,
       "x": 306.0,
-      "y": 135.2
+      "y": 135.2,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
     },
     {
       "id": "res_wiki",
@@ -285,7 +306,10 @@
       },
       "hop": 4,
       "x": 363.9,
-      "y": 494.4
+      "y": 494.4,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
     },
     {
       "id": "res_sandbox",
@@ -303,7 +327,10 @@
       },
       "hop": 4,
       "x": 411.1,
-      "y": 144.4
+      "y": 144.4,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
     }
   ],
   "edges": [

@@ -6,7 +6,7 @@
     "industry": "life-sciences",
     "subDomain": "Research & Development",
     "database": "lifesci_rd",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -49,454 +49,453 @@
       "joinCount": 6,
       "estimatedSqlMs": 6100,
       "sqlQuery": "SELECT g.symbol, pw.name, dr.name FROM genes g JOIN proteins pr ON ...\nJOIN pathway_proteins pp ON ... JOIN pathways pw ON ... JOIN drug_disease dd ON ...;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "translational_vp",
+        "label": "Translational VP (Full)",
+        "neo4jRole": "translational_vp",
+        "summary": "Full UK Biobank cohort IDs and plasma proteomics values visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO translational_vp;"
+      },
+      {
+        "id": "external_consortium",
+        "label": "External Consortium (Masked)",
+        "neo4jRole": "external_consortium",
+        "summary": "Cohort identifiers masked via Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_consortium;\nDENY READ {patientCohort} ON GRAPH lifesci_rd NODES Disease TO external_consortium;"
+      }
+    ]
   },
-  "rootId": "multi-omics_root",
+  "rootId": "mo_g1",
   "nodes": [
     {
-      "id": "multi-omics_root",
+      "id": "mo_g1",
       "label": "Gene",
-      "title": "Multi-omics Data Integration Hub",
+      "title": "PCSK9 (GWAS Hit)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hgnc": "HGNC:20001",
+        "gwasP": 1e-28
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "mo_g2",
+      "label": "Gene",
+      "title": "LDLR (Receptor)",
+      "role": "alert",
+      "risk": 0.85,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hgnc": "HGNC:6547",
+        "gwasP": 1e-22
+      },
+      "hop": 3,
+      "x": 832.8,
+      "y": 289.4,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "mo_g3",
+      "label": "Gene",
+      "title": "HMGCR (Statin Target)",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 1,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "hgnc": "HGNC:5006",
+        "gwasP": 1e-15
+      },
+      "hop": 7,
+      "x": 657.5,
+      "y": 615.4,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "mo_p1",
+      "label": "Protein",
+      "title": "PCSK9 Convertase",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "Q8NBP7",
+        "plasmaLevelNgMl": 412
+      },
+      "hop": 1,
+      "x": 636.0,
+      "y": 241.7,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "mo_p2",
+      "label": "Protein",
+      "title": "LDL Receptor Protein",
+      "role": "alert",
+      "risk": 0.91,
       "community": 0,
       "centrality": 0.92,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "multi-omics",
-        "database": "lifesci_rd",
-        "subDomain": "Research & Development",
-        "pillars": "V, E, M",
-        "kpi": "4 layers Mechanistic Proof"
+        "uniprot": "P01130",
+        "degradationRate": "High"
       },
-      "hop": 0,
-      "x": 560.0,
-      "y": 340.0
+      "hop": 2,
+      "x": 736.1,
+      "y": 248.9,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     },
     {
-      "id": "multi-omics_n1",
+      "id": "mo_p3",
       "label": "Protein",
-      "title": "Protein #01",
+      "title": "HMG-CoA Reductase",
       "role": "entity",
-      "risk": 0.25,
+      "risk": 0.69,
       "community": 1,
-      "centrality": 0.33,
+      "centrality": 0.74,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.31,
-        "status": "Verified"
+        "uniprot": "P04035"
       },
-      "hop": 1,
-      "x": 552.8,
-      "y": 486.1
+      "hop": 6,
+      "x": 814.3,
+      "y": 545.0,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     },
     {
-      "id": "multi-omics_n2",
+      "id": "mo_pw1",
       "label": "Pathway",
-      "title": "Pathway #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 333.2,
-      "y": 336.3
-    },
-    {
-      "id": "multi-omics_n3",
-      "label": "Disease",
-      "title": "Disease #03",
+      "title": "R-HSA-8964038 LDL Clearance",
       "role": "alert",
-      "risk": 0.91,
+      "risk": 0.92,
       "community": 0,
-      "centrality": 0.88,
+      "centrality": 0.91,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "reactomeId": "R-HSA-8964038",
+        "layer": "Metabolomics"
       },
-      "hop": 1,
-      "x": 567.2,
-      "y": 193.9
+      "hop": 3,
+      "x": 315.5,
+      "y": 385.3,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     },
     {
-      "id": "multi-omics_n4",
-      "label": "Drug",
-      "title": "Drug #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 786.8,
-      "y": 343.7
-    },
-    {
-      "id": "multi-omics_n5",
-      "label": "Tissue",
-      "title": "Tissue #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 399.6,
-      "y": 532.5
-    },
-    {
-      "id": "multi-omics_n6",
-      "label": "Gene",
-      "title": "Gene #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 231.4,
-      "y": 314.4
-    },
-    {
-      "id": "multi-omics_n7",
-      "label": "Protein",
-      "title": "Protein #07",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 493.8,
-      "y": 129.8
-    },
-    {
-      "id": "multi-omics_n8",
+      "id": "mo_pw2",
       "label": "Pathway",
-      "title": "Pathway #08",
+      "title": "R-HSA-191273 Cholesterol Biosyn.",
       "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 851.9,
-      "y": 249.2
-    },
-    {
-      "id": "multi-omics_n9",
-      "label": "Disease",
-      "title": "Disease #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
+      "risk": 0.71,
+      "community": 1,
       "centrality": 0.73,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.79,
-        "status": "Verified"
+        "reactomeId": "R-HSA-191273",
+        "layer": "Metabolomics"
       },
-      "hop": 2,
-      "x": 827.5,
-      "y": 487.6
+      "hop": 5,
+      "x": 893.7,
+      "y": 452.7,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     },
     {
-      "id": "multi-omics_n10",
-      "label": "Drug",
-      "title": "Drug #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.85,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 188.5,
-      "y": 521.6
-    },
-    {
-      "id": "multi-omics_n11",
-      "label": "Tissue",
-      "title": "Tissue #11",
+      "id": "mo_dis1",
+      "label": "Disease",
+      "title": "Familial Hypercholesterolemia",
       "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.9,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.91,
-        "status": "Elevated Risk"
+        "mondo": "MONDO:0007750",
+        "patientCohort": "UKB-FH-4820"
       },
-      "hop": 3,
-      "x": 482.4,
-      "y": 92.1
+      "hop": 4,
+      "x": 894.5,
+      "y": 361.2,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     },
     {
-      "id": "multi-omics_n12",
-      "label": "Gene",
-      "title": "Gene #12",
-      "role": "entity",
-      "risk": 0.57,
+      "id": "mo_d1",
+      "label": "Drug",
+      "title": "Evolocumab (Repatha)",
+      "role": "alert",
+      "risk": 0.89,
       "community": 0,
-      "centrality": 0.36,
+      "centrality": 0.87,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "drugbank": "DB09303",
+        "approval": "FDA Approved"
+      },
+      "hop": 2,
+      "x": 603.6,
+      "y": 459.8,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "mo_d2",
+      "label": "Drug",
+      "title": "Atorvastatin",
+      "role": "entity",
+      "risk": 0.58,
+      "community": 1,
+      "centrality": 0.65,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.25,
-        "status": "Verified"
+        "drugbank": "DB01076",
+        "approval": "FDA Approved"
       },
-      "hop": 3,
-      "x": 1018.1,
-      "y": 435.0
+      "hop": 7,
+      "x": 472.7,
+      "y": 93.2,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "mo_t1",
+      "label": "Tissue",
+      "title": "Hepatocyte (Liver)",
+      "role": "entity",
+      "risk": 0.74,
+      "community": 0,
+      "centrality": 0.77,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "uberon": "UBERON:0002107",
+        "expressionTpm": 184.2
+      },
+      "hop": 2,
+      "x": 335.3,
+      "y": 297.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "multi-omics_e0",
-      "source": "multi-omics_root",
-      "target": "multi-omics_n1",
+      "id": "mo1",
+      "source": "mo_g1",
+      "target": "mo_p1",
       "type": "CODES",
       "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e1",
-      "source": "multi-omics_root",
-      "target": "multi-omics_n2",
-      "type": "INVOLVES_PATHWAY",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e2",
-      "source": "multi-omics_root",
-      "target": "multi-omics_n3",
-      "type": "ASSOCIATED_WITH",
-      "properties": {
-        "hopOrder": 3
+        "layer": "Genomics->Proteomics"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "multi-omics_e3",
-      "source": "multi-omics_root",
-      "target": "multi-omics_n4",
-      "type": "TARGETS",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e4",
-      "source": "multi-omics_n1",
-      "target": "multi-omics_n5",
+      "id": "mo2",
+      "source": "mo_p1",
+      "target": "mo_p2",
       "type": "INTERACTS_WITH",
       "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e5",
-      "source": "multi-omics_n2",
-      "target": "multi-omics_n6",
-      "type": "CODES",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e6",
-      "source": "multi-omics_n3",
-      "target": "multi-omics_n7",
-      "type": "INVOLVES_PATHWAY",
-      "properties": {
-        "hopOrder": 7
+        "mechanism": "lysosomal_degradation"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "multi-omics_e7",
-      "source": "multi-omics_n4",
-      "target": "multi-omics_n8",
-      "type": "ASSOCIATED_WITH",
+      "id": "mo3",
+      "source": "mo_p2",
+      "target": "mo_pw1",
+      "type": "INVOLVES_PATHWAY",
       "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e8",
-      "source": "multi-omics_n2",
-      "target": "multi-omics_n9",
-      "type": "TARGETS",
-      "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e9",
-      "source": "multi-omics_n5",
-      "target": "multi-omics_n10",
-      "type": "INTERACTS_WITH",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e10",
-      "source": "multi-omics_n7",
-      "target": "multi-omics_n11",
-      "type": "CODES",
-      "properties": {
-        "hopOrder": 11
+        "layer": "Proteomics->Metabolomics"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "multi-omics_e11",
-      "source": "multi-omics_n8",
-      "target": "multi-omics_n12",
-      "type": "INVOLVES_PATHWAY",
-      "properties": {
-        "hopOrder": 12
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "multi-omics_e12",
-      "source": "multi-omics_n6",
-      "target": "multi-omics_n7",
+      "id": "mo4",
+      "source": "mo_pw1",
+      "target": "mo_dis1",
       "type": "ASSOCIATED_WITH",
       "properties": {
-        "hopOrder": 13
+        "causalEvidence": "Mendelian Randomization"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mo5",
+      "source": "mo_d1",
+      "target": "mo_p1",
+      "type": "TARGETS",
+      "properties": {
+        "action": "monoclonal_inhibition"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mo6",
+      "source": "mo_g2",
+      "target": "mo_p2",
+      "type": "CODES",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mo7",
+      "source": "mo_g3",
+      "target": "mo_p3",
+      "type": "CODES",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mo8",
+      "source": "mo_p3",
+      "target": "mo_pw2",
+      "type": "INVOLVES_PATHWAY",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mo9",
+      "source": "mo_pw2",
+      "target": "mo_dis1",
+      "type": "ASSOCIATED_WITH",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mo10",
+      "source": "mo_d2",
+      "target": "mo_p3",
+      "type": "TARGETS",
+      "properties": {
+        "action": "competitive_inhibitor"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "multi-omics_e13",
-      "source": "multi-omics_n9",
-      "target": "multi-omics_n11",
-      "type": "TARGETS",
+      "id": "mo11",
+      "source": "mo_p1",
+      "target": "mo_t1",
+      "type": "ASSOCIATED_WITH",
       "properties": {
-        "hopOrder": 14
+        "expressionTpm": 184.2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mo12",
+      "source": "mo_p2",
+      "target": "mo_t1",
+      "type": "ASSOCIATED_WITH",
+      "properties": {
+        "expressionTpm": 142.8
       },
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "multi-omics_root",
-    "multi-omics_n3",
-    "multi-omics_n7",
-    "multi-omics_n11"
+    "mo_g1",
+    "mo_p1",
+    "mo_p2",
+    "mo_pw1",
+    "mo_dis1"
   ],
-  "explainabilitySummary": "Cross-layer mechanistic paths unite Gene -> Protein -> Pathway -> Disease <- Drug into one transparent evidence graph.",
+  "explainabilitySummary": "4-layer mechanistic chain connects Genomics (PCSK9) -> Proteomics (PCSK9-LDLR degradation) -> Metabolomics (LDL Clearance) -> Phenotype (Hypercholesterolemia), validated by Evolocumab.",
   "telemetry": {
-    "dbHits": 127,
-    "rows": 13,
-    "elapsedMs": 7.2,
-    "sqlJoins": 6,
-    "sqlMs": 6100,
-    "sqlDbHits": 2074000
+    "dbHits": 108,
+    "rows": 12,
+    "elapsedMs": 2.9,
+    "sqlJoins": 7,
+    "sqlMs": 3320,
+    "sqlDbHits": 910000
   },
   "personas": {
-    "default_reader": {
+    "translational_vp": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `lifesci_rd` (0 DB writes)."
+      "summary": "Full UK Biobank cohort IDs and plasma proteomics values visible."
+    },
+    "external_consortium": {
+      "redactedProperties": {
+        "Disease": [
+          "patientCohort"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Cohort identifiers masked via Neo4j RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Tissue #11)",
-    "description": "Preview impact propagation across the Multi-omics Data Integration graph without mutating AuraDB.",
+    "title": "Simulate PCSK9 Inhibition (Evolocumab + Statin Synergy)",
+    "description": "Trace hepatocyte LDL receptor recovery across Reactome LDL Clearance pathway (0 DB writes).",
     "affectedNodeIds": [
-      "multi-omics_n3",
-      "multi-omics_n7",
-      "multi-omics_n11"
+      "mo_p1",
+      "mo_p2",
+      "mo_pw1",
+      "mo_dis1"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "4-layer mechanistic proof confirmed (-60% LDL-C predicted)"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "algorithm": "Personalized PageRank + Pathway Shortest Path (AGA .stream())",
     "highlightMetric": "centrality",
     "topFindings": [
-      "Tissue #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `lifesci_rd`"
+      "PCSK9 -> LDLR -> R-HSA-8964038 scores highest multi-omic causal support (p = 1e-28)",
+      "Dual PCSK9 + HMGCR targeting covers both clearance and biosynthesis branches"
     ]
   }
 }

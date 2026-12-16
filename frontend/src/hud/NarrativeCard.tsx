@@ -59,18 +59,36 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
 
   return (
     <aside className="hud-panel narrative-card">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
         <span className="industry-chip" style={{ color: industry?.color || "#5dd8ff" }}>
           {industry?.shortName || useCase.industry} · {useCase.subDomain}
         </span>
-        <button
-          className="icon-btn"
-          style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
-          onClick={onOpenModel}
-          title="Inspect Graph Data Model (M)"
-        >
-          Model <span className="kbd">M</span>
-        </button>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+          <a
+            href={useCase.docUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="icon-btn"
+            style={{
+              padding: "3px 8px",
+              fontSize: 10.5,
+              boxShadow: "none",
+              textDecoration: "none",
+              color: "var(--accent-cyan)",
+            }}
+            title={`Open official Neo4j Industry Use Case documentation for ${useCase.title}`}
+          >
+            Neo4j Docs ↗
+          </a>
+          <button
+            className="icon-btn"
+            style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+            onClick={onOpenModel}
+            title="Inspect Graph Data Model (M)"
+          >
+            Model <span className="kbd">M</span>
+          </button>
+        </div>
       </div>
 
       <h2 className="card-title">{useCase.title}</h2>

@@ -12,6 +12,10 @@ import math
 from typing import Any
 
 from common import apply_radial_layout
+from domain_ontology import enrich_nodes_with_supertypes
+from m2_finserv_insurance import FINSERV_INSURANCE_BUILDERS
+from m2_lifesci import LIFESCI_BUILDERS
+from m2_mfg_cyber_agnostic import MFG_CYBER_AGNOSTIC_BUILDERS
 
 
 def _node(
@@ -193,7 +197,7 @@ def build_account_takeover_fraud() -> dict[str, Any]:
         "rootId": "acct_9941",
         "nodes": nodes,
         "edges": edges,
-        "explainabilityPath": ["acct_9941", "dev_d774", "ip_185", "acct_mule1", "crypto_exit"],
+        "explainabilityPath": ["acct_9941", "dev_d774", "ip_185", "acct_mule2", "crypto_exit"],
         "explainabilitySummary": "18 seconds after an anomalous login from rooted emulator Device D-774 (Frankfurt TOR exit), $95,400 was split across 2 synthetic mule accounts sharing the exact same emulator and cashed out to crypto mixer 0x7F9c...44aB.",
         "telemetry": {"dbHits": 142, "rows": 18, "elapsedMs": 7.8, "sqlJoins": 6, "sqlMs": 3150, "sqlDbHits": 1120000},
         "personas": {
@@ -275,7 +279,7 @@ def build_claims_fraud() -> dict[str, Any]:
         "rootId": "clm_8821",
         "nodes": nodes,
         "edges": edges,
-        "explainabilityPath": ["clm_8821", "per_marco", "clm_8904", "med_vance", "law_sterling"],
+        "explainabilityPath": ["med_vance", "clm_8821", "per_marco", "clm_8904", "law_sterling"],
         "explainabilitySummary": "Three staged-collision claims totaling $112,500 flip driver/passenger roles between Marco Bellini & Diana Cross, reuse salvage vehicle VIN ...881A, and funnel every bodily-injury claim to Dr. Julian Vance and Sterling & Cole LLP.",
         "telemetry": {"dbHits": 168, "rows": 15, "elapsedMs": 9.2, "sqlJoins": 7, "sqlMs": 3890, "sqlDbHits": 1460000},
         "personas": {
@@ -423,7 +427,7 @@ def build_patient_journey() -> dict[str, Any]:
         "rootId": "pat_01",
         "nodes": nodes,
         "edges": edges,
-        "explainabilityPath": ["pat_01", "enc_1", "enc_2", "dx_ckd", "enc_3"],
+        "explainabilityPath": ["pat_01", "enc_1", "enc_2", "enc_3"],
         "explainabilitySummary": "Longitudinal encounter chaining reveals a 94-day escalation gap from uncontrolled T2D (HbA1c 8.9%) to CKD Stage 3a and preventable ED admission — matching Patient #P-4119 at 0.93 trajectory similarity for early SGLT2i intervention.",
         "telemetry": {"dbHits": 129, "rows": 14, "elapsedMs": 7.1, "sqlJoins": 6, "sqlMs": 2940, "sqlDbHits": 980000},
         "personas": {
@@ -557,7 +561,7 @@ def build_attack_path_analysis() -> dict[str, Any]:
         "rootId": "ep_internet",
         "nodes": nodes,
         "edges": edges,
-        "explainabilityPath": ["ep_internet", "ci_api", "cve_44102", "id_svc", "pol_wildcard", "id_admin", "cs_vault"],
+        "explainabilityPath": ["ep_internet", "ci_api", "id_svc", "pol_wildcard", "id_admin", "cs_vault"],
         "explainabilitySummary": "A single 6-hop toxic combination chains Public Ingress -> pod-payments-api-03 (CVE-2025-44102) -> IMDSv1 role hijack -> wildcard sts:AssumeRole -> Tier-0 Card Vault KMS decrypt.",
         "telemetry": {"dbHits": 136, "rows": 13, "elapsedMs": 6.9, "sqlJoins": 6, "sqlMs": 3420, "sqlDbHits": 1240000},
         "personas": {
@@ -654,6 +658,7 @@ def build_effective_access_analysis() -> dict[str, Any]:
 
 
 FLAGSHIP_BUILDERS = {
+    # Original 8 Executive Highlights
     "ubo-company-ownership": build_ubo_company_ownership,
     "account-takeover-fraud": build_account_takeover_fraud,
     "claims-fraud": build_claims_fraud,
@@ -662,6 +667,10 @@ FLAGSHIP_BUILDERS = {
     "process-monitoring-cpa": build_process_monitoring_cpa,
     "attack-path-analysis": build_attack_path_analysis,
     "effective-access-analysis": build_effective_access_analysis,
+    # Milestone 2: Remaining 29 Domain-Authentic Flagships (Total: 37/37)
+    **FINSERV_INSURANCE_BUILDERS,
+    **LIFESCI_BUILDERS,
+    **MFG_CYBER_AGNOSTIC_BUILDERS,
 }
 
 

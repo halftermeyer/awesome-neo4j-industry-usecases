@@ -18,6 +18,7 @@ from neo4j import GraphDatabase
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import load_catalog
+from domain_ontology import enrich_nodes_with_supertypes
 from flagship_data import FLAGSHIP_BUILDERS
 
 
@@ -60,6 +61,7 @@ def seed_flagship(driver: Any, uc: dict[str, Any]) -> None:
     uid = uc["id"]
     db_name = uc["database"]
     payload = FLAGSHIP_BUILDERS[uid]()
+    enrich_nodes_with_supertypes(uc["database"], uid, payload["nodes"])
     with driver.session(database=db_name) as session:
         session.run(
             "CREATE CONSTRAINT demo_node_id IF NOT EXISTS FOR (n:DemoEntity) REQUIRE n.id IS UNIQUE"

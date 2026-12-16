@@ -31,17 +31,27 @@ function applyLocalPersona(raw: UseCaseGraphPayload, persona?: string): UseCaseG
   };
   const prunedSet = new Set(rule.prunedNodeIds || []);
   let redactedFieldCount = 0;
+  let redactedNodeCount = 0;
 
   for (const node of clone.nodes) {
     node.prunedByRbac = prunedSet.has(node.id);
-    const fields = rule.redactedProperties?.[node.id] || [];
-    node.redactedFields = fields;
-    for (const f of fields) {
+    const lookupKeys = [node.id, node.label, ...(node.extraLabels || [])];
+    const matchedFields: string[] = [];
+    for (const lk of lookupKeys) {
+      for (const f of rule.redactedProperties?.[lk] || []) {
+        if (!matchedFields.includes(f)) matchedFields.push(f);
+      }
+    }
+    const appliedFields: string[] = [];
+    for (const f of matchedFields) {
       if (f in node.properties) {
         node.properties[f] = "[REDACTED BY NEO4J RBAC]";
+        appliedFields.push(f);
         redactedFieldCount += 1;
       }
     }
+    node.redactedFields = appliedFields;
+    if (appliedFields.length > 0) redactedNodeCount += 1;
   }
   clone.activePersona = activePersona;
   clone.source = "static-offline-bundle";
@@ -50,7 +60,7 @@ function applyLocalPersona(raw: UseCaseGraphPayload, persona?: string): UseCaseG
     summary: rule.summary,
     prunedNodeIds: Array.from(prunedSet),
     prunedNodeCount: prunedSet.size,
-    redactedNodeCount: Object.keys(rule.redactedProperties || {}).length,
+    redactedNodeCount,
     redactedFieldCount,
   };
   return clone;

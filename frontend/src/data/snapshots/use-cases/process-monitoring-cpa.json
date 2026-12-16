@@ -62,7 +62,23 @@
       "joinCount": 8,
       "estimatedSqlMs": 12400,
       "sqlQuery": "WITH RECURSIVE dag_paths AS (\n  SELECT job_id, duration, duration AS total_dur FROM jobs WHERE is_start = true\n  UNION ALL SELECT e.to_job, j.duration, d.total_dur + j.duration\n  FROM dag_paths d JOIN job_deps e ON d.job_id = e.from_job JOIN jobs j ON j.id = e.to_job\n) SELECT * FROM dag_paths ORDER BY total_dur DESC LIMIT 1;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "plant_director",
+        "label": "Plant Director (Full)",
+        "neo4jRole": "plant_director",
+        "summary": "Plant Director view: full SLA penalty ($85k/day), OEE, and live IoT telemetry.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plant_director;"
+      },
+      {
+        "id": "line_supervisor",
+        "label": "Line Supervisor (SLA Redacted)",
+        "neo4jRole": "line_supervisor",
+        "summary": "Line Supervisor view: commercial SLA penalties redacted while critical-path slack and IoT warnings stay live.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO line_supervisor;\nDENY READ {penaltyPerDay} ON GRAPH manufacturing NODES ord_oem TO line_supervisor;"
+      }
+    ]
   },
   "rootId": "st_start",
   "nodes": [
@@ -82,7 +98,8 @@
         "station": "Bay A1"
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 0,
       "x": 560.0,
@@ -104,7 +121,8 @@
         "station": "Lab B2"
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 1,
       "x": 644.2,
@@ -127,7 +145,8 @@
         "oee": "78%"
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 2,
       "x": 765.9,
@@ -149,7 +168,8 @@
         "station": "Bench T1"
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 3,
       "x": 890.0,
@@ -171,7 +191,8 @@
         "station": "Line P2"
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 3,
       "x": 655.0,
@@ -194,7 +215,8 @@
         "totalCritHrs": 36.0
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 4,
       "x": 974.2,
@@ -216,7 +238,8 @@
         "station": "CNC-07"
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 1,
       "x": 668.6,
@@ -238,7 +261,8 @@
         "station": "Furnace F2"
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 2,
       "x": 611.0,
@@ -260,7 +284,8 @@
         "station": "Sub-Asm H1"
       },
       "extraLabels": [
-        "WorkflowStep"
+        "WorkflowStep",
+        "Resource"
       ],
       "hop": 2,
       "x": 297.2,
@@ -283,7 +308,11 @@
       },
       "hop": 1,
       "x": 354.7,
-      "y": 352.3
+      "y": 352.3,
+      "extraLabels": [
+        "Resource",
+        "CommercialArtifact"
+      ]
     },
     {
       "id": "sup_laser",
@@ -301,7 +330,11 @@
       },
       "hop": 3,
       "x": 230.0,
-      "y": 401.2
+      "y": 401.2,
+      "extraLabels": [
+        "Resource",
+        "CommercialArtifact"
+      ]
     },
     {
       "id": "ord_oem",
@@ -319,7 +352,10 @@
       },
       "hop": 5,
       "x": 980.2,
-      "y": 481.9
+      "y": 481.9,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     },
     {
       "id": "sensor_w4",
@@ -338,7 +374,10 @@
       },
       "hop": 3,
       "x": 465.0,
-      "y": 169.2
+      "y": 169.2,
+      "extraLabels": [
+        "Resource"
+      ]
     }
   ],
   "edges": [

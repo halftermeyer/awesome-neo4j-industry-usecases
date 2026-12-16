@@ -6,7 +6,7 @@
     "industry": "life-sciences",
     "subDomain": "Quality",
     "database": "lifesci_cq",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -51,454 +51,474 @@
       "joinCount": 6,
       "estimatedSqlMs": 7200,
       "sqlQuery": "WITH RECURSIVE lot_trace AS (...) SELECT * FROM lot_trace JOIN batches ON ... JOIN shipments ON ...;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "recall_director",
+        "label": "Recall Director (Full)",
+        "neo4jRole": "recall_director",
+        "summary": "Full supplier contract values and DEA distributor licenses visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO recall_director;"
+      },
+      {
+        "id": "distributor_portal",
+        "label": "Distributor Portal (PBAC Pruned)",
+        "neo4jRole": "distributor_portal",
+        "summary": "Rival distributors pruned and contract financials redacted via PBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO distributor_portal;\nDENY READ {contractValueUsdM} ON GRAPH lifesci_cq NODES Supplier TO distributor_portal;\nDENY READ {deaLicense} ON GRAPH lifesci_cq NODES Distributor TO distributor_portal;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role distributor_portal"
+      }
+    ]
   },
-  "rootId": "recall-traceability_root",
+  "rootId": "rc_sup1",
   "nodes": [
     {
-      "id": "recall-traceability_root",
+      "id": "rc_sup1",
       "label": "Supplier",
-      "title": "Recall Scoping & Traceability Hub",
+      "title": "ChemPure API Ltd (Tainted Lot)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.98,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "country": "IN",
+        "auditScore": 0.41,
+        "contractValueUsdM": 14.5
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_sup2",
+      "label": "Supplier",
+      "title": "Helvetia Excipients (Clean)",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "country": "CH",
+        "auditScore": 0.98,
+        "contractValueUsdM": 22.0
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_mat1",
+      "label": "Material",
+      "title": "API Lot #API-8812 (Nitrosamine)",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "impurityPpm": 48.2,
+        "specMaxPpm": 10.0
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_mat2",
+      "label": "Material",
+      "title": "Excipient Lot #EX-2019 (Clean)",
+      "role": "entity",
+      "risk": 0.07,
+      "community": 1,
+      "centrality": 0.29,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "impurityPpm": 0.0,
+        "specMaxPpm": 10.0
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_b1",
+      "label": "Batch",
+      "title": "Finished Batch #LOT-401 (Affected)",
+      "role": "alert",
+      "risk": 0.97,
       "community": 0,
       "centrality": 0.92,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "recall-traceability",
-        "database": "lifesci_cq",
-        "subDomain": "Quality",
-        "pillars": "V, E, M",
-        "kpi": "94% saved Surgical Recall Scope"
+        "vials": 18000,
+        "recallStatus": "Surgical Recall"
       },
-      "hop": 0,
-      "x": 560.0,
-      "y": 340.0
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
-      "id": "recall-traceability_n1",
-      "label": "Material",
-      "title": "Material #01",
+      "id": "rc_b2",
+      "label": "Batch",
+      "title": "Finished Batch #LOT-402 (Clean)",
       "role": "entity",
-      "risk": 0.25,
+      "risk": 0.09,
+      "community": 1,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "vials": 145000,
+        "recallStatus": "Cleared"
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_b3",
+      "label": "Batch",
+      "title": "Finished Batch #LOT-403 (Clean)",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 1,
+      "centrality": 0.32,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "vials": 137000,
+        "recallStatus": "Cleared"
+      },
+      "hop": 3,
+      "x": 655.0,
+      "y": 510.8,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_p1",
+      "label": "Product",
+      "title": "CardioStat 20mg Tablets",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ndc": "50242-091",
+        "totalShippedVials": 300000
+      },
+      "hop": 2,
+      "x": 375.5,
+      "y": 435.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_s1",
+      "label": "Site",
+      "title": "Dublin Solid Dose Plant",
+      "role": "entity",
+      "risk": 0.62,
+      "community": 0,
+      "centrality": 0.72,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "gmpId": "IE-DUB-04"
+      },
+      "hop": 3,
+      "x": 230.0,
+      "y": 401.2,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_d1",
+      "label": "Distributor",
+      "title": "McKesson Northeast Hub",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "deaLicense": "MK-NE-991",
+        "shippedUnits": 18000
+      },
+      "hop": 3,
+      "x": 465.0,
+      "y": 169.2,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_d2",
+      "label": "Distributor",
+      "title": "Cardinal Health Midwest",
+      "role": "entity",
+      "risk": 0.11,
       "community": 1,
       "centrality": 0.33,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.31,
-        "status": "Verified"
+        "deaLicense": "CH-MW-442",
+        "shippedUnits": 145000
       },
-      "hop": 1,
-      "x": 811.9,
-      "y": 354.5
+      "hop": 4,
+      "x": 339.2,
+      "y": 513.9,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
-      "id": "recall-traceability_n2",
-      "label": "Batch",
-      "title": "Batch #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 537.5,
-      "y": 470.4
-    },
-    {
-      "id": "recall-traceability_n3",
-      "label": "Product",
-      "title": "Product #03",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 0,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.43,
-        "status": "Elevated Risk"
-      },
-      "hop": 1,
-      "x": 308.1,
-      "y": 325.5
-    },
-    {
-      "id": "recall-traceability_n4",
-      "label": "Site",
-      "title": "Site #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 582.5,
-      "y": 209.6
-    },
-    {
-      "id": "recall-traceability_n5",
+      "id": "rc_d3",
       "label": "Distributor",
-      "title": "Distributor #05",
+      "title": "AmerisourceBergen West",
       "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 881.2,
-      "y": 446.0
-    },
-    {
-      "id": "recall-traceability_n6",
-      "label": "Supplier",
-      "title": "Supplier #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 492.5,
-      "y": 527.5
-    },
-    {
-      "id": "recall-traceability_n7",
-      "label": "Material",
-      "title": "Material #07",
-      "role": "alert",
-      "risk": 0.91,
+      "risk": 0.1,
       "community": 1,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 192.3,
-      "y": 363.3
-    },
-    {
-      "id": "recall-traceability_n8",
-      "label": "Batch",
-      "title": "Batch #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
+      "centrality": 0.3,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.73,
-        "status": "Verified"
+        "deaLicense": "AB-W-710",
+        "shippedUnits": 137000
       },
-      "hop": 2,
-      "x": 423.8,
-      "y": 165.4
-    },
-    {
-      "id": "recall-traceability_n9",
-      "label": "Product",
-      "title": "Product #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 833.8,
-      "y": 196.3
-    },
-    {
-      "id": "recall-traceability_n10",
-      "label": "Site",
-      "title": "Site #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.85,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 847.4,
-      "y": 566.9
-    },
-    {
-      "id": "recall-traceability_n11",
-      "label": "Distributor",
-      "title": "Distributor #11",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.91,
-        "status": "Elevated Risk"
-      },
-      "hop": 3,
-      "x": 126.3,
-      "y": 367.2
-    },
-    {
-      "id": "recall-traceability_n12",
-      "label": "Supplier",
-      "title": "Supplier #12",
-      "role": "entity",
-      "risk": 0.57,
-      "community": 0,
-      "centrality": 0.36,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.25,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 756.5,
-      "y": 82.8
+      "hop": 4,
+      "x": 392.2,
+      "y": 119.7,
+      "extraLabels": [
+        "Actor"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "recall-traceability_e0",
-      "source": "recall-traceability_root",
-      "target": "recall-traceability_n1",
+      "id": "rc1",
+      "source": "rc_sup1",
+      "target": "rc_mat1",
       "type": "SUPPLIES",
       "properties": {
-        "hopOrder": 1
+        "lotDate": "2026-01-11"
       },
-      "onCriticalPath": false,
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e1",
-      "source": "recall-traceability_root",
-      "target": "recall-traceability_n2",
-      "type": "COMPONENT_OF",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "recall-traceability_e2",
-      "source": "recall-traceability_root",
-      "target": "recall-traceability_n3",
+      "id": "rc2",
+      "source": "rc_mat1",
+      "target": "rc_b1",
       "type": "USED_IN",
       "properties": {
-        "hopOrder": 3
+        "kgUsed": 14.2
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e3",
-      "source": "recall-traceability_root",
-      "target": "recall-traceability_n4",
+      "id": "rc3",
+      "source": "rc_b1",
+      "target": "rc_p1",
       "type": "PRODUCES",
       "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "recall-traceability_e4",
-      "source": "recall-traceability_n1",
-      "target": "recall-traceability_n5",
-      "type": "MADE_AT",
-      "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "recall-traceability_e5",
-      "source": "recall-traceability_n2",
-      "target": "recall-traceability_n6",
-      "type": "SHIPPED_TO",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "recall-traceability_e6",
-      "source": "recall-traceability_n3",
-      "target": "recall-traceability_n7",
-      "type": "SUPPLIES",
-      "properties": {
-        "hopOrder": 7
+        "vials": 18000
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e7",
-      "source": "recall-traceability_n4",
-      "target": "recall-traceability_n8",
-      "type": "COMPONENT_OF",
+      "id": "rc4",
+      "source": "rc_b1",
+      "target": "rc_d1",
+      "type": "SHIPPED_TO",
       "properties": {
-        "hopOrder": 8
+        "manifest": "BOL-99104"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rc5",
+      "source": "rc_p1",
+      "target": "rc_s1",
+      "type": "MADE_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc6",
+      "source": "rc_sup2",
+      "target": "rc_mat2",
+      "type": "SUPPLIES",
+      "properties": {
+        "lotDate": "2026-01-10"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e8",
-      "source": "recall-traceability_n2",
-      "target": "recall-traceability_n9",
+      "id": "rc7",
+      "source": "rc_mat2",
+      "target": "rc_b2",
       "type": "USED_IN",
       "properties": {
-        "hopOrder": 9
+        "kgUsed": 95.0
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e9",
-      "source": "recall-traceability_n5",
-      "target": "recall-traceability_n10",
+      "id": "rc8",
+      "source": "rc_mat2",
+      "target": "rc_b3",
+      "type": "USED_IN",
+      "properties": {
+        "kgUsed": 91.0
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc9",
+      "source": "rc_b2",
+      "target": "rc_p1",
       "type": "PRODUCES",
       "properties": {
-        "hopOrder": 10
+        "vials": 145000
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e10",
-      "source": "recall-traceability_n7",
-      "target": "recall-traceability_n11",
-      "type": "MADE_AT",
+      "id": "rc10",
+      "source": "rc_b3",
+      "target": "rc_p1",
+      "type": "PRODUCES",
       "properties": {
-        "hopOrder": 11
+        "vials": 137000
       },
-      "onCriticalPath": true,
+      "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e11",
-      "source": "recall-traceability_n8",
-      "target": "recall-traceability_n12",
+      "id": "rc11",
+      "source": "rc_b2",
+      "target": "rc_d2",
       "type": "SHIPPED_TO",
       "properties": {
-        "hopOrder": 12
+        "manifest": "BOL-99108"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e12",
-      "source": "recall-traceability_n6",
-      "target": "recall-traceability_n7",
-      "type": "SUPPLIES",
+      "id": "rc12",
+      "source": "rc_b3",
+      "target": "rc_d3",
+      "type": "SHIPPED_TO",
       "properties": {
-        "hopOrder": 13
+        "manifest": "BOL-99112"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "recall-traceability_e13",
-      "source": "recall-traceability_n9",
-      "target": "recall-traceability_n11",
+      "id": "rc13",
+      "source": "rc_mat1",
+      "target": "rc_p1",
       "type": "COMPONENT_OF",
-      "properties": {
-        "hopOrder": 14
-      },
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "recall-traceability_root",
-    "recall-traceability_n3",
-    "recall-traceability_n7",
-    "recall-traceability_n11"
+    "rc_sup1",
+    "rc_mat1",
+    "rc_b1",
+    "rc_d1"
   ],
-  "explainabilitySummary": "Forward genealogy traversal traces the exact lot to 3 batches and 2 distributors in 2.3 ms, saving 94% of healthy inventory.",
+  "explainabilitySummary": "Forward lot-genealogy traversal isolates tainted API Lot #API-8812 to exactly 1 finished batch (#LOT-401, 18,000 vials at McKesson NE), sparing 94% of clean inventory (282,000 vials).",
   "telemetry": {
-    "dbHits": 151,
-    "rows": 13,
-    "elapsedMs": 7.8,
+    "dbHits": 98,
+    "rows": 12,
+    "elapsedMs": 2.4,
     "sqlJoins": 6,
-    "sqlMs": 7200,
-    "sqlDbHits": 2448000
+    "sqlMs": 2880,
+    "sqlDbHits": 790000
   },
   "personas": {
-    "default_reader": {
+    "recall_director": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `lifesci_cq` (0 DB writes)."
+      "summary": "Full supplier contract values and DEA distributor licenses visible."
+    },
+    "distributor_portal": {
+      "redactedProperties": {
+        "Supplier": [
+          "contractValueUsdM"
+        ],
+        "Distributor": [
+          "deaLicense"
+        ]
+      },
+      "prunedNodeIds": [
+        "rc_d2",
+        "rc_d3"
+      ],
+      "summary": "Rival distributors pruned and contract financials redacted via PBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Distributor #11)",
-    "description": "Preview impact propagation across the Recall Scoping & Traceability graph without mutating AuraDB.",
+    "title": "Execute Surgical Recall on #LOT-401 Only (vs Blanket Recall)",
+    "description": "Compare targeted lot-level recall at McKesson NE against blanket CardioStat 20mg recall (0 DB writes).",
     "affectedNodeIds": [
-      "recall-traceability_n3",
-      "recall-traceability_n7",
-      "recall-traceability_n11"
+      "rc_mat1",
+      "rc_b1",
+      "rc_d1"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "94% of inventory spared (282,000 clean vials kept on shelves)"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
-    "highlightMetric": "centrality",
+    "algorithm": "Forward Reachability + Shortest Path Genealogy (AGA .stream())",
+    "highlightMetric": "risk",
     "topFindings": [
-      "Distributor #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `lifesci_cq`"
+      "Exactly 1 of 3 finished batches (#LOT-401) consumed tainted API Lot #API-8812",
+      "Cardinal Health & AmerisourceBergen shipments are 100% mathematically proven clean"
     ]
   }
 }

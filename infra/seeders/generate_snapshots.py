@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import SNAPSHOT_ROOT, load_catalog
+from domain_ontology import enrich_nodes_with_supertypes
 from flagship_data import FLAGSHIP_BUILDERS, build_preview_graph
 
 
@@ -158,6 +159,8 @@ def main() -> int:
             flagship_count += 1
         else:
             graph_payload = build_preview_graph(uc)
+
+        enrich_nodes_with_supertypes(uc["database"], uid, graph_payload["nodes"])
 
         full_snapshot = {
             "useCase": uc,

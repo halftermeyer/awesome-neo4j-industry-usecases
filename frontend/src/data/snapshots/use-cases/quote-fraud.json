@@ -6,7 +6,7 @@
     "industry": "insurance",
     "subDomain": "Underwriting",
     "database": "insurance",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "acid_rollback_tx",
     "pillars": [
       "V",
@@ -41,454 +41,514 @@
       "joinCount": 5,
       "estimatedSqlMs": 3200,
       "sqlQuery": "SELECT q1.id, q2.id FROM quotes q1\nJOIN quotes q2 ON q1.session_id = q2.session_id AND q2.created_at > q1.created_at\nWHERE levenshtein(q1.postcode, q2.postcode) <= 2;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "underwriting_siu",
+        "label": "Underwriting SIU (Full)",
+        "neo4jRole": "underwriting_siu",
+        "summary": "Full applicant IP, garaging ZIP, and quote mutation history visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO underwriting_siu;"
+      },
+      {
+        "id": "sales_agent",
+        "label": "Sales Agent (SIU Pruned)",
+        "neo4jRole": "sales_agent",
+        "summary": "Applicant IP masked and SIU alias replay quotes pruned via PBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO sales_agent;\nDENY READ {applicantIp} ON GRAPH insurance NODES Quote TO sales_agent;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role sales_agent"
+      }
+    ]
   },
-  "rootId": "quote-fraud_root",
+  "rootId": "qf_1",
   "nodes": [
     {
-      "id": "quote-fraud_root",
+      "id": "qf_1",
       "label": "Quote",
-      "title": "Insurance Quote Fraud Hub",
+      "title": "Quote #Q-101 ($1,840/yr)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.42,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.78,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "quote-fraud",
-        "database": "insurance",
-        "subDomain": "Underwriting",
-        "pillars": "V, E, M",
-        "kpi": "6 quotes In 18 min \u00b7 0 DB Drift"
+        "quotedPremiumUsd": 1840,
+        "declaredMileage": 18000,
+        "garagingZip": "90210",
+        "applicantIp": "198.51.100.42",
+        "timestamp": "14:02"
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
-      "id": "quote-fraud_n1",
+      "id": "qf_2",
       "label": "Quote",
-      "title": "Quote #01",
-      "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Underwriting",
-        "score": 0.31,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 811.9,
-      "y": 354.5
-    },
-    {
-      "id": "quote-fraud_n2",
-      "label": "Quote",
-      "title": "Quote #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Underwriting",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 537.5,
-      "y": 470.4
-    },
-    {
-      "id": "quote-fraud_n3",
-      "label": "Quote",
-      "title": "Quote #03",
+      "title": "Quote #Q-102 ($1,520/yr)",
       "role": "alert",
-      "risk": 0.91,
+      "risk": 0.68,
       "community": 0,
-      "centrality": 0.88,
+      "centrality": 0.83,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Underwriting",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "quotedPremiumUsd": 1520,
+        "declaredMileage": 12000,
+        "garagingZip": "90210",
+        "applicantIp": "198.51.100.42",
+        "timestamp": "14:06"
       },
       "hop": 1,
-      "x": 308.1,
-      "y": 325.5
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
-      "id": "quote-fraud_n4",
+      "id": "qf_3",
       "label": "Quote",
-      "title": "Quote #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Underwriting",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 582.5,
-      "y": 209.6
-    },
-    {
-      "id": "quote-fraud_n5",
-      "label": "Quote",
-      "title": "Quote #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Underwriting",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 881.2,
-      "y": 446.0
-    },
-    {
-      "id": "quote-fraud_n6",
-      "label": "Quote",
-      "title": "Quote #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Underwriting",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 492.5,
-      "y": 527.5
-    },
-    {
-      "id": "quote-fraud_n7",
-      "label": "Quote",
-      "title": "Quote #07",
+      "title": "Quote #Q-103 ($1,210/yr)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
+      "risk": 0.82,
+      "community": 0,
+      "centrality": 0.87,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Underwriting",
-        "score": 0.67,
-        "status": "Elevated Risk"
+        "quotedPremiumUsd": 1210,
+        "declaredMileage": 6000,
+        "garagingZip": "90210",
+        "applicantIp": "198.51.100.42",
+        "timestamp": "14:09"
       },
       "hop": 2,
-      "x": 192.3,
-      "y": 363.3
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
-      "id": "quote-fraud_n8",
+      "id": "qf_4",
       "label": "Quote",
-      "title": "Quote #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Underwriting",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 423.8,
-      "y": 165.4
-    },
-    {
-      "id": "quote-fraud_n9",
-      "label": "Quote",
-      "title": "Quote #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Underwriting",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 833.8,
-      "y": 196.3
-    },
-    {
-      "id": "quote-fraud_n10",
-      "label": "Quote",
-      "title": "Quote #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Underwriting",
-        "score": 0.85,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 847.4,
-      "y": 566.9
-    },
-    {
-      "id": "quote-fraud_n11",
-      "label": "Quote",
-      "title": "Quote #11",
+      "title": "Quote #Q-104 ($940/yr)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.91,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Underwriting",
-        "score": 0.91,
-        "status": "Elevated Risk"
+        "quotedPremiumUsd": 940,
+        "declaredMileage": 3000,
+        "garagingZip": "93514",
+        "applicantIp": "198.51.100.42",
+        "timestamp": "14:13"
       },
       "hop": 3,
-      "x": 126.3,
-      "y": 367.2
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
-      "id": "quote-fraud_n12",
+      "id": "qf_5",
       "label": "Quote",
-      "title": "Quote #12",
-      "role": "entity",
-      "risk": 0.57,
+      "title": "Quote #Q-105 ($780/yr \u00b7 Prior Loss Removed)",
+      "role": "alert",
+      "risk": 0.97,
       "community": 0,
-      "centrality": 0.36,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "quotedPremiumUsd": 780,
+        "declaredMileage": 2500,
+        "garagingZip": "93514",
+        "applicantIp": "198.51.100.42",
+        "timestamp": "14:17"
+      },
+      "hop": 2,
+      "x": 617.4,
+      "y": 497.8,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "qf_6",
+      "label": "Quote",
+      "title": "Quote #Q-106 ($710/yr \u00b7 Bound)",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "quotedPremiumUsd": 710,
+        "declaredMileage": 2000,
+        "garagingZip": "93514",
+        "applicantIp": "198.51.100.42",
+        "timestamp": "14:20"
+      },
+      "hop": 1,
+      "x": 478.2,
+      "y": 445.8,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "qf_7",
+      "label": "Quote",
+      "title": "Quote #Q-201 (Alias Session)",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.82,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Underwriting",
-        "score": 0.25,
-        "status": "Verified"
+        "quotedPremiumUsd": 740,
+        "declaredMileage": 2000,
+        "garagingZip": "93514",
+        "applicantIp": "198.51.100.43",
+        "timestamp": "14:24"
+      },
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "qf_8",
+      "label": "Quote",
+      "title": "Quote #Q-301 (Genuine Shopper)",
+      "role": "entity",
+      "risk": 0.11,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "quotedPremiumUsd": 1410,
+        "declaredMileage": 11000,
+        "garagingZip": "60614",
+        "applicantIp": "203.0.113.19",
+        "timestamp": "13:10"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "qf_9",
+      "label": "Quote",
+      "title": "Quote #Q-302 (Deductible Tweak)",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.29,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "quotedPremiumUsd": 1340,
+        "declaredMileage": 11000,
+        "garagingZip": "60614",
+        "applicantIp": "203.0.113.19",
+        "timestamp": "13:14"
+      },
+      "hop": 4,
+      "x": 512.5,
+      "y": 590.4,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "qf_10",
+      "label": "Quote",
+      "title": "Quote #Q-401 (Genuine Renewal)",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 2,
+      "centrality": 0.24,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "quotedPremiumUsd": 1190,
+        "declaredMileage": 9500,
+        "garagingZip": "02116",
+        "applicantIp": "203.0.113.88",
+        "timestamp": "11:45"
+      },
+      "hop": 4,
+      "x": 76.1,
+      "y": 309.4,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "qf_11",
+      "label": "Quote",
+      "title": "Quote #Q-202 (Broker Replay)",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.77,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "quotedPremiumUsd": 725,
+        "declaredMileage": 2200,
+        "garagingZip": "93514",
+        "applicantIp": "198.51.100.43",
+        "timestamp": "14:29"
       },
       "hop": 3,
-      "x": 756.5,
-      "y": 82.8
+      "x": 219.4,
+      "y": 403.2,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "qf_12",
+      "label": "Quote",
+      "title": "Quote #Q-501 (Fleet Quote)",
+      "role": "entity",
+      "risk": 0.16,
+      "community": 2,
+      "centrality": 0.27,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "quotedPremiumUsd": 4200,
+        "declaredMileage": 24000,
+        "garagingZip": "75201",
+        "applicantIp": "192.0.2.77",
+        "timestamp": "09:15"
+      },
+      "hop": 4,
+      "x": 607.5,
+      "y": 89.6,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "quote-fraud_e0",
-      "source": "quote-fraud_root",
-      "target": "quote-fraud_n1",
+      "id": "qf_e1",
+      "source": "qf_1",
+      "target": "qf_2",
       "type": "NEXT_QUOTE",
       "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e1",
-      "source": "quote-fraud_root",
-      "target": "quote-fraud_n2",
-      "type": "SIMILARITY",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e2",
-      "source": "quote-fraud_root",
-      "target": "quote-fraud_n3",
-      "type": "NEXT_QUOTE",
-      "properties": {
-        "hopOrder": 3
+        "deltaMin": 4,
+        "changedField": "declaredMileage"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "quote-fraud_e3",
-      "source": "quote-fraud_root",
-      "target": "quote-fraud_n4",
-      "type": "SIMILARITY",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e4",
-      "source": "quote-fraud_n1",
-      "target": "quote-fraud_n5",
+      "id": "qf_e2",
+      "source": "qf_2",
+      "target": "qf_3",
       "type": "NEXT_QUOTE",
       "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e5",
-      "source": "quote-fraud_n2",
-      "target": "quote-fraud_n6",
-      "type": "SIMILARITY",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e6",
-      "source": "quote-fraud_n3",
-      "target": "quote-fraud_n7",
-      "type": "NEXT_QUOTE",
-      "properties": {
-        "hopOrder": 7
+        "deltaMin": 3,
+        "changedField": "declaredMileage"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "quote-fraud_e7",
-      "source": "quote-fraud_n4",
-      "target": "quote-fraud_n8",
-      "type": "SIMILARITY",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e8",
-      "source": "quote-fraud_n2",
-      "target": "quote-fraud_n9",
+      "id": "qf_e3",
+      "source": "qf_3",
+      "target": "qf_4",
       "type": "NEXT_QUOTE",
       "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e9",
-      "source": "quote-fraud_n5",
-      "target": "quote-fraud_n10",
-      "type": "SIMILARITY",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e10",
-      "source": "quote-fraud_n7",
-      "target": "quote-fraud_n11",
-      "type": "NEXT_QUOTE",
-      "properties": {
-        "hopOrder": 11
+        "deltaMin": 4,
+        "changedField": "garagingZip"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "quote-fraud_e11",
-      "source": "quote-fraud_n8",
-      "target": "quote-fraud_n12",
-      "type": "SIMILARITY",
-      "properties": {
-        "hopOrder": 12
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "quote-fraud_e12",
-      "source": "quote-fraud_n6",
-      "target": "quote-fraud_n7",
+      "id": "qf_e4",
+      "source": "qf_4",
+      "target": "qf_5",
       "type": "NEXT_QUOTE",
       "properties": {
-        "hopOrder": 13
+        "deltaMin": 4,
+        "changedField": "priorLossRemoved"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "qf_e5",
+      "source": "qf_5",
+      "target": "qf_6",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "deltaMin": 3,
+        "changedField": "boundPolicy"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "qf_e6",
+      "source": "qf_6",
+      "target": "qf_7",
+      "type": "SIMILARITY",
+      "properties": {
+        "jaccardScore": 0.94,
+        "sharedVin": true
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "quote-fraud_e13",
-      "source": "quote-fraud_n9",
-      "target": "quote-fraud_n11",
+      "id": "qf_e7",
+      "source": "qf_7",
+      "target": "qf_11",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "deltaMin": 5,
+        "changedField": "driverAge"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "qf_e8",
+      "source": "qf_5",
+      "target": "qf_7",
       "type": "SIMILARITY",
       "properties": {
-        "hopOrder": 14
+        "jaccardScore": 0.91,
+        "sharedVin": true
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "qf_e9",
+      "source": "qf_1",
+      "target": "qf_6",
+      "type": "SIMILARITY",
+      "properties": {
+        "jaccardScore": 0.86,
+        "premiumDropPct": -61.4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "qf_e10",
+      "source": "qf_8",
+      "target": "qf_9",
+      "type": "NEXT_QUOTE",
+      "properties": {
+        "deltaMin": 4,
+        "changedField": "deductible"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "qf_e11",
+      "source": "qf_8",
+      "target": "qf_9",
+      "type": "SIMILARITY",
+      "properties": {
+        "jaccardScore": 0.97,
+        "premiumDropPct": -5.0
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "qf_e12",
+      "source": "qf_10",
+      "target": "qf_12",
+      "type": "SIMILARITY",
+      "properties": {
+        "jaccardScore": 0.12,
+        "premiumDropPct": 0.0
       },
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "quote-fraud_root",
-    "quote-fraud_n3",
-    "quote-fraud_n7",
-    "quote-fraud_n11"
+    "qf_1",
+    "qf_2",
+    "qf_3",
+    "qf_4",
+    "qf_5",
+    "qf_6"
   ],
-  "explainabilitySummary": "Inside an isolated ACID rollback transaction, Neo4j inserts the live quote, traverses :NEXT_QUOTE + :SIMILARITY hops in 3 ms, flags quote manipulation, and rolls back cleanly with zero DB drift.",
+  "explainabilitySummary": "5-step sequential NEXT_QUOTE chain catches systematic quote-manipulation ('fronting') dropping annual premium 61% ($1,840 -> $710) in 18 minutes by mutating mileage, ZIP, and prior-loss history.",
   "telemetry": {
-    "dbHits": 127,
-    "rows": 13,
-    "elapsedMs": 7.2,
-    "sqlJoins": 5,
-    "sqlMs": 3200,
-    "sqlDbHits": 1088000
+    "dbHits": 88,
+    "rows": 12,
+    "elapsedMs": 2.3,
+    "sqlJoins": 6,
+    "sqlMs": 2350,
+    "sqlDbHits": 640000
   },
   "personas": {
-    "default_reader": {
+    "underwriting_siu": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `insurance` (0 DB writes)."
+      "summary": "Full applicant IP, garaging ZIP, and quote mutation history visible."
+    },
+    "sales_agent": {
+      "redactedProperties": {
+        "Quote": [
+          "applicantIp"
+        ]
+      },
+      "prunedNodeIds": [
+        "qf_7",
+        "qf_11"
+      ],
+      "summary": "Applicant IP masked and SIU alias replay quotes pruned via PBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Quote #11)",
-    "description": "Preview impact propagation across the Insurance Quote Fraud graph without mutating AuraDB.",
+    "title": "Hold Policy Bind & Trigger Automated Underwriting Verification",
+    "description": "Block auto-bind on Quote #Q-106 and flag linked alias quotes #Q-201/#Q-202 (0 DB writes).",
     "affectedNodeIds": [
-      "quote-fraud_n3",
-      "quote-fraud_n7",
-      "quote-fraud_n11"
+      "qf_5",
+      "qf_6",
+      "qf_7",
+      "qf_11"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "$1,130/yr premium leakage prevented before policy issuance"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
-    "highlightMetric": "centrality",
+    "algorithm": "Node Similarity + Sequential Path Analysis (AGA .stream())",
+    "highlightMetric": "risk",
     "topFindings": [
-      "Quote #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `insurance`"
+      "6-quote chain drops premium by 61.4% while keeping identical VIN & applicant IP",
+      "Genuine shopper #Q-301/#Q-302 changes only deductible (-5% premium) \u2014 zero false positive"
     ]
   }
 }

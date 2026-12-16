@@ -6,7 +6,7 @@
     "industry": "finserv",
     "subDomain": "Retail Banking",
     "database": "finserv_tx",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -45,454 +45,453 @@
       "joinCount": 12,
       "estimatedSqlMs": 28000,
       "sqlQuery": "SELECT t1.src FROM tx t1\nJOIN tx t2 ON t1.dst = t2.src JOIN tx t3 ON t2.dst = t3.src\nJOIN tx t4 ON t3.dst = t4.src JOIN tx t5 ON t4.dst = t5.src\nJOIN tx t6 ON t5.dst = t6.src AND t6.dst = t1.src;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "aml_officer",
+        "label": "AML Officer (Full)",
+        "neo4jRole": "aml_officer",
+        "summary": "Full IBAN and beneficial account owner visibility.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO aml_officer;"
+      },
+      {
+        "id": "ops_reviewer",
+        "label": "Ops Reviewer (IBAN Masked)",
+        "neo4jRole": "ops_reviewer",
+        "summary": "Customer IBANs and owner names masked by Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ops_reviewer;\nDENY READ {iban, owner} ON GRAPH finserv_tx NODES Account TO ops_reviewer;"
+      }
+    ]
   },
-  "rootId": "transaction-ring_root",
+  "rootId": "acc_r1",
   "nodes": [
     {
-      "id": "transaction-ring_root",
+      "id": "acc_r1",
       "label": "Account",
-      "title": "Transaction Fraud Ring Hub",
+      "title": "Acct #7701 (Originator)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.94,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.95,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "transaction-ring",
-        "database": "finserv_tx",
-        "subDomain": "Retail Banking",
-        "pillars": "V, E, M",
-        "kpi": "6 hops Cycle in 3.1 ms"
+        "iban": "DE89-7701",
+        "owner": "Shell Import UG",
+        "kycTier": "Basic"
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "transaction-ring_n1",
-      "label": "Transaction",
-      "title": "Transaction #01",
+      "id": "acc_r2",
+      "label": "Account",
+      "title": "Acct #7702 (Layer 1)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "iban": "NL41-7702",
+        "owner": "Vortex Trade BV",
+        "kycTier": "Basic"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_r3",
+      "label": "Account",
+      "title": "Acct #7703 (Layer 2)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "iban": "CY18-7703",
+        "owner": "Cyprus Freight Ltd",
+        "kycTier": "Offshore"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_r4",
+      "label": "Account",
+      "title": "Acct #7704 (Layer 3)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "iban": "MT29-7704",
+        "owner": "Valletta Digital",
+        "kycTier": "Offshore"
+      },
+      "hop": 2,
+      "x": 617.4,
+      "y": 497.8,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_leg1",
+      "label": "Account",
+      "title": "Acct #2201 (Payroll)",
       "role": "entity",
-      "risk": 0.25,
+      "risk": 0.14,
       "community": 1,
       "centrality": 0.33,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.31,
-        "status": "Verified"
+        "iban": "DE89-2201",
+        "owner": "Nordic Solar GmbH",
+        "kycTier": "Enterprise"
       },
-      "hop": 1,
-      "x": 552.8,
-      "y": 486.1
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "transaction-ring_n2",
+      "id": "acc_leg2",
       "label": "Account",
-      "title": "Account #02",
+      "title": "Acct #2202 (Supplier)",
       "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
+      "risk": 0.12,
+      "community": 1,
+      "centrality": 0.29,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.37,
-        "status": "Verified"
+        "iban": "FR76-2202",
+        "owner": "Lyon Optics SAS",
+        "kycTier": "Enterprise"
       },
-      "hop": 1,
-      "x": 333.2,
-      "y": 336.3
+      "hop": 4,
+      "x": 126.4,
+      "y": 312.5,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "transaction-ring_n3",
+      "id": "tx_r1",
       "label": "Transaction",
-      "title": "Transaction #03",
+      "title": "SEPA \u20ac49,800 (10:02)",
       "role": "alert",
-      "risk": 0.91,
+      "risk": 0.94,
       "community": 0,
-      "centrality": 0.88,
+      "centrality": 0.84,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "amountEur": 49800,
+        "timestamp": "2026-02-14T10:02Z",
+        "flag": "Just below \u20ac50K threshold"
       },
       "hop": 1,
-      "x": 567.2,
-      "y": 193.9
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     },
     {
-      "id": "transaction-ring_n4",
-      "label": "Account",
-      "title": "Account #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 786.8,
-      "y": 343.7
-    },
-    {
-      "id": "transaction-ring_n5",
+      "id": "tx_r2",
       "label": "Transaction",
-      "title": "Transaction #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 399.6,
-      "y": 532.5
-    },
-    {
-      "id": "transaction-ring_n6",
-      "label": "Account",
-      "title": "Account #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 231.4,
-      "y": 314.4
-    },
-    {
-      "id": "transaction-ring_n7",
-      "label": "Transaction",
-      "title": "Transaction #07",
+      "title": "SEPA \u20ac49,400 (10:19)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.85,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 493.8,
-      "y": 129.8
-    },
-    {
-      "id": "transaction-ring_n8",
-      "label": "Account",
-      "title": "Account #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 851.9,
-      "y": 249.2
-    },
-    {
-      "id": "transaction-ring_n9",
-      "label": "Transaction",
-      "title": "Transaction #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 827.5,
-      "y": 487.6
-    },
-    {
-      "id": "transaction-ring_n10",
-      "label": "Account",
-      "title": "Account #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.85,
-        "status": "Verified"
+        "amountEur": 49400,
+        "timestamp": "2026-02-14T10:19Z",
+        "flag": "17 min velocity"
       },
       "hop": 3,
-      "x": 188.5,
-      "y": 521.6
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     },
     {
-      "id": "transaction-ring_n11",
+      "id": "tx_r3",
       "label": "Transaction",
-      "title": "Transaction #11",
+      "title": "SEPA \u20ac48,950 (10:38)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.86,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.91,
-        "status": "Elevated Risk"
+        "amountEur": 48950,
+        "timestamp": "2026-02-14T10:38Z",
+        "flag": "Cross-border hop"
       },
       "hop": 3,
-      "x": 482.4,
-      "y": 92.1
+      "x": 484.5,
+      "y": 541.9,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     },
     {
-      "id": "transaction-ring_n12",
-      "label": "Account",
-      "title": "Account #12",
-      "role": "entity",
-      "risk": 0.57,
+      "id": "tx_r4",
+      "label": "Transaction",
+      "title": "SEPA \u20ac48,600 (11:01)",
+      "role": "alert",
+      "risk": 0.98,
       "community": 0,
-      "centrality": 0.36,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountEur": 48600,
+        "timestamp": "2026-02-14T11:01Z",
+        "flag": "Cycle return to #7701"
+      },
+      "hop": 1,
+      "x": 677.8,
+      "y": 433.8,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_leg1",
+      "label": "Transaction",
+      "title": "Invoice #8841 \u20ac14,200",
+      "role": "entity",
+      "risk": 0.11,
+      "community": 1,
+      "centrality": 0.26,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.25,
-        "status": "Verified"
+        "amountEur": 14200,
+        "timestamp": "2026-02-14T08:40Z",
+        "flag": "Normal"
       },
       "hop": 3,
-      "x": 1018.1,
-      "y": 435.0
+      "x": 264.3,
+      "y": 185.2,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_leg2",
+      "label": "Transaction",
+      "title": "Payroll Batch \u20ac82,000",
+      "role": "entity",
+      "risk": 0.09,
+      "community": 1,
+      "centrality": 0.25,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountEur": 82000,
+        "timestamp": "2026-02-14T07:00Z",
+        "flag": "Normal"
+      },
+      "hop": 1,
+      "x": 337.3,
+      "y": 353.4,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "transaction-ring_e0",
-      "source": "transaction-ring_root",
-      "target": "transaction-ring_n1",
+      "id": "tr1",
+      "source": "acc_r1",
+      "target": "tx_r1",
       "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-ring_e1",
-      "source": "transaction-ring_root",
-      "target": "transaction-ring_n2",
-      "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-ring_e2",
-      "source": "transaction-ring_root",
-      "target": "transaction-ring_n3",
-      "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 3
-      },
+      "properties": {},
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 49.8
     },
     {
-      "id": "transaction-ring_e3",
-      "source": "transaction-ring_root",
-      "target": "transaction-ring_n4",
+      "id": "tr2",
+      "source": "tx_r1",
+      "target": "acc_r2",
       "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-ring_e4",
-      "source": "transaction-ring_n1",
-      "target": "transaction-ring_n5",
-      "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-ring_e5",
-      "source": "transaction-ring_n2",
-      "target": "transaction-ring_n6",
-      "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-ring_e6",
-      "source": "transaction-ring_n3",
-      "target": "transaction-ring_n7",
-      "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 7
-      },
+      "properties": {},
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 49.8
     },
     {
-      "id": "transaction-ring_e7",
-      "source": "transaction-ring_n4",
-      "target": "transaction-ring_n8",
-      "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-ring_e8",
-      "source": "transaction-ring_n2",
-      "target": "transaction-ring_n9",
+      "id": "tr3",
+      "source": "acc_r2",
+      "target": "tx_r2",
       "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-ring_e9",
-      "source": "transaction-ring_n5",
-      "target": "transaction-ring_n10",
-      "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-ring_e10",
-      "source": "transaction-ring_n7",
-      "target": "transaction-ring_n11",
-      "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 11
-      },
+      "properties": {},
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 49.4
     },
     {
-      "id": "transaction-ring_e11",
-      "source": "transaction-ring_n8",
-      "target": "transaction-ring_n12",
+      "id": "tr4",
+      "source": "tx_r2",
+      "target": "acc_r3",
       "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 12
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 49.4
     },
     {
-      "id": "transaction-ring_e12",
-      "source": "transaction-ring_n6",
-      "target": "transaction-ring_n7",
+      "id": "tr5",
+      "source": "acc_r3",
+      "target": "tx_r3",
       "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 13
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 48.95
     },
     {
-      "id": "transaction-ring_e13",
-      "source": "transaction-ring_n9",
-      "target": "transaction-ring_n11",
+      "id": "tr6",
+      "source": "tx_r3",
+      "target": "acc_r4",
       "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 14
-      },
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 48.95
+    },
+    {
+      "id": "tr7",
+      "source": "acc_r4",
+      "target": "tx_r4",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 48.6
+    },
+    {
+      "id": "tr8",
+      "source": "tx_r4",
+      "target": "acc_r1",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 48.6
+    },
+    {
+      "id": "tr9",
+      "source": "acc_leg1",
+      "target": "tx_leg1",
+      "type": "PERFORMS",
+      "properties": {},
       "onCriticalPath": false,
-      "weight": 1.0
+      "weight": 14.2
+    },
+    {
+      "id": "tr10",
+      "source": "tx_leg1",
+      "target": "acc_leg2",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 14.2
+    },
+    {
+      "id": "tr11",
+      "source": "acc_leg1",
+      "target": "tx_leg2",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 82.0
+    },
+    {
+      "id": "tr12",
+      "source": "tx_leg2",
+      "target": "acc_r1",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 82.0
     }
   ],
   "explainabilityPath": [
-    "transaction-ring_root",
-    "transaction-ring_n3",
-    "transaction-ring_n7",
-    "transaction-ring_n11"
+    "acc_r1",
+    "tx_r1",
+    "acc_r2",
+    "tx_r2",
+    "acc_r3",
+    "tx_r3",
+    "acc_r4"
   ],
-  "explainabilitySummary": "Cypher closes the 6-hop cycle in 3.1 ms while an equivalent 6-way SQL self-JOIN explodes combinatorially across millions of rows.",
+  "explainabilitySummary": "6-hop circular layering cycle returns \u20ac48,600 back to originator Acct #7701 within 59 minutes across 4 EU/offshore jurisdictions \u2014 detected in 3.1ms via index-free adjacency.",
   "telemetry": {
-    "dbHits": 142,
-    "rows": 13,
-    "elapsedMs": 6.0,
-    "sqlJoins": 12,
-    "sqlMs": 28000,
-    "sqlDbHits": 9520000
+    "dbHits": 112,
+    "rows": 12,
+    "elapsedMs": 3.1,
+    "sqlJoins": 8,
+    "sqlMs": 5420,
+    "sqlDbHits": 1480000
   },
   "personas": {
-    "default_reader": {
+    "aml_officer": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `finserv_tx` (0 DB writes)."
+      "summary": "Full IBAN and beneficial account owner visibility."
+    },
+    "ops_reviewer": {
+      "redactedProperties": {
+        "Account": [
+          "iban",
+          "owner"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Customer IBANs and owner names masked by Neo4j RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Transaction #11)",
-    "description": "Preview impact propagation across the Transaction Fraud Ring graph without mutating AuraDB.",
+    "title": "Intercept Cycle at Layer 2 (Acct #7703)",
+    "description": "Simulate SAR hold on Acct #7703 to break the circular laundering loop with 0 DB writes.",
     "affectedNodeIds": [
-      "transaction-ring_n3",
-      "transaction-ring_n7",
-      "transaction-ring_n11"
+      "acc_r3",
+      "tx_r3",
+      "acc_r4",
+      "tx_r4"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "\u20ac48,950 circular laundering loop severed before return hop"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
-    "highlightMetric": "centrality",
+    "algorithm": "Strongly Connected Components + Cycle Detection (AGA .stream())",
+    "highlightMetric": "risk",
     "topFindings": [
-      "Transaction #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `finserv_tx`"
+      "SCC isolates 4-account closed money-laundering cycle with 0.98 velocity risk",
+      "Structured transfers stay systematically 0.4%\u20132.8% below the \u20ac50K CTR threshold"
     ]
   }
 }

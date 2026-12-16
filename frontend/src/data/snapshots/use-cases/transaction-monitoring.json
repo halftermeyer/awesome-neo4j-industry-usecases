@@ -6,7 +6,7 @@
     "industry": "finserv",
     "subDomain": "Retail Banking",
     "database": "finserv_tx",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -49,454 +49,456 @@
       "joinCount": 7,
       "estimatedSqlMs": 9200,
       "sqlQuery": "WITH RECURSIVE flows AS (\n  SELECT src, dst, 1 AS hop FROM transfers\n  UNION ALL\n  SELECT f.src, t.dst, f.hop + 1 FROM flows f JOIN transfers t ON f.dst = t.src WHERE f.hop < 3\n) SELECT * FROM flows JOIN accounts a ON flows.dst = a.id JOIN high_risk_countries h ON a.country = h.code;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "sanctions_director",
+        "label": "Sanctions Director (Full)",
+        "neo4jRole": "sanctions_director",
+        "summary": "Full SWIFT MT103 references and IBANs visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO sanctions_director;"
+      },
+      {
+        "id": "correspondent_analyst",
+        "label": "Correspondent Analyst (Masked)",
+        "neo4jRole": "correspondent_analyst",
+        "summary": "IBAN and SWIFT references masked by Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO correspondent_analyst;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO correspondent_analyst;\nDENY READ {swiftRef} ON GRAPH finserv_tx NODES Transaction TO correspondent_analyst;"
+      }
+    ]
   },
-  "rootId": "transaction-monitoring_root",
+  "rootId": "tm_a1",
   "nodes": [
     {
-      "id": "transaction-monitoring_root",
+      "id": "tm_a1",
       "label": "Account",
-      "title": "Transaction Monitoring (High-Risk Jurisdictions) Hub",
+      "title": "EuroTrade Clearing #104",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.68,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.89,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "transaction-monitoring",
-        "database": "finserv_tx",
-        "subDomain": "Retail Banking",
-        "pillars": "V, E, S, M",
-        "kpi": "3 hops To High-Risk Country"
+        "bank": "Frankfurt Commercial",
+        "iban": "DE44-104",
+        "kycRisk": "Medium"
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "transaction-monitoring_n1",
-      "label": "Transaction",
-      "title": "Transaction #01",
-      "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.31,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 717.2,
-      "y": 225.4
-    },
-    {
-      "id": "transaction-monitoring_n2",
-      "label": "Country",
-      "title": "Country #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 737.8,
-      "y": 421.4
-    },
-    {
-      "id": "transaction-monitoring_n3",
-      "label": "HighRiskJurisdiction",
-      "title": "HighRiskJurisdiction #03",
+      "id": "tm_a2",
+      "label": "Account",
+      "title": "Baltic Transit #209",
       "role": "alert",
-      "risk": 0.91,
+      "risk": 0.84,
       "community": 0,
-      "centrality": 0.88,
+      "centrality": 0.86,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "bank": "Riga Trade Bank",
+        "iban": "LV12-209",
+        "kycRisk": "Elevated"
       },
-      "hop": 1,
-      "x": 402.8,
-      "y": 454.6
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "transaction-monitoring_n4",
+      "id": "tm_a3",
       "label": "Account",
-      "title": "Account #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 382.2,
-      "y": 258.6
-    },
-    {
-      "id": "transaction-monitoring_n5",
-      "label": "Transaction",
-      "title": "Transaction #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 888.0,
-      "y": 241.2
-    },
-    {
-      "id": "transaction-monitoring_n6",
-      "label": "Country",
-      "title": "Country #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 796.7,
-      "y": 474.1
-    },
-    {
-      "id": "transaction-monitoring_n7",
-      "label": "HighRiskJurisdiction",
-      "title": "HighRiskJurisdiction #07",
+      "title": "Levant Shell #882",
       "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
+      "risk": 0.98,
+      "community": 0,
+      "centrality": 0.94,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.67,
-        "status": "Elevated Risk"
+        "bank": "Offshore Clearing",
+        "iban": "HRJ-882",
+        "kycRisk": "Critical"
       },
-      "hop": 2,
-      "x": 395.2,
-      "y": 531.3
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "transaction-monitoring_n8",
+      "id": "tm_a4",
       "label": "Account",
-      "title": "Account #08",
+      "title": "Zurich Logistics #311",
       "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 232.1,
-      "y": 311.9
-    },
-    {
-      "id": "transaction-monitoring_n9",
-      "label": "Transaction",
-      "title": "Transaction #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 498.6,
-      "y": 129.3
-    },
-    {
-      "id": "transaction-monitoring_n10",
-      "label": "Country",
-      "title": "Country #10",
-      "role": "entity",
-      "risk": 0.43,
+      "risk": 0.19,
       "community": 1,
+      "centrality": 0.41,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "bank": "Swiss Corp Bank",
+        "iban": "CH91-311",
+        "kycRisk": "Low"
+      },
+      "hop": 2,
+      "x": 375.5,
+      "y": 435.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tm_a5",
+      "label": "Account",
+      "title": "Dubai Commodities #504",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "bank": "Emirates Clearing",
+        "iban": "AE44-504",
+        "kycRisk": "Elevated"
+      },
+      "hop": 4,
+      "x": 188.8,
+      "y": 316.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tm_tx1",
+      "label": "Transaction",
+      "title": "SWIFT $185,000 (Hop 1)",
+      "role": "alert",
+      "risk": 0.82,
+      "community": 0,
       "centrality": 0.78,
-      "onCriticalPath": false,
+      "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.85,
-        "status": "Verified"
+        "amountUsd": 185000,
+        "swiftRef": "MT103-9910",
+        "purpose": "Machinery Parts"
       },
-      "hop": 3,
-      "x": 1045.9,
-      "y": 322.9
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     },
     {
-      "id": "transaction-monitoring_n11",
-      "label": "HighRiskJurisdiction",
-      "title": "HighRiskJurisdiction #11",
+      "id": "tm_tx2",
+      "label": "Transaction",
+      "title": "SWIFT $182,400 (Hop 2)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 2,
+      "risk": 0.95,
+      "community": 0,
       "centrality": 0.88,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.91,
-        "status": "Elevated Risk"
+        "amountUsd": 182400,
+        "swiftRef": "MT103-9942",
+        "purpose": "Consulting Fee"
       },
       "hop": 3,
-      "x": 365.2,
-      "y": 565.4
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     },
     {
-      "id": "transaction-monitoring_n12",
-      "label": "Account",
-      "title": "Account #12",
-      "role": "entity",
-      "risk": 0.57,
+      "id": "tm_tx3",
+      "label": "Transaction",
+      "title": "SWIFT $94,000 (Split)",
+      "role": "alert",
+      "risk": 0.85,
       "community": 0,
-      "centrality": 0.36,
+      "centrality": 0.71,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.25,
-        "status": "Verified"
+        "amountUsd": 94000,
+        "swiftRef": "MT103-9955",
+        "purpose": "Freight"
       },
       "hop": 3,
-      "x": 291.5,
-      "y": 105.5
+      "x": 494.4,
+      "y": 515.3,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tm_tx4",
+      "label": "Transaction",
+      "title": "SEPA $42,000 (Clean)",
+      "role": "entity",
+      "risk": 0.15,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 42000,
+        "swiftRef": "SEPA-3310",
+        "purpose": "Warehouse Lease"
+      },
+      "hop": 1,
+      "x": 668.6,
+      "y": 426.5,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "c_de",
+      "label": "Country",
+      "title": "Germany (DE)",
+      "role": "entity",
+      "risk": 0.12,
+      "community": 1,
+      "centrality": 0.42,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "iso2": "DE",
+        "fatfStatus": "Compliant"
+      },
+      "hop": 1,
+      "x": 354.7,
+      "y": 352.3,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "c_ch",
+      "label": "Country",
+      "title": "Switzerland (CH)",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.34,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "iso2": "CH",
+        "fatfStatus": "Compliant"
+      },
+      "hop": 3,
+      "x": 303.2,
+      "y": 205.6,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "hrj_01",
+      "label": "HighRiskJurisdiction",
+      "title": "FATF Grey/Black Corridor",
+      "role": "alert",
+      "risk": 1.0,
+      "community": 0,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "fatfList": "Call for Action",
+        "sanctionTier": "Tier-1"
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "transaction-monitoring_e0",
-      "source": "transaction-monitoring_root",
-      "target": "transaction-monitoring_n1",
+      "id": "tm1",
+      "source": "tm_a1",
+      "target": "tm_tx1",
       "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 185.0
     },
     {
-      "id": "transaction-monitoring_e1",
-      "source": "transaction-monitoring_root",
-      "target": "transaction-monitoring_n2",
+      "id": "tm2",
+      "source": "tm_tx1",
+      "target": "tm_a2",
       "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 185.0
     },
     {
-      "id": "transaction-monitoring_e2",
-      "source": "transaction-monitoring_root",
-      "target": "transaction-monitoring_n3",
+      "id": "tm3",
+      "source": "tm_a2",
+      "target": "tm_tx2",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 182.4
+    },
+    {
+      "id": "tm4",
+      "source": "tm_tx2",
+      "target": "tm_a3",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 182.4
+    },
+    {
+      "id": "tm5",
+      "source": "tm_a3",
+      "target": "hrj_01",
       "type": "LOCATED_IN",
       "properties": {
-        "hopOrder": 3
+        "verifiedBy": "BIC Registry"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "transaction-monitoring_e3",
-      "source": "transaction-monitoring_root",
-      "target": "transaction-monitoring_n4",
+      "id": "tm6",
+      "source": "tm_a2",
+      "target": "tm_tx3",
       "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 4
-      },
+      "properties": {},
       "onCriticalPath": false,
-      "weight": 1.0
+      "weight": 94.0
     },
     {
-      "id": "transaction-monitoring_e4",
-      "source": "transaction-monitoring_n1",
-      "target": "transaction-monitoring_n5",
+      "id": "tm7",
+      "source": "tm_tx3",
+      "target": "tm_a5",
       "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 5
-      },
+      "properties": {},
       "onCriticalPath": false,
-      "weight": 1.0
+      "weight": 94.0
     },
     {
-      "id": "transaction-monitoring_e5",
-      "source": "transaction-monitoring_n2",
-      "target": "transaction-monitoring_n6",
+      "id": "tm8",
+      "source": "tm_a5",
+      "target": "hrj_01",
       "type": "LOCATED_IN",
       "properties": {
-        "hopOrder": 6
+        "verifiedBy": "Correspondent BIC"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "transaction-monitoring_e6",
-      "source": "transaction-monitoring_n3",
-      "target": "transaction-monitoring_n7",
-      "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 7
-      },
-      "onCriticalPath": true,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-monitoring_e7",
-      "source": "transaction-monitoring_n4",
-      "target": "transaction-monitoring_n8",
-      "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-monitoring_e8",
-      "source": "transaction-monitoring_n2",
-      "target": "transaction-monitoring_n9",
+      "id": "tm9",
+      "source": "tm_a1",
+      "target": "c_de",
       "type": "LOCATED_IN",
-      "properties": {
-        "hopOrder": 9
-      },
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "transaction-monitoring_e9",
-      "source": "transaction-monitoring_n5",
-      "target": "transaction-monitoring_n10",
-      "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-monitoring_e10",
-      "source": "transaction-monitoring_n7",
-      "target": "transaction-monitoring_n11",
-      "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 11
-      },
-      "onCriticalPath": true,
-      "weight": 1.0
-    },
-    {
-      "id": "transaction-monitoring_e11",
-      "source": "transaction-monitoring_n8",
-      "target": "transaction-monitoring_n12",
+      "id": "tm10",
+      "source": "tm_a4",
+      "target": "c_ch",
       "type": "LOCATED_IN",
-      "properties": {
-        "hopOrder": 12
-      },
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "transaction-monitoring_e12",
-      "source": "transaction-monitoring_n6",
-      "target": "transaction-monitoring_n7",
+      "id": "tm11",
+      "source": "tm_a1",
+      "target": "tm_tx4",
       "type": "PERFORMS",
-      "properties": {
-        "hopOrder": 13
-      },
+      "properties": {},
       "onCriticalPath": false,
-      "weight": 1.0
+      "weight": 42.0
     },
     {
-      "id": "transaction-monitoring_e13",
-      "source": "transaction-monitoring_n9",
-      "target": "transaction-monitoring_n11",
+      "id": "tm12",
+      "source": "tm_tx4",
+      "target": "tm_a4",
       "type": "BENEFITS_TO",
-      "properties": {
-        "hopOrder": 14
-      },
+      "properties": {},
       "onCriticalPath": false,
-      "weight": 1.0
+      "weight": 42.0
     }
   ],
   "explainabilityPath": [
-    "transaction-monitoring_root",
-    "transaction-monitoring_n3",
-    "transaction-monitoring_n7",
-    "transaction-monitoring_n11"
+    "tm_a1",
+    "tm_tx1",
+    "tm_a2",
+    "tm_tx2",
+    "tm_a3",
+    "hrj_01"
   ],
-  "explainabilitySummary": "Multi-hop AML rule traversal surfaces the full intermediary chain ready for immediate SAR audit documentation.",
+  "explainabilitySummary": "Multi-hop correspondent wire trace uncovers $182.4K routed from a compliant German account through Riga into a FATF Tier-1 High-Risk Jurisdiction in 2 wire hops.",
   "telemetry": {
-    "dbHits": 160,
-    "rows": 13,
-    "elapsedMs": 5.4,
-    "sqlJoins": 7,
-    "sqlMs": 9200,
-    "sqlDbHits": 3128000
+    "dbHits": 104,
+    "rows": 12,
+    "elapsedMs": 2.8,
+    "sqlJoins": 6,
+    "sqlMs": 2410,
+    "sqlDbHits": 710000
   },
   "personas": {
-    "default_reader": {
+    "sanctions_director": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `finserv_tx` (0 DB writes)."
+      "summary": "Full SWIFT MT103 references and IBANs visible."
+    },
+    "correspondent_analyst": {
+      "redactedProperties": {
+        "Account": [
+          "iban"
+        ],
+        "Transaction": [
+          "swiftRef"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "IBAN and SWIFT references masked by Neo4j RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (HighRiskJurisdiction #11)",
-    "description": "Preview impact propagation across the Transaction Monitoring (High-Risk Jurisdictions) graph without mutating AuraDB.",
+    "title": "Enforce Correspondent Hold on Baltic Transit #209",
+    "description": "Block onward clearing from intermediary Acct #209 into high-risk corridors (0 DB writes).",
     "affectedNodeIds": [
-      "transaction-monitoring_n3",
-      "transaction-monitoring_n7",
-      "transaction-monitoring_n11"
+      "tm_a2",
+      "tm_tx2",
+      "tm_tx3",
+      "tm_a3",
+      "tm_a5"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "$276.4K high-risk corridor outflow intercepted pre-settlement"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
-    "highlightMetric": "centrality",
+    "algorithm": "Shortest Path + PageRank (AGA .stream())",
+    "highlightMetric": "risk",
     "topFindings": [
-      "HighRiskJurisdiction #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `finserv_tx`"
+      "2-hop correspondent transit via Riga bridges compliant DE accounts to FATF Tier-1 jurisdiction",
+      "Swiss Logistics corridor remains 100% compliant with zero high-risk reachability"
     ]
   }
 }

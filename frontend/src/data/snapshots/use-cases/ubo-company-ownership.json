@@ -82,7 +82,11 @@
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_nordic",
@@ -101,7 +105,11 @@
       },
       "hop": 1,
       "x": 651.3,
-      "y": 221.9
+      "y": 221.9,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_helvetia",
@@ -120,7 +128,11 @@
       },
       "hop": 1,
       "x": 743.2,
-      "y": 387.3
+      "y": 387.3,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_solaris",
@@ -139,7 +151,11 @@
       },
       "hop": 2,
       "x": 792.0,
-      "y": 219.9
+      "y": 219.9,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_apex_shell",
@@ -158,7 +174,11 @@
       },
       "hop": 3,
       "x": 940.0,
-      "y": 269.5
+      "y": 269.5,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_baltic_spv",
@@ -177,7 +197,11 @@
       },
       "hop": 2,
       "x": 801.5,
-      "y": 420.9
+      "y": 420.9,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_veridian",
@@ -195,7 +219,11 @@
       },
       "hop": 3,
       "x": 769.3,
-      "y": 507.5
+      "y": 507.5,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_kestrel",
@@ -213,7 +241,11 @@
       },
       "hop": 1,
       "x": 468.7,
-      "y": 458.1
+      "y": 458.1,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_orion",
@@ -231,7 +263,11 @@
       },
       "hop": 1,
       "x": 376.8,
-      "y": 292.7
+      "y": 292.7,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "co_caspian",
@@ -249,7 +285,11 @@
       },
       "hop": 2,
       "x": 494.5,
-      "y": 515.9
+      "y": 515.9,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "p_viktor",
@@ -270,7 +310,11 @@
       },
       "hop": 3,
       "x": 324.3,
-      "y": 526.0
+      "y": 526.0,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "p_elena",
@@ -291,7 +335,11 @@
       },
       "hop": 2,
       "x": 282.3,
-      "y": 356.5
+      "y": 356.5,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "p_marcus",
@@ -312,7 +360,11 @@
       },
       "hop": 2,
       "x": 433.9,
-      "y": 175.5
+      "y": 175.5,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "p_tariq",
@@ -333,7 +385,11 @@
       },
       "hop": 4,
       "x": 1043.9,
-      "y": 370.6
+      "y": 370.6,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "p_claire",
@@ -354,7 +410,11 @@
       },
       "hop": 3,
       "x": 220.2,
-      "y": 275.5
+      "y": 275.5,
+      "extraLabels": [
+        "LegalEntity",
+        "HighRiskEntity"
+      ]
     },
     {
       "id": "addr_cayman",
@@ -372,7 +432,10 @@
       },
       "hop": 3,
       "x": 561.3,
-      "y": 109.5
+      "y": 109.5,
+      "extraLabels": [
+        "Location"
+      ]
     },
     {
       "id": "sanc_ofac",
@@ -391,7 +454,10 @@
       },
       "hop": 4,
       "x": 126.4,
-      "y": 312.5
+      "y": 312.5,
+      "extraLabels": [
+        "HighRiskEntity"
+      ]
     }
   ],
   "edges": [

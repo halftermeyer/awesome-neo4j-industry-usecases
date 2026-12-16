@@ -6,7 +6,7 @@
     "industry": "life-sciences",
     "subDomain": "Research & Development",
     "database": "lifesci_rd",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -53,454 +53,488 @@
       "joinCount": 5,
       "estimatedSqlMs": 4400,
       "sqlQuery": "SELECT g.symbol, p2.uniprot FROM diff_expr de JOIN genes g ON de.gene_id = g.id\nJOIN proteins p1 ON p1.gene_id = g.id JOIN ppi ON ppi.src = p1.id JOIN proteins p2 ON ppi.dst = p2.id;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "bioinformatics_lead",
+        "label": "Bioinformatics Lead (Full)",
+        "neo4jRole": "bioinformatics_lead",
+        "summary": "Full donor biopsy codes and project budgets visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bioinformatics_lead;"
+      },
+      {
+        "id": "academic_collaborator",
+        "label": "Academic Collaborator (Masked)",
+        "neo4jRole": "academic_collaborator",
+        "summary": "Donor identifiers and internal budgets redacted via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO academic_collaborator;\nDENY READ {donorCode} ON GRAPH lifesci_rd NODES Sample TO academic_collaborator;\nDENY READ {budgetUsdK} ON GRAPH lifesci_rd NODES Project TO academic_collaborator;"
+      }
+    ]
   },
-  "rootId": "single-omics_root",
+  "rootId": "so_proj",
   "nodes": [
     {
-      "id": "single-omics_root",
+      "id": "so_proj",
       "label": "Project",
-      "title": "Single-omics Data Integration Hub",
+      "title": "ONCO-RNA-2026 (Pan-Solid)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.61,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.88,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "single-omics",
-        "database": "lifesci_rd",
-        "subDomain": "Research & Development",
-        "pillars": "V, E, M",
-        "kpi": "400 -> 6 Druggable PPI Hubs"
+        "sponsor": "Translational Genomics",
+        "budgetUsdK": 840
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "ResearchActor"
+      ]
     },
     {
-      "id": "single-omics_n1",
+      "id": "so_exp1",
       "label": "Experiment",
-      "title": "Experiment #01",
+      "title": "EXP-401 Bulk RNA-Seq",
       "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
+      "risk": 0.64,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.31,
-        "status": "Verified"
+        "platform": "Illumina NovaSeq X",
+        "readsM": 120
       },
       "hop": 1,
-      "x": 761.4,
-      "y": 251.4
+      "x": 636.0,
+      "y": 241.7,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
     },
     {
-      "id": "single-omics_n2",
+      "id": "so_samp1",
       "label": "Sample",
-      "title": "Sample #02",
+      "title": "Biopsy #S-904 (Tumor)",
       "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
+      "risk": 0.72,
+      "community": 0,
+      "centrality": 0.77,
+      "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.37,
-        "status": "Verified"
+        "donorCode": "DONOR-4418",
+        "rinScore": 8.9
       },
-      "hop": 1,
-      "x": 697.4,
-      "y": 444.2
+      "hop": 2,
+      "x": 736.1,
+      "y": 248.9,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
     },
     {
-      "id": "single-omics_n3",
+      "id": "so_tis1",
       "label": "Tissue",
-      "title": "Tissue #03",
-      "role": "alert",
-      "risk": 0.91,
+      "title": "Lung Adenocarcinoma",
+      "role": "entity",
+      "risk": 0.66,
       "community": 0,
-      "centrality": 0.88,
-      "onCriticalPath": true,
+      "centrality": 0.71,
+      "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "uberon": "UBERON:0002048"
       },
-      "hop": 1,
-      "x": 358.6,
-      "y": 428.6
+      "hop": 3,
+      "x": 832.8,
+      "y": 289.4,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     },
     {
-      "id": "single-omics_n4",
+      "id": "so_cmp1",
       "label": "Comparison",
-      "title": "Comparison #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 422.6,
-      "y": 235.8
-    },
-    {
-      "id": "single-omics_n5",
-      "label": "Gene",
-      "title": "Gene #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 920.1,
-      "y": 291.1
-    },
-    {
-      "id": "single-omics_n6",
-      "label": "Protein",
-      "title": "Protein #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 731.9,
-      "y": 503.7
-    },
-    {
-      "id": "single-omics_n7",
-      "label": "Disease",
-      "title": "Disease #07",
+      "title": "Tumor vs Adjacent Normal",
       "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.86,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.67,
-        "status": "Elevated Risk"
+        "fdrCutoff": 0.01,
+        "degCount": 400
       },
-      "hop": 2,
-      "x": 318.4,
-      "y": 501.8
+      "hop": 3,
+      "x": 315.5,
+      "y": 385.3,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
     },
     {
-      "id": "single-omics_n8",
+      "id": "so_g1",
+      "label": "Gene",
+      "title": "KRAS (log2FC +4.2)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ensembl": "ENSG00000133703",
+        "log2FC": 4.2,
+        "pAdj": 1e-14
+      },
+      "hop": 4,
+      "x": 894.5,
+      "y": 361.2,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_g2",
+      "label": "Gene",
+      "title": "STK11 (log2FC -3.1)",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 1,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ensembl": "ENSG00000118046",
+        "log2FC": -3.1,
+        "pAdj": 3e-09
+      },
+      "hop": 4,
+      "x": 381.6,
+      "y": 480.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_g3",
+      "label": "Gene",
+      "title": "MYC (log2FC +3.6)",
+      "role": "entity",
+      "risk": 0.82,
+      "community": 1,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ensembl": "ENSG00000136997",
+        "log2FC": 3.6,
+        "pAdj": 2e-11
+      },
+      "hop": 4,
+      "x": 424.5,
+      "y": 162.1,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_p1",
+      "label": "Protein",
+      "title": "GTPase KRas (P01116)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 1,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "P01116",
+        "ppiDegree": 47
+      },
+      "hop": 5,
+      "x": 893.7,
+      "y": 452.7,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_p2",
+      "label": "Protein",
+      "title": "RAF1 Kinase (P04049)",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 1,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "P04049",
+        "ppiDegree": 39
+      },
+      "hop": 6,
+      "x": 814.3,
+      "y": 545.0,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_p3",
+      "label": "Protein",
+      "title": "MEK1 / MAP2K1 (Q02750)",
+      "role": "entity",
+      "risk": 0.85,
+      "community": 1,
+      "centrality": 0.83,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "Q02750",
+        "ppiDegree": 34
+      },
+      "hop": 7,
+      "x": 657.5,
+      "y": 615.4,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_dis1",
+      "label": "Disease",
+      "title": "KRAS-Mutant NSCLC",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.89,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "mondo": "MONDO:0005233"
+      },
+      "hop": 1,
+      "x": 491.9,
+      "y": 428.1,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_go1",
       "label": "GO",
-      "title": "GO #08",
+      "title": "GO:0000165 MAPK Cascade",
       "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 254.3,
-      "y": 265.9
-    },
-    {
-      "id": "single-omics_n9",
-      "label": "Project",
-      "title": "Project #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 590.8,
-      "y": 127.1
-    },
-    {
-      "id": "single-omics_n10",
-      "label": "Experiment",
-      "title": "Experiment #10",
-      "role": "entity",
-      "risk": 0.43,
+      "risk": 0.79,
       "community": 1,
       "centrality": 0.78,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Research & Development",
-        "score": 0.85,
-        "status": "Verified"
+        "aspect": "Biological Process",
+        "enrichmentP": 1e-12
       },
-      "hop": 3,
-      "x": 1038.1,
-      "y": 392.9
-    },
-    {
-      "id": "single-omics_n11",
-      "label": "Sample",
-      "title": "Sample #11",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.91,
-        "status": "Elevated Risk"
-      },
-      "hop": 3,
-      "x": 274.7,
-      "y": 530.6
-    },
-    {
-      "id": "single-omics_n12",
-      "label": "Tissue",
-      "title": "Tissue #12",
-      "role": "entity",
-      "risk": 0.57,
-      "community": 0,
-      "centrality": 0.36,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Research & Development",
-        "score": 0.25,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 400.2,
-      "y": 74.5
+      "hop": 6,
+      "x": 332.1,
+      "y": 156.3,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "single-omics_e0",
-      "source": "single-omics_root",
-      "target": "single-omics_n1",
+      "id": "so1",
+      "source": "so_proj",
+      "target": "so_exp1",
       "type": "HAS_EXPERIMENT",
-      "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
+      "properties": {},
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "single-omics_e1",
-      "source": "single-omics_root",
-      "target": "single-omics_n2",
+      "id": "so2",
+      "source": "so_exp1",
+      "target": "so_samp1",
       "type": "HAS_SAMPLE",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
+      "properties": {},
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "single-omics_e2",
-      "source": "single-omics_root",
-      "target": "single-omics_n3",
+      "id": "so3",
+      "source": "so_samp1",
+      "target": "so_cmp1",
+      "type": "HAS_SAMPLE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "so4",
+      "source": "so_cmp1",
+      "target": "so_g1",
       "type": "FOUND_DIFFERENTIAL",
       "properties": {
-        "hopOrder": 3
+        "log2FC": 4.2
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "single-omics_e3",
-      "source": "single-omics_root",
-      "target": "single-omics_n4",
+      "id": "so5",
+      "source": "so_g1",
+      "target": "so_p1",
       "type": "CODES",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
+      "properties": {},
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "single-omics_e4",
-      "source": "single-omics_n1",
-      "target": "single-omics_n5",
+      "id": "so6",
+      "source": "so_p1",
+      "target": "so_p2",
       "type": "INTERACTS_WITH",
       "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "single-omics_e5",
-      "source": "single-omics_n2",
-      "target": "single-omics_n6",
-      "type": "STUDIES_DISEASE",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "single-omics_e6",
-      "source": "single-omics_n3",
-      "target": "single-omics_n7",
-      "type": "HAS_EXPERIMENT",
-      "properties": {
-        "hopOrder": 7
+        "stringScore": 0.99
       },
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 0.99
     },
     {
-      "id": "single-omics_e7",
-      "source": "single-omics_n4",
-      "target": "single-omics_n8",
-      "type": "HAS_SAMPLE",
+      "id": "so7",
+      "source": "so_p2",
+      "target": "so_p3",
+      "type": "INTERACTS_WITH",
       "properties": {
-        "hopOrder": 8
+        "stringScore": 0.97
       },
       "onCriticalPath": false,
-      "weight": 1.0
+      "weight": 0.97
     },
     {
-      "id": "single-omics_e8",
-      "source": "single-omics_n2",
-      "target": "single-omics_n9",
+      "id": "so8",
+      "source": "so_cmp1",
+      "target": "so_g2",
       "type": "FOUND_DIFFERENTIAL",
       "properties": {
-        "hopOrder": 9
+        "log2FC": -3.1
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "single-omics_e9",
-      "source": "single-omics_n5",
-      "target": "single-omics_n10",
-      "type": "CODES",
+      "id": "so9",
+      "source": "so_cmp1",
+      "target": "so_g3",
+      "type": "FOUND_DIFFERENTIAL",
       "properties": {
-        "hopOrder": 10
+        "log2FC": 3.6
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "single-omics_e10",
-      "source": "single-omics_n7",
-      "target": "single-omics_n11",
+      "id": "so10",
+      "source": "so_proj",
+      "target": "so_dis1",
+      "type": "STUDIES_DISEASE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "so11",
+      "source": "so_samp1",
+      "target": "so_tis1",
+      "type": "HAS_SAMPLE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "so12",
+      "source": "so_p1",
+      "target": "so_go1",
       "type": "INTERACTS_WITH",
       "properties": {
-        "hopOrder": 11
-      },
-      "onCriticalPath": true,
-      "weight": 1.0
-    },
-    {
-      "id": "single-omics_e11",
-      "source": "single-omics_n8",
-      "target": "single-omics_n12",
-      "type": "STUDIES_DISEASE",
-      "properties": {
-        "hopOrder": 12
+        "annotation": "MAPK"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "single-omics_e12",
-      "source": "single-omics_n6",
-      "target": "single-omics_n7",
-      "type": "HAS_EXPERIMENT",
+      "id": "so13",
+      "source": "so_p2",
+      "target": "so_go1",
+      "type": "INTERACTS_WITH",
       "properties": {
-        "hopOrder": 13
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "single-omics_e13",
-      "source": "single-omics_n9",
-      "target": "single-omics_n11",
-      "type": "HAS_SAMPLE",
-      "properties": {
-        "hopOrder": 14
+        "annotation": "MAPK"
       },
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "single-omics_root",
-    "single-omics_n3",
-    "single-omics_n7",
-    "single-omics_n11"
+    "so_proj",
+    "so_exp1",
+    "so_samp1",
+    "so_cmp1",
+    "so_g1",
+    "so_p1",
+    "so_p2"
   ],
-  "explainabilitySummary": "Traversing Experiment -> Gene -> Protein -[:INTERACTS_WITH]-> Protein isolates the core disease module without brittle ETL joins.",
+  "explainabilitySummary": "6-hop RNA-Seq to STRING PPI traversal narrows 400 differentially expressed genes down to 6 druggable MAPK cascade hubs anchored by KRas -> RAF1 (STRING score 0.99).",
   "telemetry": {
-    "dbHits": 130,
+    "dbHits": 131,
     "rows": 13,
-    "elapsedMs": 7.8,
-    "sqlJoins": 5,
-    "sqlMs": 4400,
-    "sqlDbHits": 1496000
+    "elapsedMs": 3.6,
+    "sqlJoins": 8,
+    "sqlMs": 3940,
+    "sqlDbHits": 1090000
   },
   "personas": {
-    "default_reader": {
+    "bioinformatics_lead": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `lifesci_rd` (0 DB writes)."
+      "summary": "Full donor biopsy codes and project budgets visible."
+    },
+    "academic_collaborator": {
+      "redactedProperties": {
+        "Sample": [
+          "donorCode"
+        ],
+        "Project": [
+          "budgetUsdK"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Donor identifiers and internal budgets redacted via RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Sample #11)",
-    "description": "Preview impact propagation across the Single-omics Data Integration graph without mutating AuraDB.",
+    "title": "Inhibit KRas-RAF1 Interaction Hub (Sotorasib + Pan-RAF)",
+    "description": "Evaluate downstream MAPK cascade silencing from dual KRas/RAF1 hub inhibition (0 DB writes).",
     "affectedNodeIds": [
-      "single-omics_n3",
-      "single-omics_n7",
-      "single-omics_n11"
+      "so_p1",
+      "so_p2",
+      "so_p3",
+      "so_go1"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "400 DEGs distilled to 6 druggable PPI hubs in 3.6ms"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "algorithm": "Degree Centrality + Louvain PPI Modules (AGA .stream())",
     "highlightMetric": "centrality",
     "topFindings": [
-      "Sample #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `lifesci_rd`"
+      "KRas (P01116) and RAF1 (P04049) form the highest-centrality druggable PPI bridge",
+      "GO:0000165 MAPK Cascade is enriched at p = 1e-12 across the differential module"
     ]
   }
 }

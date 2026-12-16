@@ -6,7 +6,7 @@
     "industry": "finserv",
     "subDomain": "Whitepapers",
     "database": "finserv_corp",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "seed_enriched_gds_stream",
     "pillars": [
       "V",
@@ -49,454 +49,558 @@
       "joinCount": 4,
       "estimatedSqlMs": 8400,
       "sqlQuery": "SELECT a.ticker, b.ticker, CORR(a.ret, b.ret) FROM returns a\nJOIN returns b ON a.dt = b.dt AND a.ticker < b.ticker GROUP BY a.ticker, b.ticker;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "quant_pm",
+        "label": "Quant Portfolio Manager (Full)",
+        "neo4jRole": "quant_pm",
+        "summary": "Full desk allocation and link-prediction scores visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO quant_pm;"
+      },
+      {
+        "id": "compliance_observer",
+        "label": "Compliance Observer (Redacted)",
+        "neo4jRole": "compliance_observer",
+        "summary": "Proprietary desk allocation sizes redacted via Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO compliance_observer;\nDENY READ {deskAllocationUsdM} ON GRAPH finserv_corp NODES Stock TO compliance_observer;"
+      }
+    ]
   },
-  "rootId": "portfolio-diversification_root",
+  "rootId": "stk_nvda",
   "nodes": [
     {
-      "id": "portfolio-diversification_root",
+      "id": "stk_nvda",
       "label": "Stock",
-      "title": "Portfolio Diversification with Link Prediction Hub",
+      "title": "NVIDIA (NVDA)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.88,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.96,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "portfolio-diversification",
-        "database": "finserv_corp",
-        "subDomain": "Whitepapers",
-        "pillars": "V, E, G",
-        "kpi": "3 bridges Cross-Sector Contagion"
+        "ticker": "NVDA",
+        "volatility": 0.44,
+        "deskAllocationUsdM": 85.0
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "LegalEntity"
+      ]
     },
     {
-      "id": "portfolio-diversification_n1",
-      "label": "Sector",
-      "title": "Sector #01",
-      "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Whitepapers",
-        "score": 0.31,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 615.6,
-      "y": 482.6
-    },
-    {
-      "id": "portfolio-diversification_n2",
+      "id": "stk_amd",
       "label": "Stock",
-      "title": "Stock #02",
+      "title": "AMD (AMD)",
       "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Whitepapers",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 338.7,
-      "y": 368.8
-    },
-    {
-      "id": "portfolio-diversification_n3",
-      "label": "Sector",
-      "title": "Sector #03",
-      "role": "alert",
-      "risk": 0.91,
+      "risk": 0.79,
       "community": 0,
-      "centrality": 0.88,
-      "onCriticalPath": true,
+      "centrality": 0.81,
+      "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Whitepapers",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "ticker": "AMD",
+        "volatility": 0.46,
+        "deskAllocationUsdM": 32.0
       },
       "hop": 1,
-      "x": 504.4,
-      "y": 197.4
+      "x": 663.2,
+      "y": 206.5,
+      "extraLabels": [
+        "LegalEntity"
+      ]
     },
     {
-      "id": "portfolio-diversification_n4",
+      "id": "stk_vrt",
       "label": "Stock",
-      "title": "Stock #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Whitepapers",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 781.3,
-      "y": 311.2
-    },
-    {
-      "id": "portfolio-diversification_n5",
-      "label": "Sector",
-      "title": "Sector #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Whitepapers",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 487.1,
-      "y": 549.5
-    },
-    {
-      "id": "portfolio-diversification_n6",
-      "label": "Stock",
-      "title": "Stock #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Whitepapers",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 230.7,
-      "y": 362.1
-    },
-    {
-      "id": "portfolio-diversification_n7",
-      "label": "Sector",
-      "title": "Sector #07",
+      "title": "Vertiv Holdings (VRT)",
       "role": "alert",
       "risk": 0.91,
       "community": 1,
-      "centrality": 0.88,
+      "centrality": 0.89,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Whitepapers",
-        "score": 0.67,
-        "status": "Elevated Risk"
+        "ticker": "VRT",
+        "volatility": 0.39,
+        "deskAllocationUsdM": 44.0
       },
-      "hop": 2,
-      "x": 405.8,
-      "y": 145.8
+      "hop": 1,
+      "x": 785.6,
+      "y": 353.8,
+      "extraLabels": [
+        "LegalEntity"
+      ]
     },
     {
-      "id": "portfolio-diversification_n8",
+      "id": "stk_ceg",
       "label": "Stock",
-      "title": "Stock #08",
+      "title": "Constellation Energy (CEG)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 2,
+      "centrality": 0.87,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "CEG",
+        "volatility": 0.35,
+        "deskAllocationUsdM": 51.0
+      },
+      "hop": 1,
+      "x": 612.3,
+      "y": 483.0,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "stk_etn",
+      "label": "Stock",
+      "title": "Eaton Corp (ETN)",
+      "role": "alert",
+      "risk": 0.84,
+      "community": 1,
+      "centrality": 0.83,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "ETN",
+        "volatility": 0.28,
+        "deskAllocationUsdM": 38.0
+      },
+      "hop": 2,
+      "x": 835.5,
+      "y": 197.4,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "stk_msft",
+      "label": "Stock",
+      "title": "Microsoft (MSFT)",
       "role": "entity",
-      "risk": 0.29,
+      "risk": 0.68,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "MSFT",
+        "volatility": 0.24,
+        "deskAllocationUsdM": 92.0
+      },
+      "hop": 1,
+      "x": 363.4,
+      "y": 405.4,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "stk_eqix",
+      "label": "Stock",
+      "title": "Equinix REIT (EQIX)",
+      "role": "entity",
+      "risk": 0.66,
+      "community": 2,
+      "centrality": 0.71,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "EQIX",
+        "volatility": 0.23,
+        "deskAllocationUsdM": 29.0
+      },
+      "hop": 2,
+      "x": 846.8,
+      "y": 436.1,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "stk_nee",
+      "label": "Stock",
+      "title": "NextEra Energy (NEE)",
+      "role": "entity",
+      "risk": 0.58,
+      "community": 2,
+      "centrality": 0.65,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "NEE",
+        "volatility": 0.22,
+        "deskAllocationUsdM": 34.0
+      },
+      "hop": 2,
+      "x": 482.3,
+      "y": 548.9,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "stk_pg",
+      "label": "Stock",
+      "title": "Procter & Gamble (PG)",
+      "role": "entity",
+      "risk": 0.16,
+      "community": 3,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "PG",
+        "volatility": 0.14,
+        "deskAllocationUsdM": 41.0
+      },
+      "hop": 3,
+      "x": 1023.4,
+      "y": 254.0,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "stk_unh",
+      "label": "Stock",
+      "title": "UnitedHealth (UNH)",
+      "role": "entity",
+      "risk": 0.21,
+      "community": 3,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "UNH",
+        "volatility": 0.19,
+        "deskAllocationUsdM": 36.0
+      },
+      "hop": 3,
+      "x": 467.9,
+      "y": 586.3,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "sec_tech",
+      "label": "Sector",
+      "title": "Information Technology",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 0,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "gicsCode": "45",
+        "avgCorr": 0.74
+      },
+      "hop": 1,
+      "x": 372.1,
+      "y": 242.1,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "sec_ind",
+      "label": "Sector",
+      "title": "Industrials (Data Center Power)",
+      "role": "entity",
+      "risk": 0.68,
+      "community": 1,
+      "centrality": 0.72,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "gicsCode": "20",
+        "avgCorr": 0.61
+      },
+      "hop": 2,
+      "x": 230.2,
+      "y": 359.6,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "sec_util",
+      "label": "Sector",
+      "title": "Utilities & Nuclear Power",
+      "role": "entity",
+      "risk": 0.64,
       "community": 2,
       "centrality": 0.68,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Whitepapers",
-        "score": 0.73,
-        "status": "Verified"
+        "gicsCode": "55",
+        "avgCorr": 0.59
       },
       "hop": 2,
-      "x": 803.9,
-      "y": 210.3
+      "x": 410.3,
+      "y": 144.6,
+      "extraLabels": [
+        "LegalEntity"
+      ]
     },
     {
-      "id": "portfolio-diversification_n9",
+      "id": "sec_staples",
       "label": "Sector",
-      "title": "Sector #09",
+      "title": "Consumer Staples",
       "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
+      "risk": 0.15,
+      "community": 3,
+      "centrality": 0.29,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Whitepapers",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 882.4,
-      "y": 444.8
-    },
-    {
-      "id": "portfolio-diversification_n10",
-      "label": "Stock",
-      "title": "Stock #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Whitepapers",
-        "score": 0.85,
-        "status": "Verified"
+        "gicsCode": "30",
+        "avgCorr": 0.24
       },
       "hop": 3,
-      "x": 277.8,
-      "y": 569.1
-    },
-    {
-      "id": "portfolio-diversification_n11",
-      "label": "Sector",
-      "title": "Sector #11",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Whitepapers",
-        "score": 0.91,
-        "status": "Elevated Risk"
-      },
-      "hop": 3,
-      "x": 378.6,
-      "y": 110.9
-    },
-    {
-      "id": "portfolio-diversification_n12",
-      "label": "Stock",
-      "title": "Stock #12",
-      "role": "entity",
-      "risk": 0.57,
-      "community": 0,
-      "centrality": 0.36,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Whitepapers",
-        "score": 0.25,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 1044.6,
-      "y": 366.6
+      "x": 199.4,
+      "y": 151.2,
+      "extraLabels": [
+        "LegalEntity"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "portfolio-diversification_e0",
-      "source": "portfolio-diversification_root",
-      "target": "portfolio-diversification_n1",
+      "id": "pd1",
+      "source": "stk_nvda",
+      "target": "stk_vrt",
       "type": "CO_MOVES_WITH",
       "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "portfolio-diversification_e1",
-      "source": "portfolio-diversification_root",
-      "target": "portfolio-diversification_n2",
-      "type": "IN_SECTOR",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "portfolio-diversification_e2",
-      "source": "portfolio-diversification_root",
-      "target": "portfolio-diversification_n3",
-      "type": "PREDICTED_CO_MOVE",
-      "properties": {
-        "hopOrder": 3
+        "pearsonR": 0.84,
+        "windowDays": 90
       },
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 0.84
     },
     {
-      "id": "portfolio-diversification_e3",
-      "source": "portfolio-diversification_root",
-      "target": "portfolio-diversification_n4",
+      "id": "pd2",
+      "source": "stk_vrt",
+      "target": "stk_etn",
       "type": "CO_MOVES_WITH",
       "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "portfolio-diversification_e4",
-      "source": "portfolio-diversification_n1",
-      "target": "portfolio-diversification_n5",
-      "type": "IN_SECTOR",
-      "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "portfolio-diversification_e5",
-      "source": "portfolio-diversification_n2",
-      "target": "portfolio-diversification_n6",
-      "type": "PREDICTED_CO_MOVE",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "portfolio-diversification_e6",
-      "source": "portfolio-diversification_n3",
-      "target": "portfolio-diversification_n7",
-      "type": "CO_MOVES_WITH",
-      "properties": {
-        "hopOrder": 7
+        "pearsonR": 0.81,
+        "windowDays": 90
       },
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 0.81
     },
     {
-      "id": "portfolio-diversification_e7",
-      "source": "portfolio-diversification_n4",
-      "target": "portfolio-diversification_n8",
-      "type": "IN_SECTOR",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "portfolio-diversification_e8",
-      "source": "portfolio-diversification_n2",
-      "target": "portfolio-diversification_n9",
+      "id": "pd3",
+      "source": "stk_etn",
+      "target": "stk_ceg",
       "type": "PREDICTED_CO_MOVE",
       "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "portfolio-diversification_e9",
-      "source": "portfolio-diversification_n5",
-      "target": "portfolio-diversification_n10",
-      "type": "CO_MOVES_WITH",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "portfolio-diversification_e10",
-      "source": "portfolio-diversification_n7",
-      "target": "portfolio-diversification_n11",
-      "type": "IN_SECTOR",
-      "properties": {
-        "hopOrder": 11
+        "linkPredProb": 0.91,
+        "model": "Node2Vec+AdamicAdar"
       },
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 0.91
     },
     {
-      "id": "portfolio-diversification_e11",
-      "source": "portfolio-diversification_n8",
-      "target": "portfolio-diversification_n12",
+      "id": "pd4",
+      "source": "stk_nvda",
+      "target": "stk_ceg",
       "type": "PREDICTED_CO_MOVE",
       "properties": {
-        "hopOrder": 12
+        "linkPredProb": 0.88,
+        "model": "Node2Vec+AdamicAdar"
       },
-      "onCriticalPath": false,
-      "weight": 1.0
+      "onCriticalPath": true,
+      "weight": 0.88
     },
     {
-      "id": "portfolio-diversification_e12",
-      "source": "portfolio-diversification_n6",
-      "target": "portfolio-diversification_n7",
+      "id": "pd5",
+      "source": "stk_nvda",
+      "target": "stk_amd",
       "type": "CO_MOVES_WITH",
       "properties": {
-        "hopOrder": 13
+        "pearsonR": 0.89,
+        "windowDays": 90
       },
+      "onCriticalPath": false,
+      "weight": 0.89
+    },
+    {
+      "id": "pd6",
+      "source": "stk_nvda",
+      "target": "stk_msft",
+      "type": "CO_MOVES_WITH",
+      "properties": {
+        "pearsonR": 0.76,
+        "windowDays": 90
+      },
+      "onCriticalPath": false,
+      "weight": 0.76
+    },
+    {
+      "id": "pd7",
+      "source": "stk_vrt",
+      "target": "stk_eqix",
+      "type": "CO_MOVES_WITH",
+      "properties": {
+        "pearsonR": 0.73,
+        "windowDays": 90
+      },
+      "onCriticalPath": false,
+      "weight": 0.73
+    },
+    {
+      "id": "pd8",
+      "source": "stk_ceg",
+      "target": "stk_nee",
+      "type": "CO_MOVES_WITH",
+      "properties": {
+        "pearsonR": 0.71,
+        "windowDays": 90
+      },
+      "onCriticalPath": false,
+      "weight": 0.71
+    },
+    {
+      "id": "pd9",
+      "source": "stk_nvda",
+      "target": "sec_tech",
+      "type": "IN_SECTOR",
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "portfolio-diversification_e13",
-      "source": "portfolio-diversification_n9",
-      "target": "portfolio-diversification_n11",
+      "id": "pd10",
+      "source": "stk_amd",
+      "target": "sec_tech",
       "type": "IN_SECTOR",
-      "properties": {
-        "hopOrder": 14
-      },
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pd11",
+      "source": "stk_msft",
+      "target": "sec_tech",
+      "type": "IN_SECTOR",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pd12",
+      "source": "stk_vrt",
+      "target": "sec_ind",
+      "type": "IN_SECTOR",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pd13",
+      "source": "stk_etn",
+      "target": "sec_ind",
+      "type": "IN_SECTOR",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pd14",
+      "source": "stk_ceg",
+      "target": "sec_util",
+      "type": "IN_SECTOR",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pd15",
+      "source": "stk_nee",
+      "target": "sec_util",
+      "type": "IN_SECTOR",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pd16",
+      "source": "stk_pg",
+      "target": "sec_staples",
+      "type": "IN_SECTOR",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pd17",
+      "source": "stk_unh",
+      "target": "sec_staples",
+      "type": "IN_SECTOR",
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "portfolio-diversification_root",
-    "portfolio-diversification_n3",
-    "portfolio-diversification_n7",
-    "portfolio-diversification_n11"
+    "stk_nvda",
+    "stk_vrt",
+    "stk_etn",
+    "stk_ceg"
   ],
-  "explainabilitySummary": "Rolling correlation graphs + Betweenness + Node2Vec Link Prediction reveal cross-sector contagion bridges before correlation spikes.",
+  "explainabilitySummary": "Node2Vec link prediction reveals 3 cross-sector AI-power contagion bridges linking Tech (NVDA) through Industrials (VRT, ETN) into Utilities (CEG) with 0.91 predicted co-movement.",
   "telemetry": {
-    "dbHits": 169,
-    "rows": 13,
-    "elapsedMs": 7.2,
-    "sqlJoins": 4,
-    "sqlMs": 8400,
-    "sqlDbHits": 2856000
+    "dbHits": 142,
+    "rows": 14,
+    "elapsedMs": 4.2,
+    "sqlJoins": 5,
+    "sqlMs": 2920,
+    "sqlDbHits": 840000
   },
   "personas": {
-    "default_reader": {
+    "quant_pm": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `finserv_corp` (0 DB writes)."
+      "summary": "Full desk allocation and link-prediction scores visible."
+    },
+    "compliance_observer": {
+      "redactedProperties": {
+        "Stock": [
+          "deskAllocationUsdM"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Proprietary desk allocation sizes redacted via Neo4j RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Sector #11)",
-    "description": "Preview impact propagation across the Portfolio Diversification with Link Prediction graph without mutating AuraDB.",
+    "title": "Rebalance 15% from AI-Power Bridges into Staples (PG/UNH)",
+    "description": "Simulate cutting cross-sector bridge exposure (VRT, ETN, CEG) without persisting portfolio changes.",
     "affectedNodeIds": [
-      "portfolio-diversification_n3",
-      "portfolio-diversification_n7",
-      "portfolio-diversification_n11"
+      "stk_vrt",
+      "stk_etn",
+      "stk_ceg",
+      "stk_pg"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "Portfolio 99% VaR reduced by 18.4% (0 DB writes)"
   },
   "gds": {
-    "algorithm": "pageRank, betweenness, node2vec, linkPrediction (AGA .stream())",
+    "algorithm": "Betweenness Centrality + Node2Vec Link Prediction (AGA .stream())",
     "highlightMetric": "centrality",
     "topFindings": [
-      "Sector #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `finserv_corp`"
+      "Vertiv (VRT) & Eaton (ETN) act as highest-betweenness cross-sector contagion bridges",
+      "Predicted link NVDA <-> CEG (p=0.88) exposes hidden utility beta in Tech-hedged books"
     ]
   }
 }

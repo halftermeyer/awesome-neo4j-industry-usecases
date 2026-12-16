@@ -36,16 +36,25 @@ def apply_persona_view(snapshot: dict[str, Any], persona: str | None) -> dict[st
     pruned_set = set(rule.get("prunedNodeIds", []))
 
     redacted_field_count = 0
+    redacted_node_count = 0
     for node in result["nodes"]:
         nid = node["id"]
         node["prunedByRbac"] = nid in pruned_set
-        redacted_keys = redacted_map.get(nid, [])
-        node["redactedFields"] = redacted_keys
-        if redacted_keys:
-            for k in redacted_keys:
-                if k in node["properties"]:
-                    node["properties"][k] = "[REDACTED BY NEO4J RBAC]"
-                    redacted_field_count += 1
+        matched_keys: list[str] = []
+        for lookup in [nid, node.get("label", ""), *(node.get("extraLabels") or [])]:
+            if lookup and lookup in redacted_map:
+                for k in redacted_map[lookup]:
+                    if k not in matched_keys:
+                        matched_keys.append(k)
+        applied_keys: list[str] = []
+        for k in matched_keys:
+            if k in node["properties"]:
+                node["properties"][k] = "[REDACTED BY NEO4J RBAC]"
+                applied_keys.append(k)
+                redacted_field_count += 1
+        node["redactedFields"] = applied_keys
+        if applied_keys:
+            redacted_node_count += 1
 
     result["activePersona"] = active_persona
     result["rbacDiff"] = {
@@ -53,7 +62,7 @@ def apply_persona_view(snapshot: dict[str, Any], persona: str | None) -> dict[st
         "summary": rule.get("summary", ""),
         "prunedNodeIds": sorted(pruned_set),
         "prunedNodeCount": len(pruned_set),
-        "redactedNodeCount": len(redacted_map),
+        "redactedNodeCount": redacted_node_count,
         "redactedFieldCount": redacted_field_count,
     }
     return result

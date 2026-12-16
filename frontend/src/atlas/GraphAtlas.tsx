@@ -19,8 +19,8 @@ interface GraphAtlasProps {
 }
 
 const PILLARS: Array<{ code: PillarCode | "ALL" | "FLAGSHIP"; label: string }> = [
-  { code: "ALL", label: "All 37" },
-  { code: "FLAGSHIP", label: "8 Flagships" },
+  { code: "ALL", label: "All 37 Flagships" },
+  { code: "FLAGSHIP", label: "Highlights (8)" },
   { code: "V", label: "Value" },
   { code: "E", label: "Explainability" },
   { code: "G", label: "RBAC / Gov" },
@@ -176,10 +176,15 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({
   const projectedRef = useRef<Array<{ node: AtlasNode3D; proj: ProjectedPoint; radius: number }>>([]);
   const flyingRef = useRef(false);
 
+  const highlightIds = useMemo(() => {
+    const pl = catalog.playlists.find((p) => p.id === "executive-highlights");
+    return new Set(pl?.useCaseIds || []);
+  }, [catalog.playlists]);
+
   const matchesFilter = (n: AtlasNode): boolean => {
     if (n.kind !== "use_case") return true;
     if (filter === "ALL") return true;
-    if (filter === "FLAGSHIP") return Boolean(n.isFlagship);
+    if (filter === "FLAGSHIP") return highlightIds.has(n.id);
     return Boolean(n.pillars?.includes(filter));
   };
 

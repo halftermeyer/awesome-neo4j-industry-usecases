@@ -95,7 +95,10 @@
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
       "id": "cust_sarah",
@@ -115,7 +118,10 @@
       },
       "hop": 1,
       "x": 663.2,
-      "y": 206.5
+      "y": 206.5,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
       "id": "dev_d774",
@@ -134,7 +140,10 @@
       },
       "hop": 1,
       "x": 785.6,
-      "y": 326.5
+      "y": 326.5,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
     },
     {
       "id": "ip_185",
@@ -153,7 +162,10 @@
       },
       "hop": 2,
       "x": 835.5,
-      "y": 197.4
+      "y": 197.4,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
     },
     {
       "id": "tx_wire1",
@@ -172,7 +184,10 @@
       },
       "hop": 1,
       "x": 708.5,
-      "y": 458.4
+      "y": 458.4,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     },
     {
       "id": "tx_wire2",
@@ -191,7 +206,10 @@
       },
       "hop": 1,
       "x": 467.5,
-      "y": 459.6
+      "y": 459.6,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     },
     {
       "id": "tx_legit",
@@ -210,7 +228,10 @@
       },
       "hop": 1,
       "x": 308.2,
-      "y": 355.1
+      "y": 355.1,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
     },
     {
       "id": "acct_mule1",
@@ -229,7 +250,10 @@
       },
       "hop": 2,
       "x": 846.8,
-      "y": 436.1
+      "y": 436.1,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
       "id": "acct_mule2",
@@ -248,7 +272,10 @@
       },
       "hop": 2,
       "x": 482.3,
-      "y": 548.9
+      "y": 548.9,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
       "id": "acct_v2",
@@ -267,7 +294,10 @@
       },
       "hop": 2,
       "x": 230.2,
-      "y": 359.6
+      "y": 359.6,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
       "id": "cust_david",
@@ -287,7 +317,10 @@
       },
       "hop": 3,
       "x": 1023.4,
-      "y": 254.0
+      "y": 254.0,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
       "id": "cust_mule1",
@@ -307,7 +340,10 @@
       },
       "hop": 3,
       "x": 693.4,
-      "y": 579.9
+      "y": 579.9,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
       "id": "cust_mule2",
@@ -327,7 +363,10 @@
       },
       "hop": 3,
       "x": 96.6,
-      "y": 426.0
+      "y": 426.0,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
       "id": "crypto_exit",
@@ -365,7 +404,10 @@
       },
       "hop": 1,
       "x": 426.9,
-      "y": 233.9
+      "y": 233.9,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
     },
     {
       "id": "loc_sf",
@@ -573,7 +615,7 @@
     "acct_9941",
     "dev_d774",
     "ip_185",
-    "acct_mule1",
+    "acct_mule2",
     "crypto_exit"
   ],
   "explainabilitySummary": "18 seconds after an anomalous login from rooted emulator Device D-774 (Frankfurt TOR exit), $95,400 was split across 2 synthetic mule accounts sharing the exact same emulator and cashed out to crypto mixer 0x7F9c...44aB.",

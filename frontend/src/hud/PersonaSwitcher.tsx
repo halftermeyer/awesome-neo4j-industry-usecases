@@ -36,6 +36,12 @@ export const PersonaSwitcher: React.FC<PersonaSwitcherProps> = ({ graph, onSwitc
     diff && (diff.redactedFieldCount > 0 || diff.prunedNodeCount > 0)
   );
 
+  const personaLabelMap = new Map<string, string>();
+  for (const rp of graph.useCase.rbacPersonas || []) {
+    personaLabelMap.set(rp.neo4jRole, rp.label);
+    personaLabelMap.set(rp.id, rp.label);
+  }
+
   return (
     <div className="persona-bar">
       <div className="segmented" role="group" aria-label="Switch live Neo4j RBAC Persona">
@@ -45,7 +51,7 @@ export const PersonaSwitcher: React.FC<PersonaSwitcherProps> = ({ graph, onSwitc
             className={active === key ? "active" : ""}
             onClick={() => onSwitchPersona(key)}
           >
-            {PERSONA_LABELS[key] || key}
+            {personaLabelMap.get(key) || PERSONA_LABELS[key] || key}
           </button>
         ))}
       </div>

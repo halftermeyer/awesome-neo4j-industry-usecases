@@ -6,7 +6,7 @@
     "industry": "life-sciences",
     "subDomain": "Competitive Intelligence",
     "database": "lifesci_rd",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -52,454 +52,519 @@
       "joinCount": 6,
       "estimatedSqlMs": 4300,
       "sqlQuery": "SELECT co.name, d.name, dis.name FROM companies co\nJOIN drugs d ON d.company_id = co.id JOIN drug_targets dt ON dt.drug_id = d.id\nJOIN proteins pr ON pr.id = dt.protein_id JOIN genes g ON g.protein_id = pr.id\nJOIN gene_disease gd ON gd.gene_id = g.id JOIN diseases dis ON dis.id = gd.disease_id;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "bd_strategy_vp",
+        "label": "BD Strategy VP (Full)",
+        "neo4jRole": "bd_strategy_vp",
+        "summary": "Full M&A deal budgets and rival Phase III target overlap visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bd_strategy_vp;"
+      },
+      {
+        "id": "external_partner",
+        "label": "External Partner (PBAC Pruned)",
+        "neo4jRole": "external_partner",
+        "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_partner;\nDENY READ {dealBudgetUsdM} ON GRAPH lifesci_rd NODES Company TO external_partner;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role external_partner"
+      }
+    ]
   },
-  "rootId": "pipeline-intelligence_root",
+  "rootId": "pi_co1",
   "nodes": [
     {
-      "id": "pipeline-intelligence_root",
+      "id": "pi_co1",
       "label": "Company",
-      "title": "Pipeline Intelligence Hub",
+      "title": "Helios BioPharma (Sponsor)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.62,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hq": "Basel",
+        "marketCapBn": 148,
+        "dealBudgetUsdM": 950
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "pi_co2",
+      "label": "Company",
+      "title": "Apex Oncology Inc.",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 1,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hq": "Boston",
+        "marketCapBn": 42,
+        "dealBudgetUsdM": 420
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "pi_co3",
+      "label": "Company",
+      "title": "Veridian Therapeutics",
+      "role": "alert",
+      "risk": 0.84,
+      "community": 1,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "hq": "Zurich",
+        "marketCapBn": 19,
+        "dealBudgetUsdM": 180
+      },
+      "hop": 4,
+      "x": 636.0,
+      "y": 551.1,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "pi_d1",
+      "label": "Drug",
+      "title": "HLX-402 (Bispecific mAb)",
+      "role": "entity",
+      "risk": 0.74,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "modality": "Bispecific Antibody",
+        "route": "IV"
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_d2",
+      "label": "Drug",
+      "title": "APX-910 (Small Molecule)",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "modality": "Kinase Inhibitor",
+        "route": "Oral"
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_d3",
+      "label": "Drug",
+      "title": "VRD-118 (ADC)",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 1,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "modality": "Antibody-Drug Conjugate",
+        "route": "IV"
+      },
+      "hop": 3,
+      "x": 655.0,
+      "y": 510.8,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_ct1",
+      "label": "ClinicalTrial",
+      "title": "NCT06142810 (KEY-NSCLC)",
+      "role": "entity",
+      "risk": 0.71,
+      "community": 0,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "enrollment": 640,
+        "completion": "2027-Q2"
+      },
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_ct2",
+      "label": "ClinicalTrial",
+      "title": "NCT06299104 (APEX-LUNG)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 1,
+      "centrality": 0.87,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "enrollment": 520,
+        "completion": "2026-Q4"
+      },
+      "hop": 4,
+      "x": 198.2,
+      "y": 459.4,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_ct3",
+      "label": "ClinicalTrial",
+      "title": "NCT06311088 (VRD-SOLID)",
+      "role": "entity",
+      "risk": 0.78,
+      "community": 1,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "enrollment": 310,
+        "completion": "2027-Q1"
+      },
+      "hop": 4,
+      "x": 283.6,
+      "y": 195.0,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_ph3",
+      "label": "Phase",
+      "title": "Phase III Pivotal",
+      "role": "alert",
+      "risk": 0.85,
+      "community": 1,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "successProbPct": 58
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_ph2",
+      "label": "Phase",
+      "title": "Phase II Expansion",
+      "role": "entity",
+      "risk": 0.52,
+      "community": 0,
+      "centrality": 0.62,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "successProbPct": 31
+      },
+      "hop": 3,
+      "x": 230.0,
+      "y": 401.2,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_pr1",
+      "label": "Protein",
+      "title": "EGFR (L858R / T790M)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "P00533",
+        "druggability": 0.96
+      },
+      "hop": 2,
+      "x": 375.5,
+      "y": 435.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_gn1",
+      "label": "Gene",
+      "title": "EGFR (Chr 7p11.2)",
+      "role": "entity",
+      "risk": 0.82,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hgnc": "HGNC:3236",
+        "mutationFreqPct": 32.4
+      },
+      "hop": 3,
+      "x": 465.0,
+      "y": 169.2,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_dis1",
+      "label": "Disease",
+      "title": "Non-Small Cell Lung Cancer",
+      "role": "alert",
+      "risk": 0.9,
       "community": 0,
       "centrality": 0.92,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "pipeline-intelligence",
-        "database": "lifesci_rd",
-        "subDomain": "Competitive Intelligence",
-        "pillars": "V, E, M",
-        "kpi": "4 trials Shared Target Overlap"
+        "icd10": "C34.9",
+        "marketSizeUsdBn": 34.2
       },
-      "hop": 0,
-      "x": 560.0,
-      "y": 340.0
-    },
-    {
-      "id": "pipeline-intelligence_n1",
-      "label": "Drug",
-      "title": "Drug #01",
-      "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.31,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 797.8,
-      "y": 390.0
-    },
-    {
-      "id": "pipeline-intelligence_n2",
-      "label": "ClinicalTrial",
-      "title": "ClinicalTrial #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 482.4,
-      "y": 463.1
-    },
-    {
-      "id": "pipeline-intelligence_n3",
-      "label": "Phase",
-      "title": "Phase #03",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 0,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.43,
-        "status": "Elevated Risk"
-      },
-      "hop": 1,
-      "x": 322.2,
-      "y": 290.0
-    },
-    {
-      "id": "pipeline-intelligence_n4",
-      "label": "Protein",
-      "title": "Protein #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 637.6,
-      "y": 216.9
-    },
-    {
-      "id": "pipeline-intelligence_n5",
-      "label": "Gene",
-      "title": "Gene #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 825.8,
-      "y": 488.6
-    },
-    {
-      "id": "pipeline-intelligence_n6",
-      "label": "Disease",
-      "title": "Disease #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 414.3,
-      "y": 512.0
-    },
-    {
-      "id": "pipeline-intelligence_n7",
-      "label": "Company",
-      "title": "Company #07",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 193.7,
-      "y": 310.0
-    },
-    {
-      "id": "pipeline-intelligence_n8",
-      "label": "Drug",
-      "title": "Drug #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 502.8,
-      "y": 151.4
-    },
-    {
-      "id": "pipeline-intelligence_n9",
-      "label": "ClinicalTrial",
-      "title": "ClinicalTrial #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 886.8,
-      "y": 239.9
-    },
-    {
-      "id": "pipeline-intelligence_n10",
-      "label": "Phase",
-      "title": "Phase #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.85,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 741.3,
-      "y": 600.9
-    },
-    {
-      "id": "pipeline-intelligence_n11",
-      "label": "Protein",
-      "title": "Protein #11",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.91,
-        "status": "Elevated Risk"
-      },
-      "hop": 3,
-      "x": 128.2,
-      "y": 304.3
-    },
-    {
-      "id": "pipeline-intelligence_n12",
-      "label": "Gene",
-      "title": "Gene #12",
-      "role": "entity",
-      "risk": 0.57,
-      "community": 0,
-      "centrality": 0.36,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Competitive Intelligence",
-        "score": 0.25,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 860.6,
-      "y": 118.9
+      "hop": 4,
+      "x": 731.2,
+      "y": 120.6,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "pipeline-intelligence_e0",
-      "source": "pipeline-intelligence_root",
-      "target": "pipeline-intelligence_n1",
+      "id": "pi1",
+      "source": "pi_co1",
+      "target": "pi_d1",
       "type": "IN_PIPELINE",
-      "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "pipeline-intelligence_e1",
-      "source": "pipeline-intelligence_root",
-      "target": "pipeline-intelligence_n2",
-      "type": "INVESTIGATED_IN",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "pipeline-intelligence_e2",
-      "source": "pipeline-intelligence_root",
-      "target": "pipeline-intelligence_n3",
-      "type": "HAS_PHASE",
-      "properties": {
-        "hopOrder": 3
-      },
+      "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "pipeline-intelligence_e3",
-      "source": "pipeline-intelligence_root",
-      "target": "pipeline-intelligence_n4",
+      "id": "pi2",
+      "source": "pi_d1",
+      "target": "pi_pr1",
       "type": "TARGETS",
       "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "pipeline-intelligence_e4",
-      "source": "pipeline-intelligence_n1",
-      "target": "pipeline-intelligence_n5",
-      "type": "CODES_FOR",
-      "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "pipeline-intelligence_e5",
-      "source": "pipeline-intelligence_n2",
-      "target": "pipeline-intelligence_n6",
-      "type": "ASSOCIATED_WITH",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "pipeline-intelligence_e6",
-      "source": "pipeline-intelligence_n3",
-      "target": "pipeline-intelligence_n7",
-      "type": "IN_PIPELINE",
-      "properties": {
-        "hopOrder": 7
+        "ic50Nm": 1.4
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "pipeline-intelligence_e7",
-      "source": "pipeline-intelligence_n4",
-      "target": "pipeline-intelligence_n8",
-      "type": "INVESTIGATED_IN",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "pipeline-intelligence_e8",
-      "source": "pipeline-intelligence_n2",
-      "target": "pipeline-intelligence_n9",
-      "type": "HAS_PHASE",
-      "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "pipeline-intelligence_e9",
-      "source": "pipeline-intelligence_n5",
-      "target": "pipeline-intelligence_n10",
+      "id": "pi3",
+      "source": "pi_d2",
+      "target": "pi_pr1",
       "type": "TARGETS",
       "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "pipeline-intelligence_e10",
-      "source": "pipeline-intelligence_n7",
-      "target": "pipeline-intelligence_n11",
-      "type": "CODES_FOR",
-      "properties": {
-        "hopOrder": 11
+        "ic50Nm": 0.9
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "pipeline-intelligence_e11",
-      "source": "pipeline-intelligence_n8",
-      "target": "pipeline-intelligence_n12",
+      "id": "pi4",
+      "source": "pi_co2",
+      "target": "pi_d2",
+      "type": "IN_PIPELINE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi5",
+      "source": "pi_gn1",
+      "target": "pi_pr1",
+      "type": "CODES_FOR",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi6",
+      "source": "pi_gn1",
+      "target": "pi_dis1",
       "type": "ASSOCIATED_WITH",
       "properties": {
-        "hopOrder": 12
+        "gwasScore": 0.94
       },
-      "onCriticalPath": false,
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "pipeline-intelligence_e12",
-      "source": "pipeline-intelligence_n6",
-      "target": "pipeline-intelligence_n7",
+      "id": "pi7",
+      "source": "pi_co3",
+      "target": "pi_d3",
       "type": "IN_PIPELINE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi8",
+      "source": "pi_d3",
+      "target": "pi_pr1",
+      "type": "TARGETS",
       "properties": {
-        "hopOrder": 13
+        "ic50Nm": 2.1
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "pipeline-intelligence_e13",
-      "source": "pipeline-intelligence_n9",
-      "target": "pipeline-intelligence_n11",
+      "id": "pi9",
+      "source": "pi_d1",
+      "target": "pi_ct1",
       "type": "INVESTIGATED_IN",
-      "properties": {
-        "hopOrder": 14
-      },
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi10",
+      "source": "pi_d2",
+      "target": "pi_ct2",
+      "type": "INVESTIGATED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi11",
+      "source": "pi_d3",
+      "target": "pi_ct3",
+      "type": "INVESTIGATED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi12",
+      "source": "pi_ct1",
+      "target": "pi_ph2",
+      "type": "HAS_PHASE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi13",
+      "source": "pi_ct2",
+      "target": "pi_ph3",
+      "type": "HAS_PHASE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi14",
+      "source": "pi_ct3",
+      "target": "pi_ph3",
+      "type": "HAS_PHASE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi15",
+      "source": "pi_ct2",
+      "target": "pi_dis1",
+      "type": "ASSOCIATED_WITH",
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "pipeline-intelligence_root",
-    "pipeline-intelligence_n3",
-    "pipeline-intelligence_n7",
-    "pipeline-intelligence_n11"
+    "pi_co1",
+    "pi_d1",
+    "pi_pr1",
+    "pi_d2",
+    "pi_co2"
   ],
-  "explainabilitySummary": "Multi-hop traversal connects Company -> Drug -> Protein <- Gene -> Disease to expose crowded vs. white-space clinical targets in seconds.",
+  "explainabilitySummary": "4-hop target-overlap traversal reveals 2 rival Phase III assets (APX-910 & VRD-118) converging on EGFR 6 months ahead of Helios BioPharma's HLX-402 readout.",
   "telemetry": {
-    "dbHits": 157,
-    "rows": 13,
-    "elapsedMs": 4.8,
-    "sqlJoins": 6,
-    "sqlMs": 4300,
-    "sqlDbHits": 1462000
+    "dbHits": 124,
+    "rows": 14,
+    "elapsedMs": 3.4,
+    "sqlJoins": 7,
+    "sqlMs": 3180,
+    "sqlDbHits": 870000
   },
   "personas": {
-    "default_reader": {
+    "bd_strategy_vp": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `lifesci_rd` (0 DB writes)."
+      "summary": "Full M&A deal budgets and rival Phase III target overlap visible."
+    },
+    "external_partner": {
+      "redactedProperties": {
+        "Company": [
+          "dealBudgetUsdM"
+        ]
+      },
+      "prunedNodeIds": [
+        "pi_d3",
+        "pi_ct3"
+      ],
+      "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Protein #11)",
-    "description": "Preview impact propagation across the Pipeline Intelligence graph without mutating AuraDB.",
+    "title": "Pivot HLX-402 to Co-Target EGFR + MET Resistance Cohort",
+    "description": "Evaluate differentiating HLX-402 away from crowded Phase III EGFR monotherapy (0 DB writes).",
     "affectedNodeIds": [
-      "pipeline-intelligence_n3",
-      "pipeline-intelligence_n7",
-      "pipeline-intelligence_n11"
+      "pi_d1",
+      "pi_ct1",
+      "pi_pr1",
+      "pi_dis1"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "4 crowded rival trials bypassed; 18-month first-in-class window opened"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "algorithm": "Node Similarity + PageRank (AGA .stream())",
     "highlightMetric": "centrality",
     "topFindings": [
-      "Protein #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `lifesci_rd`"
+      "Protein EGFR (P00533) carries highest target contention across 3 competing Phase II/III trials",
+      "Apex Oncology's NCT06299104 leads enrollment velocity by 2 quarters"
     ]
   }
 }

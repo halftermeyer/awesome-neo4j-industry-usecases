@@ -6,7 +6,7 @@
     "industry": "manufacturing",
     "subDomain": "Product Design & Engineering",
     "database": "manufacturing",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -47,454 +47,453 @@
       "joinCount": 7,
       "estimatedSqlMs": 7400,
       "sqlQuery": "WITH RECURSIVE req_chain AS (...) SELECT * FROM customer_requests cr\nJOIN req_chain rc ON ... JOIN designs d ON ... JOIN test_cases tc ON ...;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "chief_safety_eng",
+        "label": "Chief Safety Eng (Full)",
+        "neo4jRole": "chief_safety_eng",
+        "summary": "Full OEM contract penalties and ASIL-D HIL audit trail visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO chief_safety_eng;"
+      },
+      {
+        "id": "tuv_auditor",
+        "label": "T\u00dcV Auditor (Commercial Masked)",
+        "neo4jRole": "tuv_auditor",
+        "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tuv_auditor;\nDENY READ {contractPenaltyUsdK} ON GRAPH manufacturing NODES CustomerRequest TO tuv_auditor;"
+      }
+    ]
   },
-  "rootId": "engineering-traceability_root",
+  "rootId": "et_cr1",
   "nodes": [
     {
-      "id": "engineering-traceability_root",
+      "id": "et_cr1",
       "label": "CustomerRequest",
-      "title": "Engineering Traceability Hub",
+      "title": "CR-402: ISO-26262 ASIL-D Braking",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.88,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.93,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "engineering-traceability",
-        "database": "manufacturing",
-        "subDomain": "Product Design & Engineering",
-        "pillars": "V, E, M",
-        "kpi": "100% Audit Coverage Verified"
+        "oem": "EuroAuto OEM",
+        "contractPenaltyUsdK": 750
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     },
     {
-      "id": "engineering-traceability_n1",
-      "label": "Requirement",
-      "title": "Requirement #01",
+      "id": "et_cr2",
+      "label": "CustomerRequest",
+      "title": "CR-409: Cold-Weather Regen -30C",
       "role": "entity",
-      "risk": 0.25,
+      "risk": 0.64,
       "community": 1,
-      "centrality": 0.33,
+      "centrality": 0.71,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.31,
+        "oem": "Nordic Fleet",
+        "contractPenaltyUsdK": 320
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_req1",
+      "label": "Requirement",
+      "title": "REQ-SYS-101: <12ms Fail-Safe Cutout",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "asil": "ASIL-D",
         "status": "Verified"
       },
       "hop": 1,
-      "x": 717.2,
-      "y": 225.4
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     },
     {
-      "id": "engineering-traceability_n2",
-      "label": "Design",
-      "title": "Design #02",
+      "id": "et_req2",
+      "label": "Requirement",
+      "title": "REQ-SW-204: Redundant CAN-FD Watchdog",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "asil": "ASIL-D",
+        "status": "At Risk"
+      },
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_req3",
+      "label": "Requirement",
+      "title": "REQ-HW-308: Dual-Channel Gate Driver",
       "role": "entity",
-      "risk": 0.32,
-      "community": 2,
+      "risk": 0.79,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "asil": "ASIL-D",
+        "status": "Verified"
+      },
+      "hop": 2,
+      "x": 375.5,
+      "y": 435.5,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_req4",
+      "label": "Requirement",
+      "title": "REQ-TH-112: Thermal Derate Curve",
+      "role": "entity",
+      "risk": 0.41,
+      "community": 1,
+      "centrality": 0.52,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "asil": "ASIL-B",
+        "status": "Verified"
+      },
+      "hop": 5,
+      "x": 339.8,
+      "y": 557.5,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_des1",
+      "label": "Design",
+      "title": "DES-ECU-88: Lockstep MCU Firmware v3.1",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "owner": "Safety Firmware",
+        "rev": "3.1-RC2"
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_des2",
+      "label": "Design",
+      "title": "DES-PCB-14: Isolated Gate Board Rev-C",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 0,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "owner": "HW Power Team",
+        "rev": "Rev-C"
+      },
+      "hop": 3,
+      "x": 494.4,
+      "y": 515.3,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_des3",
+      "label": "Design",
+      "title": "DES-CAL-09: Low-Temp Regen Map",
+      "role": "entity",
+      "risk": 0.35,
+      "community": 1,
+      "centrality": 0.46,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "owner": "Controls Team",
+        "rev": "2.4"
+      },
+      "hop": 5,
+      "x": 139.8,
+      "y": 198.1,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_tc1",
+      "label": "TestCase",
+      "title": "TC-HIL-901: Watchdog Fault Injection",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "result": "FAILED (14.8ms > 12ms)",
+        "coveragePct": 98
+      },
+      "hop": 3,
+      "x": 303.2,
+      "y": 205.6,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_tc2",
+      "label": "TestCase",
+      "title": "TC-HIL-902: Dual Gate Short-Circuit",
+      "role": "entity",
+      "risk": 0.18,
+      "community": 0,
+      "centrality": 0.54,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "result": "PASSED (8.1ms)",
+        "coveragePct": 100
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "et_tc3",
+      "label": "TestCase",
+      "title": "TC-CLIM-404: -30C Chamber Dyno",
+      "role": "entity",
+      "risk": 0.12,
+      "community": 1,
       "centrality": 0.38,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.37,
-        "status": "Verified"
+        "result": "PASSED",
+        "coveragePct": 100
       },
-      "hop": 1,
-      "x": 737.8,
-      "y": 421.4
-    },
-    {
-      "id": "engineering-traceability_n3",
-      "label": "TestCase",
-      "title": "TestCase #03",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 0,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.43,
-        "status": "Elevated Risk"
-      },
-      "hop": 1,
-      "x": 402.8,
-      "y": 454.6
-    },
-    {
-      "id": "engineering-traceability_n4",
-      "label": "CustomerRequest",
-      "title": "CustomerRequest #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 382.2,
-      "y": 258.6
-    },
-    {
-      "id": "engineering-traceability_n5",
-      "label": "Requirement",
-      "title": "Requirement #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 888.0,
-      "y": 241.2
-    },
-    {
-      "id": "engineering-traceability_n6",
-      "label": "Design",
-      "title": "Design #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 796.7,
-      "y": 474.1
-    },
-    {
-      "id": "engineering-traceability_n7",
-      "label": "TestCase",
-      "title": "TestCase #07",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 395.2,
-      "y": 531.3
-    },
-    {
-      "id": "engineering-traceability_n8",
-      "label": "CustomerRequest",
-      "title": "CustomerRequest #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 232.1,
-      "y": 311.9
-    },
-    {
-      "id": "engineering-traceability_n9",
-      "label": "Requirement",
-      "title": "Requirement #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 498.6,
-      "y": 129.3
-    },
-    {
-      "id": "engineering-traceability_n10",
-      "label": "Design",
-      "title": "Design #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.85,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 1045.9,
-      "y": 322.9
-    },
-    {
-      "id": "engineering-traceability_n11",
-      "label": "TestCase",
-      "title": "TestCase #11",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.91,
-        "status": "Elevated Risk"
-      },
-      "hop": 3,
-      "x": 365.2,
-      "y": 565.4
-    },
-    {
-      "id": "engineering-traceability_n12",
-      "label": "CustomerRequest",
-      "title": "CustomerRequest #12",
-      "role": "entity",
-      "risk": 0.57,
-      "community": 0,
-      "centrality": 0.36,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Product Design & Engineering",
-        "score": 0.25,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 291.5,
-      "y": 105.5
+      "hop": 5,
+      "x": 780.2,
+      "y": 122.5,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "engineering-traceability_e0",
-      "source": "engineering-traceability_root",
-      "target": "engineering-traceability_n1",
+      "id": "et1",
+      "source": "et_req1",
+      "target": "et_cr1",
       "type": "SATISFIES",
-      "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
+      "properties": {},
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "engineering-traceability_e1",
-      "source": "engineering-traceability_root",
-      "target": "engineering-traceability_n2",
+      "id": "et2",
+      "source": "et_req2",
+      "target": "et_req1",
       "type": "DEPENDS_ON",
       "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "engineering-traceability_e2",
-      "source": "engineering-traceability_root",
-      "target": "engineering-traceability_n3",
-      "type": "IMPLEMENTED_BY",
-      "properties": {
-        "hopOrder": 3
+        "criticality": "ASIL-D"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "engineering-traceability_e3",
-      "source": "engineering-traceability_root",
-      "target": "engineering-traceability_n4",
-      "type": "TESTED_BY",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "engineering-traceability_e4",
-      "source": "engineering-traceability_n1",
-      "target": "engineering-traceability_n5",
-      "type": "SATISFIES",
-      "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "engineering-traceability_e5",
-      "source": "engineering-traceability_n2",
-      "target": "engineering-traceability_n6",
+      "id": "et3",
+      "source": "et_req3",
+      "target": "et_req1",
       "type": "DEPENDS_ON",
       "properties": {
-        "hopOrder": 6
+        "criticality": "ASIL-D"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "engineering-traceability_e6",
-      "source": "engineering-traceability_n3",
-      "target": "engineering-traceability_n7",
+      "id": "et4",
+      "source": "et_req2",
+      "target": "et_des1",
       "type": "IMPLEMENTED_BY",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "et5",
+      "source": "et_req3",
+      "target": "et_des2",
+      "type": "IMPLEMENTED_BY",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "et6",
+      "source": "et_des1",
+      "target": "et_tc1",
+      "type": "TESTED_BY",
       "properties": {
-        "hopOrder": 7
+        "runId": "HIL-2026-0214"
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "engineering-traceability_e7",
-      "source": "engineering-traceability_n4",
-      "target": "engineering-traceability_n8",
+      "id": "et7",
+      "source": "et_des2",
+      "target": "et_tc2",
       "type": "TESTED_BY",
       "properties": {
-        "hopOrder": 8
+        "runId": "HIL-2026-0214"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "engineering-traceability_e8",
-      "source": "engineering-traceability_n2",
-      "target": "engineering-traceability_n9",
+      "id": "et8",
+      "source": "et_req4",
+      "target": "et_cr2",
       "type": "SATISFIES",
-      "properties": {
-        "hopOrder": 9
-      },
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "engineering-traceability_e9",
-      "source": "engineering-traceability_n5",
-      "target": "engineering-traceability_n10",
-      "type": "DEPENDS_ON",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "engineering-traceability_e10",
-      "source": "engineering-traceability_n7",
-      "target": "engineering-traceability_n11",
+      "id": "et9",
+      "source": "et_req4",
+      "target": "et_des3",
       "type": "IMPLEMENTED_BY",
-      "properties": {
-        "hopOrder": 11
-      },
-      "onCriticalPath": true,
+      "properties": {},
+      "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "engineering-traceability_e11",
-      "source": "engineering-traceability_n8",
-      "target": "engineering-traceability_n12",
+      "id": "et10",
+      "source": "et_des3",
+      "target": "et_tc3",
       "type": "TESTED_BY",
       "properties": {
-        "hopOrder": 12
+        "runId": "CLIM-2026-0210"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "engineering-traceability_e12",
-      "source": "engineering-traceability_n6",
-      "target": "engineering-traceability_n7",
-      "type": "SATISFIES",
-      "properties": {
-        "hopOrder": 13
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "engineering-traceability_e13",
-      "source": "engineering-traceability_n9",
-      "target": "engineering-traceability_n11",
+      "id": "et11",
+      "source": "et_des1",
+      "target": "et_des2",
       "type": "DEPENDS_ON",
       "properties": {
-        "hopOrder": 14
+        "interface": "SPI-Safe"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "et12",
+      "source": "et_req2",
+      "target": "et_tc1",
+      "type": "TESTED_BY",
+      "properties": {
+        "directAudit": true
       },
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "engineering-traceability_root",
-    "engineering-traceability_n3",
-    "engineering-traceability_n7",
-    "engineering-traceability_n11"
+    "et_cr1",
+    "et_req1",
+    "et_req2",
+    "et_des1",
+    "et_tc1"
   ],
-  "explainabilitySummary": "Multi-hop traversal illuminates every affected requirement, design spec, and missing test case across a 20-hop dependency chain in 2 ms.",
+  "explainabilitySummary": "End-to-end V-model traceability links failed HIL fault-injection test TC-HIL-901 (14.8ms > 12ms) backward through Firmware v3.1 and REQ-SW-204 straight to ISO-26262 ASIL-D sign-off CR-402.",
   "telemetry": {
-    "dbHits": 166,
-    "rows": 13,
-    "elapsedMs": 6.6,
-    "sqlJoins": 7,
-    "sqlMs": 7400,
-    "sqlDbHits": 2516000
+    "dbHits": 91,
+    "rows": 12,
+    "elapsedMs": 2.2,
+    "sqlJoins": 6,
+    "sqlMs": 2190,
+    "sqlDbHits": 590000
   },
   "personas": {
-    "default_reader": {
+    "chief_safety_eng": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `manufacturing` (0 DB writes)."
+      "summary": "Full OEM contract penalties and ASIL-D HIL audit trail visible."
+    },
+    "tuv_auditor": {
+      "redactedProperties": {
+        "CustomerRequest": [
+          "contractPenaltyUsdK"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (TestCase #11)",
-    "description": "Preview impact propagation across the Engineering Traceability graph without mutating AuraDB.",
+    "title": "Patch Firmware v3.1-RC3 Watchdog ISR (-4.1ms Latency)",
+    "description": "Verify ASIL-D sign-off chain turns green once TC-HIL-901 drops to 10.7ms (<12ms spec).",
     "affectedNodeIds": [
-      "engineering-traceability_n3",
-      "engineering-traceability_n7",
-      "engineering-traceability_n11"
+      "et_des1",
+      "et_tc1",
+      "et_req2",
+      "et_req1",
+      "et_cr1"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "100% ISO-26262 audit coverage verified; $750K OEM delay penalty avoided"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
-    "highlightMetric": "centrality",
+    "algorithm": "Upstream/Downstream Impact Analysis (AGA .stream())",
+    "highlightMetric": "risk",
     "topFindings": [
-      "TestCase #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `manufacturing`"
+      "Single HIL failure TC-HIL-901 blocks ASIL-D customer milestone CR-402",
+      "100% of requirements have verified links to both Design artifacts and TestCases (0 orphans)"
     ]
   }
 }

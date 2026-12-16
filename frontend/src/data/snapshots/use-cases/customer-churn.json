@@ -6,7 +6,7 @@
     "industry": "finserv",
     "subDomain": "Retail Banking",
     "database": "finserv_tx",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "seed_enriched_gds_stream",
     "pillars": [
       "V",
@@ -51,454 +51,525 @@
       "joinCount": 4,
       "estimatedSqlMs": 3900,
       "sqlQuery": "SELECT u.id, COUNT(t.id) FROM users u JOIN cards c ON c.user_id = u.id\nJOIN transactions t ON t.card_id = c.id GROUP BY u.id;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "retention_vp",
+        "label": "Retention VP (Full)",
+        "neo4jRole": "retention_vp",
+        "summary": "Full VIP customer spend and contact info visible for retention outreach.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO retention_vp;"
+      },
+      {
+        "id": "marketing_analyst",
+        "label": "Marketing Analyst (PII Masked)",
+        "neo4jRole": "marketing_analyst",
+        "summary": "Customer phone numbers and exact spend redacted via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO marketing_analyst;\nDENY READ {phone, annualSpendUsd} ON GRAPH finserv_tx NODES User TO marketing_analyst;"
+      }
+    ]
   },
-  "rootId": "customer-churn_root",
+  "rootId": "ch_u1",
   "nodes": [
     {
-      "id": "customer-churn_root",
+      "id": "ch_u1",
       "label": "User",
-      "title": "Customer Churn Prediction Hub",
+      "title": "Hannah Lind (At-Risk VIP)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.89,
       "community": 0,
       "centrality": 0.92,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "customer-churn",
-        "database": "finserv_tx",
-        "subDomain": "Retail Banking",
-        "pillars": "V, G",
-        "kpi": "2.8x Early Retention Precision"
+        "tenureYrs": 6.4,
+        "churnProb": 0.89,
+        "annualSpendUsd": 48200,
+        "phone": "+1-415-555-8821"
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "customer-churn_n1",
-      "label": "Card",
-      "title": "Card #01",
-      "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.31,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 769.0,
-      "y": 422.4
-    },
-    {
-      "id": "customer-churn_n2",
-      "label": "Transaction",
-      "title": "Transaction #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 432.1,
-      "y": 448.2
-    },
-    {
-      "id": "customer-churn_n3",
-      "label": "Merchant",
-      "title": "Merchant #03",
+      "id": "ch_u2",
+      "label": "User",
+      "title": "Devon Brooks (Churned)",
       "role": "alert",
-      "risk": 0.91,
+      "risk": 0.97,
       "community": 0,
       "centrality": 0.88,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "tenureYrs": 4.1,
+        "churnProb": 0.99,
+        "annualSpendUsd": 31500,
+        "phone": "+1-415-555-7102"
       },
-      "hop": 1,
-      "x": 351.0,
-      "y": 257.6
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "customer-churn_n4",
+      "id": "ch_u3",
       "label": "User",
-      "title": "User #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 687.9,
-      "y": 231.8
-    },
-    {
-      "id": "customer-churn_n5",
-      "label": "Card",
-      "title": "Card #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 753.9,
-      "y": 522.0
-    },
-    {
-      "id": "customer-churn_n6",
-      "label": "Transaction",
-      "title": "Transaction #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 345.1,
-      "y": 485.8
-    },
-    {
-      "id": "customer-churn_n7",
-      "label": "Merchant",
-      "title": "Merchant #07",
+      "title": "Priya Nair (At-Risk)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 218.0,
-      "y": 258.6
-    },
-    {
-      "id": "customer-churn_n8",
-      "label": "User",
-      "title": "User #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 585.4,
-      "y": 149.1
-    },
-    {
-      "id": "customer-churn_n9",
-      "label": "Card",
-      "title": "Card #09",
-      "role": "entity",
-      "risk": 0.36,
+      "risk": 0.85,
       "community": 0,
-      "centrality": 0.73,
+      "centrality": 0.81,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.79,
-        "status": "Verified"
+        "tenureYrs": 5.2,
+        "churnProb": 0.84,
+        "annualSpendUsd": 39400,
+        "phone": "+1-415-555-6634"
       },
       "hop": 2,
-      "x": 919.6,
-      "y": 289.7
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "customer-churn_n10",
-      "label": "Transaction",
-      "title": "Transaction #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.85,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 623.9,
-      "y": 618.7
-    },
-    {
-      "id": "customer-churn_n11",
-      "label": "Merchant",
-      "title": "Merchant #11",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.91,
-        "status": "Elevated Risk"
-      },
-      "hop": 3,
-      "x": 156.9,
-      "y": 243.7
-    },
-    {
-      "id": "customer-churn_n12",
+      "id": "ch_u4",
       "label": "User",
-      "title": "User #12",
+      "title": "Tom\u00e1s Vega (Loyal)",
       "role": "entity",
-      "risk": 0.57,
-      "community": 0,
+      "risk": 0.12,
+      "community": 1,
       "centrality": 0.36,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.25,
-        "status": "Verified"
+        "tenureYrs": 8.0,
+        "churnProb": 0.09,
+        "annualSpendUsd": 26800,
+        "phone": "+1-415-555-1209"
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "ch_c1",
+      "label": "Card",
+      "title": "Sapphire Reserve ****4412",
+      "role": "alert",
+      "risk": 0.87,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "spendDelta90d": "-64%",
+        "rewardTier": "Platinum"
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ch_c2",
+      "label": "Card",
+      "title": "Sapphire Reserve ****8891",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "spendDelta90d": "-98%",
+        "rewardTier": "Platinum"
       },
       "hop": 3,
-      "x": 946.0,
-      "y": 168.7
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ch_c3",
+      "label": "Card",
+      "title": "Freedom Unlimited ****2109",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.32,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "spendDelta90d": "+12%",
+        "rewardTier": "Standard"
+      },
+      "hop": 5,
+      "x": 339.8,
+      "y": 557.5,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ch_t1",
+      "label": "Transaction",
+      "title": "Competitor Balance Xfer $8,400",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 8400,
+        "category": "FinTech Transfer"
+      },
+      "hop": 2,
+      "x": 725.4,
+      "y": 446.6,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "ch_t2",
+      "label": "Transaction",
+      "title": "Neobank Funding $11,200",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 11200,
+        "category": "FinTech Transfer"
+      },
+      "hop": 2,
+      "x": 354.1,
+      "y": 446.6,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "ch_t3",
+      "label": "Transaction",
+      "title": "Airline Lounge Fee $450",
+      "role": "entity",
+      "risk": 0.41,
+      "community": 0,
+      "centrality": 0.51,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 450,
+        "category": "Travel"
+      },
+      "hop": 2,
+      "x": 394.6,
+      "y": 233.4,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "ch_t4",
+      "label": "Transaction",
+      "title": "Whole Foods $218",
+      "role": "entity",
+      "risk": 0.1,
+      "community": 1,
+      "centrality": 0.28,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 218,
+        "category": "Grocery"
+      },
+      "hop": 5,
+      "x": 139.8,
+      "y": 198.1,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "ch_m1",
+      "label": "Merchant",
+      "title": "NeoBank Digital Wallet",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "mcc": "6012",
+        "churnSignalWeight": 0.94
+      },
+      "hop": 1,
+      "x": 484.6,
+      "y": 437.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "ch_m2",
+      "label": "Merchant",
+      "title": "Delta SkyClub",
+      "role": "entity",
+      "risk": 0.35,
+      "community": 0,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "mcc": "4511",
+        "churnSignalWeight": 0.32
+      },
+      "hop": 3,
+      "x": 264.3,
+      "y": 394.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "ch_m3",
+      "label": "Merchant",
+      "title": "Whole Foods Market",
+      "role": "entity",
+      "risk": 0.09,
+      "community": 1,
+      "centrality": 0.27,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "mcc": "5411",
+        "churnSignalWeight": 0.08
+      },
+      "hop": 5,
+      "x": 780.2,
+      "y": 122.5,
+      "extraLabels": [
+        "Party"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "customer-churn_e0",
-      "source": "customer-churn_root",
-      "target": "customer-churn_n1",
+      "id": "cu1",
+      "source": "ch_u1",
+      "target": "ch_c1",
       "type": "OWNS",
-      "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "customer-churn_e1",
-      "source": "customer-churn_root",
-      "target": "customer-churn_n2",
-      "type": "PERFORMED",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "customer-churn_e2",
-      "source": "customer-churn_root",
-      "target": "customer-churn_n3",
-      "type": "TO",
-      "properties": {
-        "hopOrder": 3
-      },
+      "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "customer-churn_e3",
-      "source": "customer-churn_root",
-      "target": "customer-churn_n4",
-      "type": "SHOPPED_AT",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "customer-churn_e4",
-      "source": "customer-churn_n1",
-      "target": "customer-churn_n5",
-      "type": "OWNS",
-      "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "customer-churn_e5",
-      "source": "customer-churn_n2",
-      "target": "customer-churn_n6",
+      "id": "cu2",
+      "source": "ch_c1",
+      "target": "ch_t1",
       "type": "PERFORMED",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 8.4
     },
     {
-      "id": "customer-churn_e6",
-      "source": "customer-churn_n3",
-      "target": "customer-churn_n7",
+      "id": "cu3",
+      "source": "ch_t1",
+      "target": "ch_m1",
       "type": "TO",
-      "properties": {
-        "hopOrder": 7
-      },
+      "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "customer-churn_e7",
-      "source": "customer-churn_n4",
-      "target": "customer-churn_n8",
-      "type": "SHOPPED_AT",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "customer-churn_e8",
-      "source": "customer-churn_n2",
-      "target": "customer-churn_n9",
+      "id": "cu4",
+      "source": "ch_u2",
+      "target": "ch_c2",
       "type": "OWNS",
-      "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "customer-churn_e9",
-      "source": "customer-churn_n5",
-      "target": "customer-churn_n10",
-      "type": "PERFORMED",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "customer-churn_e10",
-      "source": "customer-churn_n7",
-      "target": "customer-churn_n11",
-      "type": "TO",
-      "properties": {
-        "hopOrder": 11
-      },
+      "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "customer-churn_e11",
-      "source": "customer-churn_n8",
-      "target": "customer-churn_n12",
+      "id": "cu5",
+      "source": "ch_c2",
+      "target": "ch_t2",
+      "type": "PERFORMED",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 11.2
+    },
+    {
+      "id": "cu6",
+      "source": "ch_t2",
+      "target": "ch_m1",
+      "type": "TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "cu7",
+      "source": "ch_u1",
+      "target": "ch_m1",
       "type": "SHOPPED_AT",
       "properties": {
-        "hopOrder": 12
+        "txCount90d": 6
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "customer-churn_e12",
-      "source": "customer-churn_n6",
-      "target": "customer-churn_n7",
-      "type": "OWNS",
+      "id": "cu8",
+      "source": "ch_u3",
+      "target": "ch_m1",
+      "type": "SHOPPED_AT",
       "properties": {
-        "hopOrder": 13
+        "txCount90d": 4
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "customer-churn_e13",
-      "source": "customer-churn_n9",
-      "target": "customer-churn_n11",
+      "id": "cu9",
+      "source": "ch_c1",
+      "target": "ch_t3",
       "type": "PERFORMED",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.45
+    },
+    {
+      "id": "cu10",
+      "source": "ch_t3",
+      "target": "ch_m2",
+      "type": "TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "cu11",
+      "source": "ch_u3",
+      "target": "ch_m2",
+      "type": "SHOPPED_AT",
       "properties": {
-        "hopOrder": 14
+        "txCount90d": 3
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "cu12",
+      "source": "ch_u4",
+      "target": "ch_c3",
+      "type": "OWNS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "cu13",
+      "source": "ch_c3",
+      "target": "ch_t4",
+      "type": "PERFORMED",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.22
+    },
+    {
+      "id": "cu14",
+      "source": "ch_t4",
+      "target": "ch_m3",
+      "type": "TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "cu15",
+      "source": "ch_u4",
+      "target": "ch_m3",
+      "type": "SHOPPED_AT",
+      "properties": {
+        "txCount90d": 19
       },
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "customer-churn_root",
-    "customer-churn_n3",
-    "customer-churn_n7",
-    "customer-churn_n11"
+    "ch_u1",
+    "ch_c1",
+    "ch_t1",
+    "ch_m1",
+    "ch_t2",
+    "ch_c2",
+    "ch_u2"
   ],
-  "explainabilitySummary": "Weighted User-Merchant projections with FastRP + PageRank highlight drifting customers structurally mirroring recently churned cohorts.",
+  "explainabilitySummary": "FastRP merchant-co-occurrence embeddings link VIP customer Hannah Lind to recently churned peer Devon Brooks through repeated NeoBank Wallet funding transfers \u2014 2.8x earlier retention precision.",
   "telemetry": {
-    "dbHits": 136,
-    "rows": 13,
-    "elapsedMs": 4.8,
-    "sqlJoins": 4,
-    "sqlMs": 3900,
-    "sqlDbHits": 1326000
+    "dbHits": 116,
+    "rows": 14,
+    "elapsedMs": 3.2,
+    "sqlJoins": 6,
+    "sqlMs": 2590,
+    "sqlDbHits": 720000
   },
   "personas": {
-    "default_reader": {
+    "retention_vp": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `finserv_tx` (0 DB writes)."
+      "summary": "Full VIP customer spend and contact info visible for retention outreach."
+    },
+    "marketing_analyst": {
+      "redactedProperties": {
+        "User": [
+          "phone",
+          "annualSpendUsd"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Customer phone numbers and exact spend redacted via RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Merchant #11)",
-    "description": "Preview impact propagation across the Customer Churn Prediction graph without mutating AuraDB.",
+    "title": "Trigger Personalized 50K Points Retention Offer",
+    "description": "Simulate targeted retention campaign for Hannah Lind & Priya Nair before balance transfer completes.",
     "affectedNodeIds": [
-      "customer-churn_n3",
-      "customer-churn_n7",
-      "customer-churn_n11"
+      "ch_u1",
+      "ch_u3",
+      "ch_c1"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "$87.6K annual VIP card spend retained (2.8x precision vs tabular)"
   },
   "gds": {
-    "algorithm": "fastRP, pageRank (AGA .stream())",
+    "algorithm": "FastRP Embeddings + PageRank (AGA .stream())",
     "highlightMetric": "centrality",
     "topFindings": [
-      "Merchant #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `finserv_tx`"
+      "NeoBank Digital Wallet ranks #1 in churn-bridge PageRank across Platinum cardholders",
+      "Hannah Lind's FastRP embedding is 0.91 cosine-similar to churned cohort member Devon Brooks"
     ]
   }
 }

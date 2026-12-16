@@ -53,6 +53,13 @@ export interface UseCaseMeta {
   docUrl: string;
   labels: string[];
   relationships: string[];
+  rbacPersonas?: Array<{
+    id: string;
+    label: string;
+    neo4jRole: string;
+    summary: string;
+    privilegeCypher: string;
+  }>;
   narrative: UseCaseNarrative;
   cypherQuery: string;
   sqlContrast: SqlContrast;
@@ -106,6 +113,7 @@ export interface CatalogPayload {
 export interface GraphNode {
   id: string;
   label: string;
+  extraLabels?: string[];
   title: string;
   role: "root" | "entity" | "alert";
   risk: number;

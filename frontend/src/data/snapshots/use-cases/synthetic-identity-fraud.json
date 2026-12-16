@@ -6,7 +6,7 @@
     "industry": "finserv",
     "subDomain": "Retail Banking",
     "database": "finserv_tx",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "seed_enriched_gds_stream",
     "pillars": [
       "V",
@@ -53,454 +53,474 @@
       "joinCount": 5,
       "estimatedSqlMs": 4100,
       "sqlQuery": "SELECT c1.id, c2.id FROM customer_pii c1\nJOIN customer_pii c2 ON c1.pii_val = c2.pii_val AND c1.customer_id < c2.customer_id;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "fraud_investigator",
+        "label": "Fraud Investigator (Full)",
+        "neo4jRole": "fraud_investigator",
+        "summary": "Full synthetic ring PII and passport anomaly metadata visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fraud_investigator;"
+      },
+      {
+        "id": "credit_underwriter",
+        "label": "Credit Underwriter (PII Masked)",
+        "neo4jRole": "credit_underwriter",
+        "summary": "Raw SSNs masked while preserving graph ring connectivity.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO credit_underwriter;\nDENY READ {ssn} ON GRAPH finserv_tx NODES Customer TO credit_underwriter;\nDENY READ {ocrAnomaly} ON GRAPH finserv_tx NODES Passport TO credit_underwriter;"
+      }
+    ]
   },
-  "rootId": "synthetic-identity-fraud_root",
+  "rootId": "syn_c1",
   "nodes": [
     {
-      "id": "synthetic-identity-fraud_root",
+      "id": "syn_c1",
       "label": "Customer",
-      "title": "Synthetic Identity Fraud Hub",
+      "title": "Jason Holloway (Synth #1)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.95,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.93,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "synthetic-identity-fraud",
-        "database": "finserv_tx",
-        "subDomain": "Retail Banking",
-        "pillars": "V, E, M, G",
-        "kpi": "12 IDs 1 Synthetic Ring"
+        "creditLimitUsd": 28000,
+        "ssn": "XXX-XX-9011",
+        "openedDate": "2025-10-03",
+        "bustOutRisk": "Critical"
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "synthetic-identity-fraud_n1",
-      "label": "Email",
-      "title": "Email #01",
-      "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.31,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 675.0,
-      "y": 470.2
-    },
-    {
-      "id": "synthetic-identity-fraud_n2",
-      "label": "Phone",
-      "title": "Phone #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 357.9,
-      "y": 399.5
-    },
-    {
-      "id": "synthetic-identity-fraud_n3",
-      "label": "Passport",
-      "title": "Passport #03",
+      "id": "syn_c2",
+      "label": "Customer",
+      "title": "Derek Vance (Synth #2)",
       "role": "alert",
-      "risk": 0.91,
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "creditLimitUsd": 34000,
+        "ssn": "XXX-XX-9012",
+        "openedDate": "2025-10-14",
+        "bustOutRisk": "Critical"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "syn_c3",
+      "label": "Customer",
+      "title": "Kevin Brooks (Synth #3)",
+      "role": "alert",
+      "risk": 0.93,
       "community": 0,
       "centrality": 0.88,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "creditLimitUsd": 22500,
+        "ssn": "XXX-XX-9013",
+        "openedDate": "2025-11-02",
+        "bustOutRisk": "Critical"
       },
-      "hop": 1,
-      "x": 445.0,
-      "y": 209.8
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "Party"
+      ]
     },
     {
-      "id": "synthetic-identity-fraud_n4",
+      "id": "syn_c4",
       "label": "Customer",
-      "title": "Customer #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 762.1,
-      "y": 280.5
-    },
-    {
-      "id": "synthetic-identity-fraud_n5",
-      "label": "Email",
-      "title": "Email #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 579.1,
-      "y": 553.4
-    },
-    {
-      "id": "synthetic-identity-fraud_n6",
-      "label": "Phone",
-      "title": "Phone #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 250.4,
-      "y": 408.5
-    },
-    {
-      "id": "synthetic-identity-fraud_n7",
-      "label": "Passport",
-      "title": "Passport #07",
+      "title": "Nadia Alvarez (Synth #4)",
       "role": "alert",
       "risk": 0.91,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "creditLimitUsd": 31000,
+        "ssn": "XXX-XX-9014",
+        "openedDate": "2025-11-19",
+        "bustOutRisk": "High"
+      },
+      "hop": 2,
+      "x": 352.1,
+      "y": 447.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "syn_c5",
+      "label": "Customer",
+      "title": "Rachel Kim (Legitimate)",
+      "role": "entity",
+      "risk": 0.11,
       "community": 1,
-      "centrality": 0.88,
+      "centrality": 0.28,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "creditLimitUsd": 15000,
+        "ssn": "XXX-XX-4410",
+        "openedDate": "2021-04-12",
+        "bustOutRisk": "Low"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "syn_em1",
+      "label": "Email",
+      "title": "j.holloway.fin@fastmail.fm",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.86,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.67,
-        "status": "Elevated Risk"
+        "domain": "fastmail.fm",
+        "ageDays": 98
       },
-      "hop": 2,
-      "x": 327.4,
-      "y": 173.9
+      "hop": 1,
+      "x": 743.2,
+      "y": 387.3,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
     },
     {
-      "id": "synthetic-identity-fraud_n8",
-      "label": "Customer",
-      "title": "Customer #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 740.8,
-      "y": 179.5
-    },
-    {
-      "id": "synthetic-identity-fraud_n9",
+      "id": "syn_em2",
       "label": "Email",
-      "title": "Email #09",
+      "title": "rachel.kim@university.edu",
       "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Retail Banking",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 917.3,
-      "y": 395.5
-    },
-    {
-      "id": "synthetic-identity-fraud_n10",
-      "label": "Phone",
-      "title": "Phone #10",
-      "role": "entity",
-      "risk": 0.43,
+      "risk": 0.09,
       "community": 1,
-      "centrality": 0.78,
+      "centrality": 0.22,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.85,
-        "status": "Verified"
+        "domain": "university.edu",
+        "ageDays": 1820
       },
-      "hop": 3,
-      "x": 384.7,
-      "y": 602.2
+      "hop": 4,
+      "x": 512.5,
+      "y": 590.4,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
     },
     {
-      "id": "synthetic-identity-fraud_n11",
-      "label": "Passport",
-      "title": "Passport #11",
+      "id": "syn_ph1",
+      "label": "Phone",
+      "title": "+1-702-555-0194 (VoIP)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.96,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.91,
-        "status": "Elevated Risk"
+        "carrier": "Bandwidth VoIP",
+        "sharedCount": 4
       },
-      "hop": 3,
-      "x": 286.1,
-      "y": 143.9
+      "hop": 1,
+      "x": 468.7,
+      "y": 458.1,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
     },
     {
-      "id": "synthetic-identity-fraud_n12",
-      "label": "Customer",
-      "title": "Customer #12",
-      "role": "entity",
-      "risk": 0.57,
+      "id": "syn_ph2",
+      "label": "Phone",
+      "title": "+1-305-555-0148 (VoIP)",
+      "role": "alert",
+      "risk": 0.88,
       "community": 0,
-      "centrality": 0.36,
+      "centrality": 0.79,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Retail Banking",
-        "score": 0.25,
-        "status": "Verified"
+        "carrier": "Twilio VoIP",
+        "sharedCount": 2
+      },
+      "hop": 1,
+      "x": 376.8,
+      "y": 292.7,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_ph3",
+      "label": "Phone",
+      "title": "+1-415-555-0122 (AT&T)",
+      "role": "entity",
+      "risk": 0.1,
+      "community": 1,
+      "centrality": 0.24,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "carrier": "AT&T Wireless",
+        "sharedCount": 1
+      },
+      "hop": 4,
+      "x": 76.1,
+      "y": 309.4,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_pp1",
+      "label": "Passport",
+      "title": "US-992104811 (Altered DOB)",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "issuingCountry": "US",
+        "ocrAnomaly": "Font mismatch"
       },
       "hop": 3,
-      "x": 1040.9,
-      "y": 296.5
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_pp2",
+      "label": "Passport",
+      "title": "US-441028371 (Verified)",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 1,
+      "centrality": 0.21,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "issuingCountry": "US",
+        "ocrAnomaly": "None"
+      },
+      "hop": 4,
+      "x": 607.5,
+      "y": 89.6,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "synthetic-identity-fraud_e0",
-      "source": "synthetic-identity-fraud_root",
-      "target": "synthetic-identity-fraud_n1",
+      "id": "sy1",
+      "source": "syn_c1",
+      "target": "syn_em1",
       "type": "HAS_EMAIL",
-      "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "synthetic-identity-fraud_e1",
-      "source": "synthetic-identity-fraud_root",
-      "target": "synthetic-identity-fraud_n2",
-      "type": "HAS_PHONE",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "synthetic-identity-fraud_e2",
-      "source": "synthetic-identity-fraud_root",
-      "target": "synthetic-identity-fraud_n3",
-      "type": "HAS_PASSPORT",
-      "properties": {
-        "hopOrder": 3
-      },
+      "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "synthetic-identity-fraud_e3",
-      "source": "synthetic-identity-fraud_root",
-      "target": "synthetic-identity-fraud_n4",
-      "type": "LINKED",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "synthetic-identity-fraud_e4",
-      "source": "synthetic-identity-fraud_n1",
-      "target": "synthetic-identity-fraud_n5",
+      "id": "sy2",
+      "source": "syn_c2",
+      "target": "syn_em1",
       "type": "HAS_EMAIL",
-      "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "synthetic-identity-fraud_e5",
-      "source": "synthetic-identity-fraud_n2",
-      "target": "synthetic-identity-fraud_n6",
-      "type": "HAS_PHONE",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "synthetic-identity-fraud_e6",
-      "source": "synthetic-identity-fraud_n3",
-      "target": "synthetic-identity-fraud_n7",
-      "type": "HAS_PASSPORT",
-      "properties": {
-        "hopOrder": 7
-      },
+      "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "synthetic-identity-fraud_e7",
-      "source": "synthetic-identity-fraud_n4",
-      "target": "synthetic-identity-fraud_n8",
-      "type": "LINKED",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "synthetic-identity-fraud_e8",
-      "source": "synthetic-identity-fraud_n2",
-      "target": "synthetic-identity-fraud_n9",
-      "type": "HAS_EMAIL",
-      "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "synthetic-identity-fraud_e9",
-      "source": "synthetic-identity-fraud_n5",
-      "target": "synthetic-identity-fraud_n10",
+      "id": "sy3",
+      "source": "syn_c2",
+      "target": "syn_ph1",
       "type": "HAS_PHONE",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "synthetic-identity-fraud_e10",
-      "source": "synthetic-identity-fraud_n7",
-      "target": "synthetic-identity-fraud_n11",
-      "type": "HAS_PASSPORT",
-      "properties": {
-        "hopOrder": 11
-      },
+      "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "synthetic-identity-fraud_e11",
-      "source": "synthetic-identity-fraud_n8",
-      "target": "synthetic-identity-fraud_n12",
+      "id": "sy4",
+      "source": "syn_c3",
+      "target": "syn_ph1",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sy5",
+      "source": "syn_c3",
+      "target": "syn_pp1",
+      "type": "HAS_PASSPORT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sy6",
+      "source": "syn_c1",
+      "target": "syn_ph1",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy7",
+      "source": "syn_c4",
+      "target": "syn_ph1",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy8",
+      "source": "syn_c4",
+      "target": "syn_ph2",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy9",
+      "source": "syn_c1",
+      "target": "syn_ph2",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy10",
+      "source": "syn_c1",
+      "target": "syn_c2",
       "type": "LINKED",
       "properties": {
-        "hopOrder": 12
+        "reason": "Same VoIP & Email"
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "synthetic-identity-fraud_e12",
-      "source": "synthetic-identity-fraud_n6",
-      "target": "synthetic-identity-fraud_n7",
+      "id": "sy11",
+      "source": "syn_c2",
+      "target": "syn_c3",
+      "type": "LINKED",
+      "properties": {
+        "reason": "Sequential SSN block"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy12",
+      "source": "syn_c5",
+      "target": "syn_em2",
       "type": "HAS_EMAIL",
-      "properties": {
-        "hopOrder": 13
-      },
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "synthetic-identity-fraud_e13",
-      "source": "synthetic-identity-fraud_n9",
-      "target": "synthetic-identity-fraud_n11",
+      "id": "sy13",
+      "source": "syn_c5",
+      "target": "syn_ph3",
       "type": "HAS_PHONE",
-      "properties": {
-        "hopOrder": 14
-      },
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy14",
+      "source": "syn_c5",
+      "target": "syn_pp2",
+      "type": "HAS_PASSPORT",
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "synthetic-identity-fraud_root",
-    "synthetic-identity-fraud_n3",
-    "synthetic-identity-fraud_n7",
-    "synthetic-identity-fraud_n11"
+    "syn_c1",
+    "syn_em1",
+    "syn_c2",
+    "syn_ph1",
+    "syn_c3",
+    "syn_pp1"
   ],
-  "explainabilitySummary": "Weakly Connected Components instantly lights up a 12-identity synthetic bust-out factory before credit lines are maxed out.",
+  "explainabilitySummary": "5-hop shared-PII chain links 4 seemingly clean credit applicants via recycled VoIP phone +1-702-555-0194, shared email, and an altered passport into 1 bust-out ring ($115.5K exposure).",
   "telemetry": {
-    "dbHits": 166,
-    "rows": 13,
-    "elapsedMs": 6.6,
-    "sqlJoins": 5,
-    "sqlMs": 4100,
-    "sqlDbHits": 1394000
+    "dbHits": 109,
+    "rows": 12,
+    "elapsedMs": 2.7,
+    "sqlJoins": 6,
+    "sqlMs": 3120,
+    "sqlDbHits": 890000
   },
   "personas": {
-    "default_reader": {
+    "fraud_investigator": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `finserv_tx` (0 DB writes)."
+      "summary": "Full synthetic ring PII and passport anomaly metadata visible."
+    },
+    "credit_underwriter": {
+      "redactedProperties": {
+        "Customer": [
+          "ssn"
+        ],
+        "Passport": [
+          "ocrAnomaly"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Raw SSNs masked while preserving graph ring connectivity."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Passport #11)",
-    "description": "Preview impact propagation across the Synthetic Identity Fraud graph without mutating AuraDB.",
+    "title": "Block Credit Line Increases for WCC Ring #0",
+    "description": "Freeze pending bust-out credit draws across all identities sharing VoIP hub +1-702-555-0194.",
     "affectedNodeIds": [
-      "synthetic-identity-fraud_n3",
-      "synthetic-identity-fraud_n7",
-      "synthetic-identity-fraud_n11"
+      "syn_c1",
+      "syn_c2",
+      "syn_c3",
+      "syn_c4"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "$115,500 pre-bust-out credit exposure blocked in 2.7ms"
   },
   "gds": {
-    "algorithm": "wcc (AGA .stream())",
-    "highlightMetric": "centrality",
+    "algorithm": "Weakly Connected Components (AGA .stream())",
+    "highlightMetric": "risk",
     "topFindings": [
-      "Passport #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `finserv_tx`"
+      "WCC collapses 4 synthetic profiles into 1 ring bridged by +1-702-555-0194",
+      "Verified customer Rachel Kim remains completely isolated in Component #1"
     ]
   }
 }

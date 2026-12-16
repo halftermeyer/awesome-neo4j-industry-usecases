@@ -6,7 +6,7 @@
     "industry": "manufacturing",
     "subDomain": "Supply Chain Management",
     "database": "manufacturing",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -44,454 +44,493 @@
       "joinCount": 6,
       "estimatedSqlMs": 11800,
       "sqlQuery": "WITH RECURSIVE routes AS (\n  SELECT src, dst, dist, dist AS leg FROM roads WHERE src = 'Le Havre' AND dist <= 320\n  UNION ALL SELECT r.src, rd.dst, r.dist + rd.dist, rd.dist FROM routes r JOIN roads rd ON r.dst = rd.src WHERE rd.dist <= 320\n) SELECT * FROM routes WHERE dst = 'Nice' ORDER BY dist LIMIT 1;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "fleet_dispatcher",
+        "label": "Fleet Dispatcher (Full)",
+        "neo4jRole": "fleet_dispatcher",
+        "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO fleet_dispatcher;"
+      },
+      {
+        "id": "driver_app",
+        "label": "Driver App (VIN Redacted)",
+        "neo4jRole": "driver_app",
+        "summary": "Vehicle VIN redacted for consumer navigation view via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO driver_app;\nDENY READ {vin} ON GRAPH manufacturing NODES Car TO driver_app;"
+      }
+    ]
   },
-  "rootId": "ev-route-planning_root",
+  "rootId": "ev_car1",
   "nodes": [
     {
-      "id": "ev-route-planning_root",
-      "label": "City",
-      "title": "Electric Vehicle (EV) Route Planning Hub",
+      "id": "ev_car1",
+      "label": "Car",
+      "title": "Porsche Taycan 4S (93 kWh)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.45,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "socPct": 88,
+        "rangeKm": 410,
+        "vin": "WP0ZZZ99ZTS00142"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Resource"
+      ]
+    },
+    {
+      "id": "ev_c1",
+      "label": "City",
+      "title": "Munich (Origin)",
+      "role": "entity",
+      "risk": 0.38,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lat": 48.135,
+        "lon": 11.582,
+        "elevationM": 519
+      },
+      "hop": 1,
+      "x": 639.4,
+      "y": 237.3,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_c2",
+      "label": "City",
+      "title": "Nuremberg (Corridor)",
+      "role": "entity",
+      "risk": 0.44,
+      "community": 0,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "lat": 49.452,
+        "lon": 11.077,
+        "elevationM": 309
+      },
+      "hop": 2,
+      "x": 748.5,
+      "y": 242.4,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_c3",
+      "label": "City",
+      "title": "Frankfurt (Midpoint)",
+      "role": "alert",
+      "risk": 0.78,
       "community": 0,
       "centrality": 0.92,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "ev-route-planning",
-        "database": "manufacturing",
-        "subDomain": "Supply Chain Management",
-        "pillars": "V, E, M",
-        "kpi": "2 stops Optimal Fast-Charge Path"
+        "lat": 50.111,
+        "lon": 8.682,
+        "elevationM": 112
       },
-      "hop": 0,
-      "x": 560.0,
-      "y": 340.0
+      "hop": 3,
+      "x": 856.6,
+      "y": 285.0,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
     },
     {
-      "id": "ev-route-planning_n1",
-      "label": "Geo",
-      "title": "Geo #01",
+      "id": "ev_c4",
+      "label": "City",
+      "title": "Cologne (Hub)",
       "role": "entity",
-      "risk": 0.25,
+      "risk": 0.62,
       "community": 1,
-      "centrality": 0.33,
+      "centrality": 0.82,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.31,
-        "status": "Verified"
+        "lat": 50.938,
+        "lon": 6.96,
+        "elevationM": 53
       },
-      "hop": 1,
-      "x": 769.0,
-      "y": 422.4
+      "hop": 4,
+      "x": 927.7,
+      "y": 363.3,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
     },
     {
-      "id": "ev-route-planning_n2",
-      "label": "ChargingStation",
-      "title": "ChargingStation #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 432.1,
-      "y": 448.2
-    },
-    {
-      "id": "ev-route-planning_n3",
-      "label": "Car",
-      "title": "Car #03",
+      "id": "ev_c5",
+      "label": "City",
+      "title": "Amsterdam (Destination)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 0,
-      "centrality": 0.88,
+      "risk": 0.86,
+      "community": 1,
+      "centrality": 0.93,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "lat": 52.368,
+        "lon": 4.904,
+        "elevationM": 2
       },
-      "hop": 1,
-      "x": 351.0,
-      "y": 257.6
+      "hop": 5,
+      "x": 929.7,
+      "y": 464.9,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
     },
     {
-      "id": "ev-route-planning_n4",
-      "label": "City",
-      "title": "City #04",
-      "role": "entity",
-      "risk": 0.46,
+      "id": "ev_cs1",
+      "label": "ChargingStation",
+      "title": "IONITY Hilpoltstein 350kW",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "powerKw": 350,
+        "freeStalls": 6,
+        "chargeMin": 16
+      },
+      "hop": 2,
+      "x": 606.7,
+      "y": 468.2,
+      "extraLabels": [
+        "Resource"
+      ]
+    },
+    {
+      "id": "ev_cs2",
+      "label": "ChargingStation",
+      "title": "Fastned Siegburg 300kW",
+      "role": "alert",
+      "risk": 0.91,
       "community": 1,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "powerKw": 300,
+        "freeStalls": 4,
+        "chargeMin": 18
+      },
+      "hop": 4,
+      "x": 363.9,
+      "y": 494.4,
+      "extraLabels": [
+        "Resource"
+      ]
+    },
+    {
+      "id": "ev_cs3",
+      "label": "ChargingStation",
+      "title": "Slow AC Depot 50kW (Congested)",
+      "role": "entity",
+      "risk": 0.94,
+      "community": 0,
       "centrality": 0.48,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.49,
-        "status": "Verified"
+        "powerKw": 50,
+        "freeStalls": 0,
+        "chargeMin": 72
       },
-      "hop": 1,
-      "x": 687.9,
-      "y": 231.8
+      "hop": 3,
+      "x": 294.2,
+      "y": 389.3,
+      "extraLabels": [
+        "Resource"
+      ]
     },
     {
-      "id": "ev-route-planning_n5",
+      "id": "ev_g1",
       "label": "Geo",
-      "title": "Geo #05",
+      "title": "A9 Autobahn Corridor",
       "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
+      "risk": 0.35,
+      "community": 0,
+      "centrality": 0.64,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.55,
-        "status": "Verified"
+        "avgSpeedKmh": 128,
+        "gradePct": 1.2
       },
       "hop": 2,
-      "x": 753.9,
-      "y": 522.0
+      "x": 319.5,
+      "y": 294.5,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
     },
     {
-      "id": "ev-route-planning_n6",
-      "label": "ChargingStation",
-      "title": "ChargingStation #06",
+      "id": "ev_g2",
+      "label": "Geo",
+      "title": "A3 Rhine-Main Corridor",
       "role": "entity",
-      "risk": 0.6,
-      "community": 0,
+      "risk": 0.38,
+      "community": 1,
+      "centrality": 0.66,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "avgSpeedKmh": 122,
+        "gradePct": 0.4
+      },
+      "hop": 4,
+      "x": 411.1,
+      "y": 144.4,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_g3",
+      "label": "Geo",
+      "title": "A2 Randstad Approach",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 1,
       "centrality": 0.58,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.61,
-        "status": "Verified"
+        "avgSpeedKmh": 105,
+        "gradePct": 0.0
       },
-      "hop": 2,
-      "x": 345.1,
-      "y": 485.8
-    },
-    {
-      "id": "ev-route-planning_n7",
-      "label": "Car",
-      "title": "Car #07",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 218.0,
-      "y": 258.6
-    },
-    {
-      "id": "ev-route-planning_n8",
-      "label": "City",
-      "title": "City #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 585.4,
-      "y": 149.1
-    },
-    {
-      "id": "ev-route-planning_n9",
-      "label": "Geo",
-      "title": "Geo #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 919.6,
-      "y": 289.7
-    },
-    {
-      "id": "ev-route-planning_n10",
-      "label": "ChargingStation",
-      "title": "ChargingStation #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.85,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 623.9,
-      "y": 618.7
-    },
-    {
-      "id": "ev-route-planning_n11",
-      "label": "Car",
-      "title": "Car #11",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.91,
-        "status": "Elevated Risk"
-      },
-      "hop": 3,
-      "x": 156.9,
-      "y": 243.7
-    },
-    {
-      "id": "ev-route-planning_n12",
-      "label": "City",
-      "title": "City #12",
-      "role": "entity",
-      "risk": 0.57,
-      "community": 0,
-      "centrality": 0.36,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Supply Chain Management",
-        "score": 0.25,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 946.0,
-      "y": 168.7
+      "hop": 6,
+      "x": 843.5,
+      "y": 568.5,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "ev-route-planning_e0",
-      "source": "ev-route-planning_root",
-      "target": "ev-route-planning_n1",
+      "id": "ev1",
+      "source": "ev_car1",
+      "target": "ev_c1",
       "type": "ROAD",
       "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e1",
-      "source": "ev-route-planning_root",
-      "target": "ev-route-planning_n2",
-      "type": "CHARGE",
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e2",
-      "source": "ev-route-planning_root",
-      "target": "ev-route-planning_n3",
-      "type": "ROAD",
-      "properties": {
-        "hopOrder": 3
+        "km": 0,
+        "socAfterPct": 88
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "ev-route-planning_e3",
-      "source": "ev-route-planning_root",
-      "target": "ev-route-planning_n4",
-      "type": "CHARGE",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e4",
-      "source": "ev-route-planning_n1",
-      "target": "ev-route-planning_n5",
+      "id": "ev2",
+      "source": "ev_c1",
+      "target": "ev_cs1",
       "type": "ROAD",
       "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e5",
-      "source": "ev-route-planning_n2",
-      "target": "ev-route-planning_n6",
-      "type": "CHARGE",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e6",
-      "source": "ev-route-planning_n3",
-      "target": "ev-route-planning_n7",
-      "type": "ROAD",
-      "properties": {
-        "hopOrder": 7
+        "km": 142,
+        "kwhUsed": 31.2
       },
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 142
     },
     {
-      "id": "ev-route-planning_e7",
-      "source": "ev-route-planning_n4",
-      "target": "ev-route-planning_n8",
+      "id": "ev3",
+      "source": "ev_cs1",
+      "target": "ev_c3",
       "type": "CHARGE",
       "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e8",
-      "source": "ev-route-planning_n2",
-      "target": "ev-route-planning_n9",
-      "type": "ROAD",
-      "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e9",
-      "source": "ev-route-planning_n5",
-      "target": "ev-route-planning_n10",
-      "type": "CHARGE",
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e10",
-      "source": "ev-route-planning_n7",
-      "target": "ev-route-planning_n11",
-      "type": "ROAD",
-      "properties": {
-        "hopOrder": 11
+        "chargeMin": 16,
+        "socAfterPct": 85
       },
       "onCriticalPath": true,
-      "weight": 1.0
+      "weight": 16
     },
     {
-      "id": "ev-route-planning_e11",
-      "source": "ev-route-planning_n8",
-      "target": "ev-route-planning_n12",
-      "type": "CHARGE",
-      "properties": {
-        "hopOrder": 12
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "ev-route-planning_e12",
-      "source": "ev-route-planning_n6",
-      "target": "ev-route-planning_n7",
+      "id": "ev4",
+      "source": "ev_c3",
+      "target": "ev_cs2",
       "type": "ROAD",
       "properties": {
-        "hopOrder": 13
+        "km": 168,
+        "kwhUsed": 36.8
+      },
+      "onCriticalPath": true,
+      "weight": 168
+    },
+    {
+      "id": "ev5",
+      "source": "ev_cs2",
+      "target": "ev_c5",
+      "type": "CHARGE",
+      "properties": {
+        "chargeMin": 18,
+        "socAfterPct": 82
+      },
+      "onCriticalPath": true,
+      "weight": 18
+    },
+    {
+      "id": "ev6",
+      "source": "ev_c1",
+      "target": "ev_c2",
+      "type": "ROAD",
+      "properties": {
+        "km": 170,
+        "kwhUsed": 37.0
+      },
+      "onCriticalPath": false,
+      "weight": 170
+    },
+    {
+      "id": "ev7",
+      "source": "ev_c2",
+      "target": "ev_cs3",
+      "type": "ROAD",
+      "properties": {
+        "km": 95,
+        "kwhUsed": 21.0
+      },
+      "onCriticalPath": false,
+      "weight": 95
+    },
+    {
+      "id": "ev8",
+      "source": "ev_cs3",
+      "target": "ev_c3",
+      "type": "CHARGE",
+      "properties": {
+        "chargeMin": 72,
+        "socAfterPct": 80
+      },
+      "onCriticalPath": false,
+      "weight": 72
+    },
+    {
+      "id": "ev9",
+      "source": "ev_c3",
+      "target": "ev_c4",
+      "type": "ROAD",
+      "properties": {
+        "km": 190,
+        "kwhUsed": 41.5
+      },
+      "onCriticalPath": false,
+      "weight": 190
+    },
+    {
+      "id": "ev10",
+      "source": "ev_c4",
+      "target": "ev_c5",
+      "type": "ROAD",
+      "properties": {
+        "km": 263,
+        "kwhUsed": 58.0
+      },
+      "onCriticalPath": false,
+      "weight": 263
+    },
+    {
+      "id": "ev11",
+      "source": "ev_c1",
+      "target": "ev_g1",
+      "type": "ROAD",
+      "properties": {
+        "km": 85
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "ev-route-planning_e13",
-      "source": "ev-route-planning_n9",
-      "target": "ev-route-planning_n11",
-      "type": "CHARGE",
+      "id": "ev12",
+      "source": "ev_c3",
+      "target": "ev_g2",
+      "type": "ROAD",
       "properties": {
-        "hopOrder": 14
+        "km": 60
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ev13",
+      "source": "ev_c5",
+      "target": "ev_g3",
+      "type": "ROAD",
+      "properties": {
+        "km": 40
       },
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "ev-route-planning_root",
-    "ev-route-planning_n3",
-    "ev-route-planning_n7",
-    "ev-route-planning_n11"
+    "ev_car1",
+    "ev_c1",
+    "ev_cs1",
+    "ev_c3",
+    "ev_cs2",
+    "ev_c5"
   ],
-  "explainabilitySummary": "Cypher Quantified Path Patterns enforce battery-range constraints at every hop and illuminate optimal fast-charger hops across France.",
+  "explainabilitySummary": "Battery-constrained shortest-path traversal over Autobahn segments + 350kW fast-chargers routes Munich -> Amsterdam (830 km) in exactly 2 ultra-fast stops (34 min total charge).",
   "telemetry": {
-    "dbHits": 145,
-    "rows": 13,
-    "elapsedMs": 6.6,
+    "dbHits": 92,
+    "rows": 12,
+    "elapsedMs": 2.4,
     "sqlJoins": 6,
-    "sqlMs": 11800,
-    "sqlDbHits": 4012000
+    "sqlMs": 2480,
+    "sqlDbHits": 690000
   },
   "personas": {
-    "default_reader": {
+    "fleet_dispatcher": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `manufacturing` (0 DB writes)."
+      "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible."
+    },
+    "driver_app": {
+      "redactedProperties": {
+        "Car": [
+          "vin"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Vehicle VIN redacted for consumer navigation view via RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Car #11)",
-    "description": "Preview impact propagation across the Electric Vehicle (EV) Route Planning graph without mutating AuraDB.",
+    "title": "Simulate IONITY Hilpoltstein Outage -> Reroute via Nuremberg",
+    "description": "Compute live fallback fast-charge itinerary when Stop #1 goes offline (0 DB writes).",
     "affectedNodeIds": [
-      "ev-route-planning_n3",
-      "ev-route-planning_n7",
-      "ev-route-planning_n11"
+      "ev_cs1",
+      "ev_c2",
+      "ev_cs3",
+      "ev_c3"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "+56 min delay avoided by dynamic 300kW reroute"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "algorithm": "Dijkstra Shortest Path + Battery Constraint (AGA .stream())",
     "highlightMetric": "centrality",
     "topFindings": [
-      "Car #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `manufacturing`"
+      "2-stop 350kW/300kW route saves 56 minutes vs 50kW Nuremberg corridor",
+      "Minimum arrival SoC stays safely above 18% safety floor on every leg"
     ]
   }
 }

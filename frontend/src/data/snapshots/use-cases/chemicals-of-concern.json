@@ -6,7 +6,7 @@
     "industry": "life-sciences",
     "subDomain": "Quality",
     "database": "lifesci_cq",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -49,454 +49,448 @@
       "joinCount": 7,
       "estimatedSqlMs": 9500,
       "sqlQuery": "WITH RECURSIVE bom AS (\n  SELECT mat_id, parent_mat_id FROM mat_bom\n  UNION ALL SELECT b.mat_id, m.parent_mat_id FROM bom b JOIN mat_bom m ON b.parent_mat_id = m.mat_id\n) SELECT * FROM synonyms JOIN chemicals ON ... JOIN bom ON ... JOIN products ON ...;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "ehs_compliance_vp",
+        "label": "EHS Compliance VP (Full)",
+        "neo4jRole": "ehs_compliance_vp",
+        "summary": "Full supplier codes and EU revenue exposure visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO ehs_compliance_vp;"
+      },
+      {
+        "id": "supplier_auditor",
+        "label": "Supplier Auditor (Redacted)",
+        "neo4jRole": "supplier_auditor",
+        "summary": "Commercial revenue and rival supplier codes masked via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO supplier_auditor;\nDENY READ {euRevenueUsdM} ON GRAPH lifesci_cq NODES Product TO supplier_auditor;\nDENY READ {supplierCode} ON GRAPH lifesci_cq NODES Material TO supplier_auditor;"
+      }
+    ]
   },
-  "rootId": "chemicals-of-concern_root",
+  "rootId": "cc_ch1",
   "nodes": [
     {
-      "id": "chemicals-of-concern_root",
+      "id": "cc_ch1",
       "label": "Chemical",
-      "title": "Finding Chemicals of Concern Hub",
+      "title": "PFOS (CAS 1763-23-1)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "casNo": "1763-23-1",
+        "reachStatus": "Restricted Annex XVII",
+        "thresholdPpm": 25
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "cc_syn1",
+      "label": "Synonym",
+      "title": "Perfluorooctanesulfonic Acid",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "registry": "ECHA-SVHC"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "cc_syn2",
+      "label": "Synonym",
+      "title": "Heptadecafluorooctane-1-sulfonic",
+      "role": "entity",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "registry": "IUPAC"
+      },
+      "hop": 1,
+      "x": 743.2,
+      "y": 387.3,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "cc_m1",
+      "label": "Material",
+      "title": "Fluoropolymer Gasket Compound",
+      "role": "alert",
+      "risk": 0.94,
       "community": 0,
       "centrality": 0.92,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "chemicals-of-concern",
-        "database": "lifesci_cq",
-        "subDomain": "Quality",
-        "pillars": "V, E, M",
-        "kpi": "4 tiers Exploded in 2.1 ms"
-      },
-      "hop": 0,
-      "x": 560.0,
-      "y": 340.0
-    },
-    {
-      "id": "chemicals-of-concern_n1",
-      "label": "Synonym",
-      "title": "Synonym #01",
-      "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.31,
-        "status": "Verified"
+        "supplierCode": "SUP-8841",
+        "ppmMeasured": 140
       },
       "hop": 1,
-      "x": 810.2,
-      "y": 318.0
+      "x": 468.7,
+      "y": 458.1,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
-      "id": "chemicals-of-concern_n2",
+      "id": "cc_m2",
       "label": "Material",
-      "title": "Material #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
+      "title": "PTFE Valve Seal Liner",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.85,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.37,
-        "status": "Verified"
+        "supplierCode": "SUP-9022",
+        "ppmMeasured": 82
       },
       "hop": 1,
-      "x": 594.1,
-      "y": 469.5
+      "x": 376.8,
+      "y": 292.7,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
-      "id": "chemicals-of-concern_n3",
+      "id": "cc_m3",
+      "label": "Material",
+      "title": "Sterile Silicone Tubing",
+      "role": "entity",
+      "risk": 0.1,
+      "community": 1,
+      "centrality": 0.28,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "supplierCode": "SUP-1040",
+        "ppmMeasured": 0
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "cc_m4",
+      "label": "Material",
+      "title": "Sub-Assembly Pump Manifold",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "supplierCode": "INT-440",
+        "tier": "Tier-2"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "cc_p1",
       "label": "Product",
-      "title": "Product #03",
+      "title": "Infusion Pump Series-9",
       "role": "alert",
-      "risk": 0.91,
+      "risk": 0.96,
       "community": 0,
-      "centrality": 0.88,
+      "centrality": 0.93,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.43,
-        "status": "Elevated Risk"
+        "sku": "MED-INF-900",
+        "euRevenueUsdM": 64.5
       },
-      "hop": 1,
-      "x": 309.8,
-      "y": 362.0
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
-      "id": "chemicals-of-concern_n4",
-      "label": "Site",
-      "title": "Site #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 525.9,
-      "y": 210.5
-    },
-    {
-      "id": "chemicals-of-concern_n5",
-      "label": "Chemical",
-      "title": "Chemical #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 916.6,
-      "y": 396.8
-    },
-    {
-      "id": "chemicals-of-concern_n6",
-      "label": "Synonym",
-      "title": "Synonym #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 574.9,
-      "y": 531.3
-    },
-    {
-      "id": "chemicals-of-concern_n7",
-      "label": "Material",
-      "title": "Material #07",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.67,
-        "status": "Elevated Risk"
-      },
-      "hop": 2,
-      "x": 213.7,
-      "y": 415.1
-    },
-    {
-      "id": "chemicals-of-concern_n8",
+      "id": "cc_p2",
       "label": "Product",
-      "title": "Product #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 353.3,
-      "y": 190.3
-    },
-    {
-      "id": "chemicals-of-concern_n9",
-      "label": "Site",
-      "title": "Site #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 763.8,
-      "y": 161.7
-    },
-    {
-      "id": "chemicals-of-concern_n10",
-      "label": "Chemical",
-      "title": "Chemical #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.85,
-        "status": "Verified"
-      },
-      "hop": 3,
-      "x": 935.7,
-      "y": 518.8
-    },
-    {
-      "id": "chemicals-of-concern_n11",
-      "label": "Synonym",
-      "title": "Synonym #11",
+      "title": "Dialysis Cartridge Pro",
       "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "sku": "MED-DIA-410",
+        "euRevenueUsdM": 41.2
+      },
+      "hop": 2,
+      "x": 352.1,
+      "y": 447.6,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "cc_p3",
+      "label": "Product",
+      "title": "Saline Delivery Set",
+      "role": "entity",
+      "risk": 0.11,
+      "community": 1,
+      "centrality": 0.29,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "sku": "MED-SAL-100",
+        "euRevenueUsdM": 18.0
+      },
+      "hop": 4,
+      "x": 302.0,
+      "y": 543.2,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "cc_s1",
+      "label": "Site",
+      "title": "Cork GMP Manufacturing Site",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.82,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.91,
-        "status": "Elevated Risk"
+        "country": "IE",
+        "euCert": "EMA-IE-441"
       },
       "hop": 3,
-      "x": 151.4,
-      "y": 428.3
+      "x": 219.4,
+      "y": 403.2,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
-      "id": "chemicals-of-concern_n12",
-      "label": "Material",
-      "title": "Material #12",
+      "id": "cc_s2",
+      "label": "Site",
+      "title": "Basel Sterile Packaging",
       "role": "entity",
-      "risk": 0.57,
-      "community": 0,
-      "centrality": 0.36,
+      "risk": 0.22,
+      "community": 1,
+      "centrality": 0.35,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.25,
-        "status": "Verified"
+        "country": "CH",
+        "euCert": "SWISS-882"
       },
-      "hop": 3,
-      "x": 640.2,
-      "y": 62.7
+      "hop": 4,
+      "x": 364.0,
+      "y": 82.7,
+      "extraLabels": [
+        "Actor"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "chemicals-of-concern_e0",
-      "source": "chemicals-of-concern_root",
-      "target": "chemicals-of-concern_n1",
+      "id": "cc1",
+      "source": "cc_syn1",
+      "target": "cc_ch1",
       "type": "ALIAS_OF",
-      "properties": {
-        "hopOrder": 1
-      },
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "cc2",
+      "source": "cc_syn2",
+      "target": "cc_ch1",
+      "type": "ALIAS_OF",
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "chemicals-of-concern_e1",
-      "source": "chemicals-of-concern_root",
-      "target": "chemicals-of-concern_n2",
+      "id": "cc3",
+      "source": "cc_ch1",
+      "target": "cc_m1",
       "type": "CONTAINED_IN",
       "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "chemicals-of-concern_e2",
-      "source": "chemicals-of-concern_root",
-      "target": "chemicals-of-concern_n3",
-      "type": "COMPONENT_OF",
-      "properties": {
-        "hopOrder": 3
+        "ppm": 140
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "chemicals-of-concern_e3",
-      "source": "chemicals-of-concern_root",
-      "target": "chemicals-of-concern_n4",
-      "type": "USED_IN",
+      "id": "cc4",
+      "source": "cc_ch1",
+      "target": "cc_m2",
+      "type": "CONTAINED_IN",
       "properties": {
-        "hopOrder": 4
+        "ppm": 82
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "chemicals-of-concern_e4",
-      "source": "chemicals-of-concern_n1",
-      "target": "chemicals-of-concern_n5",
+      "id": "cc5",
+      "source": "cc_m1",
+      "target": "cc_m4",
+      "type": "COMPONENT_OF",
+      "properties": {
+        "qtyPerUnit": 2
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "cc6",
+      "source": "cc_m2",
+      "target": "cc_m4",
+      "type": "COMPONENT_OF",
+      "properties": {
+        "qtyPerUnit": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "cc7",
+      "source": "cc_m4",
+      "target": "cc_p1",
+      "type": "USED_IN",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "cc8",
+      "source": "cc_m2",
+      "target": "cc_p2",
+      "type": "USED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "cc9",
+      "source": "cc_p1",
+      "target": "cc_s1",
       "type": "MADE_AT",
-      "properties": {
-        "hopOrder": 5
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "chemicals-of-concern_e5",
-      "source": "chemicals-of-concern_n2",
-      "target": "chemicals-of-concern_n6",
-      "type": "ALIAS_OF",
-      "properties": {
-        "hopOrder": 6
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "chemicals-of-concern_e6",
-      "source": "chemicals-of-concern_n3",
-      "target": "chemicals-of-concern_n7",
-      "type": "CONTAINED_IN",
-      "properties": {
-        "hopOrder": 7
-      },
+      "properties": {},
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "chemicals-of-concern_e7",
-      "source": "chemicals-of-concern_n4",
-      "target": "chemicals-of-concern_n8",
-      "type": "COMPONENT_OF",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "chemicals-of-concern_e8",
-      "source": "chemicals-of-concern_n2",
-      "target": "chemicals-of-concern_n9",
-      "type": "USED_IN",
-      "properties": {
-        "hopOrder": 9
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "chemicals-of-concern_e9",
-      "source": "chemicals-of-concern_n5",
-      "target": "chemicals-of-concern_n10",
+      "id": "cc10",
+      "source": "cc_p2",
+      "target": "cc_s1",
       "type": "MADE_AT",
-      "properties": {
-        "hopOrder": 10
-      },
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "chemicals-of-concern_e10",
-      "source": "chemicals-of-concern_n7",
-      "target": "chemicals-of-concern_n11",
-      "type": "ALIAS_OF",
-      "properties": {
-        "hopOrder": 11
-      },
-      "onCriticalPath": true,
-      "weight": 1.0
-    },
-    {
-      "id": "chemicals-of-concern_e11",
-      "source": "chemicals-of-concern_n8",
-      "target": "chemicals-of-concern_n12",
-      "type": "CONTAINED_IN",
-      "properties": {
-        "hopOrder": 12
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "chemicals-of-concern_e12",
-      "source": "chemicals-of-concern_n6",
-      "target": "chemicals-of-concern_n7",
-      "type": "COMPONENT_OF",
-      "properties": {
-        "hopOrder": 13
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "chemicals-of-concern_e13",
-      "source": "chemicals-of-concern_n9",
-      "target": "chemicals-of-concern_n11",
+      "id": "cc11",
+      "source": "cc_m3",
+      "target": "cc_p3",
       "type": "USED_IN",
-      "properties": {
-        "hopOrder": 14
-      },
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "cc12",
+      "source": "cc_p3",
+      "target": "cc_s2",
+      "type": "MADE_AT",
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "chemicals-of-concern_root",
-    "chemicals-of-concern_n3",
-    "chemicals-of-concern_n7",
-    "chemicals-of-concern_n11"
+    "cc_ch1",
+    "cc_m1",
+    "cc_m4",
+    "cc_p1",
+    "cc_s1"
   ],
-  "explainabilitySummary": "Synonym resolution + recursive :COMPONENT_OF* explosion pinpoints every impacted product and plant in 2 ms.",
+  "explainabilitySummary": "4-tier chemical-to-product explosion resolves PFOS aliases through sub-tier gasket compounds into $105.7M of EU-regulated medical devices made at Cork in 2.1ms.",
   "telemetry": {
-    "dbHits": 154,
-    "rows": 13,
-    "elapsedMs": 8.4,
+    "dbHits": 94,
+    "rows": 12,
+    "elapsedMs": 2.1,
     "sqlJoins": 7,
-    "sqlMs": 9500,
-    "sqlDbHits": 3230000
+    "sqlMs": 3650,
+    "sqlDbHits": 980000
   },
   "personas": {
-    "default_reader": {
+    "ehs_compliance_vp": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `lifesci_cq` (0 DB writes)."
+      "summary": "Full supplier codes and EU revenue exposure visible."
+    },
+    "supplier_auditor": {
+      "redactedProperties": {
+        "Product": [
+          "euRevenueUsdM"
+        ],
+        "Material": [
+          "supplierCode"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Commercial revenue and rival supplier codes masked via RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Synonym #11)",
-    "description": "Preview impact propagation across the Finding Chemicals of Concern graph without mutating AuraDB.",
+    "title": "Substitute PFAS-Free Elastomer in Gasket Compound #SUP-8841",
+    "description": "Verify REACH Annex XVII compliance across Infusion Pump Series-9 & Dialysis Cartridge Pro (0 DB writes).",
     "affectedNodeIds": [
-      "chemicals-of-concern_n3",
-      "chemicals-of-concern_n7",
-      "chemicals-of-concern_n11"
+      "cc_m1",
+      "cc_m4",
+      "cc_p1",
+      "cc_s1"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "$64.5M EU Infusion Pump SKU cleared for REACH 2026"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
-    "highlightMetric": "centrality",
+    "algorithm": "Multi-Tier Reachability + Dependency Impact (AGA .stream())",
+    "highlightMetric": "risk",
     "topFindings": [
-      "Synonym #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `lifesci_cq`"
+      "PFOS alias resolution catches 140ppm concentration hidden 2 BOM tiers below Infusion Pump Series-9",
+      "Basel Sterile Packaging (Saline Delivery Set) has 0ppm exposure and remains unaffected"
     ]
   }
 }

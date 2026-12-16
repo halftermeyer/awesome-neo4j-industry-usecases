@@ -95,7 +95,10 @@
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
       "id": "clm_8904",
@@ -115,7 +118,10 @@
       },
       "hop": 2,
       "x": 792.0,
-      "y": 219.9
+      "y": 219.9,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
       "id": "clm_9012",
@@ -135,7 +141,10 @@
       },
       "hop": 2,
       "x": 746.4,
-      "y": 460.1
+      "y": 460.1,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
       "id": "clm_clean",
@@ -155,7 +164,10 @@
       },
       "hop": 4,
       "x": 1043.9,
-      "y": 370.6
+      "y": 370.6,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
       "id": "per_marco",
@@ -175,7 +187,10 @@
       },
       "hop": 1,
       "x": 651.3,
-      "y": 221.9
+      "y": 221.9,
+      "extraLabels": [
+        "ClaimParty"
+      ]
     },
     {
       "id": "per_diana",
@@ -195,7 +210,10 @@
       },
       "hop": 1,
       "x": 754.3,
-      "y": 311.0
+      "y": 311.0,
+      "extraLabels": [
+        "ClaimParty"
+      ]
     },
     {
       "id": "per_kevin",
@@ -215,7 +233,10 @@
       },
       "hop": 1,
       "x": 739.0,
-      "y": 417.7
+      "y": 417.7,
+      "extraLabels": [
+        "ClaimParty"
+      ]
     },
     {
       "id": "per_clean",
@@ -235,7 +256,10 @@
       },
       "hop": 4,
       "x": 126.4,
-      "y": 312.5
+      "y": 312.5,
+      "extraLabels": [
+        "ClaimParty"
+      ]
     },
     {
       "id": "med_vance",
@@ -273,7 +297,10 @@
       },
       "hop": 1,
       "x": 389.0,
-      "y": 423.5
+      "y": 423.5,
+      "extraLabels": [
+        "ClaimParty"
+      ]
     },
     {
       "id": "shop_metro",
@@ -309,7 +336,10 @@
       },
       "hop": 1,
       "x": 457.1,
-      "y": 225.2
+      "y": 225.2,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
       "id": "veh_2",
@@ -327,7 +357,10 @@
       },
       "hop": 3,
       "x": 940.0,
-      "y": 269.5
+      "y": 269.5,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
     },
     {
       "id": "phone_shared",
@@ -581,10 +614,10 @@
     }
   ],
   "explainabilityPath": [
+    "med_vance",
     "clm_8821",
     "per_marco",
     "clm_8904",
-    "med_vance",
     "law_sterling"
   ],
   "explainabilitySummary": "Three staged-collision claims totaling $112,500 flip driver/passenger roles between Marco Bellini & Diana Cross, reuse salvage vehicle VIN ...881A, and funnel every bodily-injury claim to Dr. Julian Vance and Sterling & Cole LLP.",

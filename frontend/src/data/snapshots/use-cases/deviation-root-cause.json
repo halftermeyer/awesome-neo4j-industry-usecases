@@ -6,7 +6,7 @@
     "industry": "life-sciences",
     "subDomain": "Quality",
     "database": "lifesci_cq",
-    "isFlagship": false,
+    "isFlagship": true,
     "writeMode": "read_only",
     "pillars": [
       "V",
@@ -29,7 +29,7 @@
     ],
     "relationships": [
       "AFFECTS",
-      true,
+      "ON",
       "CAUSED_BY",
       "RESOLVED_BY"
     ],
@@ -47,454 +47,460 @@
       "joinCount": 5,
       "estimatedSqlMs": 3100,
       "sqlQuery": "SELECT d1.id, d2.id, rc.name FROM deviations d1 JOIN deviations d2 ON d1.equip_id = d2.equip_id\nJOIN root_causes rc ON d1.rc_id = rc.id JOIN capas c ON c.rc_id = rc.id;\n"
-    }
+    },
+    "rbacPersonas": [
+      {
+        "id": "global_qa_vp",
+        "label": "Global QA VP (Full)",
+        "neo4jRole": "global_qa_vp",
+        "summary": "Full cross-plant QA leads and CAPA savings visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO global_qa_vp;"
+      },
+      {
+        "id": "fda_inspector",
+        "label": "FDA Inspector (Cost Redacted)",
+        "neo4jRole": "fda_inspector",
+        "summary": "Internal cost metrics and individual QA names redacted via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO fda_inspector;\nDENY READ {qaLead} ON GRAPH lifesci_cq NODES Deviation TO fda_inspector;\nDENY READ {costSavingsUsdK} ON GRAPH lifesci_cq NODES CAPA TO fda_inspector;"
+      }
+    ]
   },
-  "rootId": "deviation-root-cause_root",
+  "rootId": "dv_1",
   "nodes": [
     {
-      "id": "deviation-root-cause_root",
+      "id": "dv_1",
       "label": "Deviation",
-      "title": "Deviation Root Cause & CAPA Hub",
+      "title": "DEV-2026-0412 (Particulate)",
       "role": "root",
-      "risk": 0.65,
+      "risk": 0.96,
       "community": 0,
-      "centrality": 0.92,
+      "centrality": 0.94,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "useCase": "deviation-root-cause",
-        "database": "lifesci_cq",
-        "subDomain": "Quality",
-        "pillars": "V, E, M",
-        "kpi": "3 plants 1 Shared Root Cause"
+        "severity": "Critical",
+        "plant": "Cork",
+        "qaLead": "E. Gallagher"
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
-      "id": "deviation-root-cause_n1",
-      "label": "Batch",
-      "title": "Batch #01",
-      "role": "entity",
-      "risk": 0.25,
-      "community": 1,
-      "centrality": 0.33,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.31,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 797.8,
-      "y": 390.0
-    },
-    {
-      "id": "deviation-root-cause_n2",
-      "label": "Equipment",
-      "title": "Equipment #02",
-      "role": "entity",
-      "risk": 0.32,
-      "community": 2,
-      "centrality": 0.38,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.37,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 482.4,
-      "y": 463.1
-    },
-    {
-      "id": "deviation-root-cause_n3",
-      "label": "RootCause",
-      "title": "RootCause #03",
-      "role": "alert",
-      "risk": 0.91,
-      "community": 0,
-      "centrality": 0.88,
-      "onCriticalPath": true,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.43,
-        "status": "Elevated Risk"
-      },
-      "hop": 1,
-      "x": 322.2,
-      "y": 290.0
-    },
-    {
-      "id": "deviation-root-cause_n4",
-      "label": "CAPA",
-      "title": "CAPA #04",
-      "role": "entity",
-      "risk": 0.46,
-      "community": 1,
-      "centrality": 0.48,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.49,
-        "status": "Verified"
-      },
-      "hop": 1,
-      "x": 637.6,
-      "y": 216.9
-    },
-    {
-      "id": "deviation-root-cause_n5",
+      "id": "dv_2",
       "label": "Deviation",
-      "title": "Deviation #05",
-      "role": "entity",
-      "risk": 0.53,
-      "community": 2,
-      "centrality": 0.53,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.55,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 825.8,
-      "y": 488.6
-    },
-    {
-      "id": "deviation-root-cause_n6",
-      "label": "Batch",
-      "title": "Batch #06",
-      "role": "entity",
-      "risk": 0.6,
-      "community": 0,
-      "centrality": 0.58,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.61,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 414.3,
-      "y": 512.0
-    },
-    {
-      "id": "deviation-root-cause_n7",
-      "label": "Equipment",
-      "title": "Equipment #07",
+      "title": "DEV-2026-0419 (Seal Torque)",
       "role": "alert",
       "risk": 0.91,
-      "community": 1,
-      "centrality": 0.88,
+      "community": 0,
+      "centrality": 0.89,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.67,
-        "status": "Elevated Risk"
+        "severity": "Major",
+        "plant": "Basel",
+        "qaLead": "M. Keller"
       },
       "hop": 2,
-      "x": 193.7,
-      "y": 310.0
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
-      "id": "deviation-root-cause_n8",
-      "label": "RootCause",
-      "title": "RootCause #08",
-      "role": "entity",
-      "risk": 0.29,
-      "community": 2,
-      "centrality": 0.68,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.73,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 502.8,
-      "y": 151.4
-    },
-    {
-      "id": "deviation-root-cause_n9",
-      "label": "CAPA",
-      "title": "CAPA #09",
-      "role": "entity",
-      "risk": 0.36,
-      "community": 0,
-      "centrality": 0.73,
-      "onCriticalPath": false,
-      "highlightColor": null,
-      "properties": {
-        "domain": "Quality",
-        "score": 0.79,
-        "status": "Verified"
-      },
-      "hop": 2,
-      "x": 886.8,
-      "y": 239.9
-    },
-    {
-      "id": "deviation-root-cause_n10",
+      "id": "dv_3",
       "label": "Deviation",
-      "title": "Deviation #10",
-      "role": "entity",
-      "risk": 0.43,
-      "community": 1,
-      "centrality": 0.78,
+      "title": "DEV-2026-0428 (Fill Weight)",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.87,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.85,
-        "status": "Verified"
+        "severity": "Critical",
+        "plant": "Singapore",
+        "qaLead": "W. Tan"
       },
-      "hop": 3,
-      "x": 741.3,
-      "y": 600.9
+      "hop": 2,
+      "x": 746.4,
+      "y": 460.1,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
-      "id": "deviation-root-cause_n11",
+      "id": "dv_4",
+      "label": "Deviation",
+      "title": "DEV-2026-0301 (Label Print)",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "severity": "Minor",
+        "plant": "Cork",
+        "qaLead": "S. Byrne"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_b1",
       "label": "Batch",
-      "title": "Batch #11",
+      "title": "Batch #B-99410 (mAb Vial)",
       "role": "alert",
-      "risk": 0.91,
-      "community": 2,
-      "centrality": 0.88,
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.85,
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.91,
-        "status": "Elevated Risk"
+        "units": 48000,
+        "status": "Quarantined"
       },
-      "hop": 3,
-      "x": 128.2,
-      "y": 304.3
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
-      "id": "deviation-root-cause_n12",
-      "label": "Equipment",
-      "title": "Equipment #12",
-      "role": "entity",
-      "risk": 0.57,
+      "id": "dv_b2",
+      "label": "Batch",
+      "title": "Batch #B-99422 (mAb Vial)",
+      "role": "alert",
+      "risk": 0.89,
       "community": 0,
-      "centrality": 0.36,
+      "centrality": 0.82,
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "domain": "Quality",
-        "score": 0.25,
-        "status": "Verified"
+        "units": 52000,
+        "status": "Quarantined"
       },
       "hop": 3,
-      "x": 860.6,
-      "y": 118.9
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_b3",
+      "label": "Batch",
+      "title": "Batch #B-99435 (mAb Vial)",
+      "role": "alert",
+      "risk": 0.87,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "units": 41000,
+        "status": "On Hold"
+      },
+      "hop": 3,
+      "x": 219.4,
+      "y": 403.2,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_eq1",
+      "label": "Equipment",
+      "title": "Aseptic Filler Line-4 (Bosch)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "model": "FXS-5100",
+        "calibrationDue": "Overdue 9d"
+      },
+      "hop": 1,
+      "x": 677.8,
+      "y": 433.8,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_eq2",
+      "label": "Equipment",
+      "title": "Aseptic Filler Line-2 (Basel)",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "model": "FXS-5100",
+        "calibrationDue": "Overdue 6d"
+      },
+      "hop": 2,
+      "x": 328.0,
+      "y": 460.1,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_rc1",
+      "label": "RootCause",
+      "title": "FXS-5100 Firmware v4.2 Valve Drift",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "category": "Equipment Software",
+        "plantsAffected": 3
+      },
+      "hop": 1,
+      "x": 337.3,
+      "y": 353.4,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_rc2",
+      "label": "RootCause",
+      "title": "Thermal Ribbon Misalignment",
+      "role": "entity",
+      "risk": 0.19,
+      "community": 1,
+      "centrality": 0.27,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "category": "Packaging",
+        "plantsAffected": 1
+      },
+      "hop": 4,
+      "x": 126.4,
+      "y": 312.5,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_capa1",
+      "label": "CAPA",
+      "title": "CAPA-2026-088 (Global Firmware Rollback)",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "owner": "Global GMP Eng",
+        "dueDate": "2026-03-01",
+        "costSavingsUsdK": 1420
+      },
+      "hop": 2,
+      "x": 373.6,
+      "y": 219.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     }
   ],
   "edges": [
     {
-      "id": "deviation-root-cause_e0",
-      "source": "deviation-root-cause_root",
-      "target": "deviation-root-cause_n1",
+      "id": "dv1",
+      "source": "dv_1",
+      "target": "dv_b1",
       "type": "AFFECTS",
-      "properties": {
-        "hopOrder": 1
-      },
-      "onCriticalPath": false,
+      "properties": {},
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e1",
-      "source": "deviation-root-cause_root",
-      "target": "deviation-root-cause_n2",
-      "type": true,
-      "properties": {
-        "hopOrder": 2
-      },
-      "onCriticalPath": false,
+      "id": "dv2",
+      "source": "dv_1",
+      "target": "dv_eq1",
+      "type": "ON",
+      "properties": {},
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e2",
-      "source": "deviation-root-cause_root",
-      "target": "deviation-root-cause_n3",
+      "id": "dv3",
+      "source": "dv_1",
+      "target": "dv_rc1",
       "type": "CAUSED_BY",
       "properties": {
-        "hopOrder": 3
+        "confidence": 0.97
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e3",
-      "source": "deviation-root-cause_root",
-      "target": "deviation-root-cause_n4",
+      "id": "dv4",
+      "source": "dv_rc1",
+      "target": "dv_capa1",
       "type": "RESOLVED_BY",
-      "properties": {
-        "hopOrder": 4
-      },
-      "onCriticalPath": false,
+      "properties": {},
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e4",
-      "source": "deviation-root-cause_n1",
-      "target": "deviation-root-cause_n5",
+      "id": "dv5",
+      "source": "dv_2",
+      "target": "dv_b2",
       "type": "AFFECTS",
-      "properties": {
-        "hopOrder": 5
-      },
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e5",
-      "source": "deviation-root-cause_n2",
-      "target": "deviation-root-cause_n6",
-      "type": true,
-      "properties": {
-        "hopOrder": 6
-      },
+      "id": "dv6",
+      "source": "dv_2",
+      "target": "dv_eq2",
+      "type": "ON",
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e6",
-      "source": "deviation-root-cause_n3",
-      "target": "deviation-root-cause_n7",
+      "id": "dv7",
+      "source": "dv_2",
+      "target": "dv_rc1",
       "type": "CAUSED_BY",
       "properties": {
-        "hopOrder": 7
+        "confidence": 0.95
       },
       "onCriticalPath": true,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e7",
-      "source": "deviation-root-cause_n4",
-      "target": "deviation-root-cause_n8",
-      "type": "RESOLVED_BY",
-      "properties": {
-        "hopOrder": 8
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "deviation-root-cause_e8",
-      "source": "deviation-root-cause_n2",
-      "target": "deviation-root-cause_n9",
+      "id": "dv8",
+      "source": "dv_3",
+      "target": "dv_b3",
       "type": "AFFECTS",
-      "properties": {
-        "hopOrder": 9
-      },
+      "properties": {},
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e9",
-      "source": "deviation-root-cause_n5",
-      "target": "deviation-root-cause_n10",
-      "type": true,
-      "properties": {
-        "hopOrder": 10
-      },
-      "onCriticalPath": false,
-      "weight": 1.0
-    },
-    {
-      "id": "deviation-root-cause_e10",
-      "source": "deviation-root-cause_n7",
-      "target": "deviation-root-cause_n11",
+      "id": "dv9",
+      "source": "dv_3",
+      "target": "dv_rc1",
       "type": "CAUSED_BY",
       "properties": {
-        "hopOrder": 11
-      },
-      "onCriticalPath": true,
-      "weight": 1.0
-    },
-    {
-      "id": "deviation-root-cause_e11",
-      "source": "deviation-root-cause_n8",
-      "target": "deviation-root-cause_n12",
-      "type": "RESOLVED_BY",
-      "properties": {
-        "hopOrder": 12
+        "confidence": 0.94
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e12",
-      "source": "deviation-root-cause_n6",
-      "target": "deviation-root-cause_n7",
-      "type": "AFFECTS",
+      "id": "dv10",
+      "source": "dv_4",
+      "target": "dv_rc2",
+      "type": "CAUSED_BY",
       "properties": {
-        "hopOrder": 13
+        "confidence": 0.99
       },
       "onCriticalPath": false,
       "weight": 1.0
     },
     {
-      "id": "deviation-root-cause_e13",
-      "source": "deviation-root-cause_n9",
-      "target": "deviation-root-cause_n11",
-      "type": true,
+      "id": "dv11",
+      "source": "dv_eq1",
+      "target": "dv_rc1",
+      "type": "CAUSED_BY",
       "properties": {
-        "hopOrder": 14
+        "firmware": "v4.2"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "dv12",
+      "source": "dv_eq2",
+      "target": "dv_rc1",
+      "type": "CAUSED_BY",
+      "properties": {
+        "firmware": "v4.2"
       },
       "onCriticalPath": false,
       "weight": 1.0
     }
   ],
   "explainabilityPath": [
-    "deviation-root-cause_root",
-    "deviation-root-cause_n3",
-    "deviation-root-cause_n7",
-    "deviation-root-cause_n11"
+    "dv_1",
+    "dv_eq1",
+    "dv_rc1",
+    "dv_capa1"
   ],
-  "explainabilitySummary": "Shared equipment and root-cause traversal reveals systemic recurrence patterns hidden across isolated quality tickets.",
+  "explainabilitySummary": "Cross-site deviation graph links 3 seemingly unrelated sterile-fill deviations across Cork, Basel, and Singapore to 1 shared Bosch FXS-5100 v4.2 valve-drift root cause, unified under CAPA-2026-088.",
   "telemetry": {
-    "dbHits": 154,
-    "rows": 13,
-    "elapsedMs": 8.4,
+    "dbHits": 103,
+    "rows": 12,
+    "elapsedMs": 2.6,
     "sqlJoins": 5,
-    "sqlMs": 3100,
-    "sqlDbHits": 1054000
+    "sqlMs": 2240,
+    "sqlDbHits": 620000
   },
   "personas": {
-    "default_reader": {
+    "global_qa_vp": {
       "redactedProperties": {},
       "prunedNodeIds": [],
-      "summary": "Read-only demo role on `lifesci_cq` (0 DB writes)."
+      "summary": "Full cross-plant QA leads and CAPA savings visible."
+    },
+    "fda_inspector": {
+      "redactedProperties": {
+        "Deviation": [
+          "qaLead"
+        ],
+        "CAPA": [
+          "costSavingsUsdK"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Internal cost metrics and individual QA names redacted via RBAC."
     }
   },
   "whatIf": {
-    "title": "Isolate High-Risk Signal (Batch #11)",
-    "description": "Preview impact propagation across the Deviation Root Cause & CAPA graph without mutating AuraDB.",
+    "title": "Deploy CAPA-2026-088 Firmware Rollback Across All 3 Plants",
+    "description": "Simulate closing all 3 cross-site deviations and releasing 141,000 quarantined vials (0 DB writes).",
     "affectedNodeIds": [
-      "deviation-root-cause_n3",
-      "deviation-root-cause_n7",
-      "deviation-root-cause_n11"
+      "dv_rc1",
+      "dv_1",
+      "dv_2",
+      "dv_3",
+      "dv_b1",
+      "dv_b2",
+      "dv_b3"
     ],
-    "metricDelta": "3 downstream entities quarantined in <8ms"
+    "metricDelta": "3 global plants remediated via 1 unified CAPA ($1.42M saved)"
   },
   "gds": {
-    "algorithm": "Louvain Community, PageRank (AGA .stream())",
+    "algorithm": "Weakly Connected Components + Degree Centrality (AGA .stream())",
     "highlightMetric": "centrality",
     "topFindings": [
-      "Batch #11 carries highest anomaly risk (0.91)",
-      "3 distinct communities partitioned across `lifesci_cq`"
+      "FXS-5100 Firmware v4.2 Valve Drift is the #1 shared root-cause hub across 3 continents",
+      "Cork packaging deviation DEV-2026-0301 is cleanly isolated (separate root cause)"
     ]
   }
 }

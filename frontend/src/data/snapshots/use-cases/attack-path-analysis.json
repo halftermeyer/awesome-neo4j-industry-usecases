@@ -119,7 +119,10 @@
       },
       "hop": 1,
       "x": 639.4,
-      "y": 237.3
+      "y": 237.3,
+      "extraLabels": [
+        "Infrastructure"
+      ]
     },
     {
       "id": "cve_44102",
@@ -138,7 +141,10 @@
       },
       "hop": 2,
       "x": 748.5,
-      "y": 242.4
+      "y": 242.4,
+      "extraLabels": [
+        "ExposureSignal"
+      ]
     },
     {
       "id": "id_svc",
@@ -157,7 +163,10 @@
       },
       "hop": 2,
       "x": 391.1,
-      "y": 427.4
+      "y": 427.4,
+      "extraLabels": [
+        "Principal"
+      ]
     },
     {
       "id": "pol_wildcard",
@@ -176,7 +185,10 @@
       },
       "hop": 3,
       "x": 856.6,
-      "y": 285.0
+      "y": 285.0,
+      "extraLabels": [
+        "Principal"
+      ]
     },
     {
       "id": "ci_bastion",
@@ -195,7 +207,10 @@
       },
       "hop": 3,
       "x": 294.2,
-      "y": 389.3
+      "y": 389.3,
+      "extraLabels": [
+        "Infrastructure"
+      ]
     },
     {
       "id": "ci_analytics",
@@ -214,7 +229,10 @@
       },
       "hop": 6,
       "x": 843.5,
-      "y": 568.5
+      "y": 568.5,
+      "extraLabels": [
+        "Infrastructure"
+      ]
     },
     {
       "id": "ci_hr",
@@ -233,7 +251,10 @@
       },
       "hop": 5,
       "x": 929.7,
-      "y": 464.9
+      "y": 464.9,
+      "extraLabels": [
+        "Infrastructure"
+      ]
     },
     {
       "id": "id_admin",
@@ -251,7 +272,10 @@
       },
       "hop": 4,
       "x": 927.7,
-      "y": 363.3
+      "y": 363.3,
+      "extraLabels": [
+        "Principal"
+      ]
     },
     {
       "id": "cs_vault",
@@ -270,7 +294,10 @@
       },
       "hop": 5,
       "x": 228.6,
-      "y": 228.1
+      "y": 228.1,
+      "extraLabels": [
+        "Infrastructure"
+      ]
     },
     {
       "id": "cs_logs",
@@ -288,7 +315,10 @@
       },
       "hop": 6,
       "x": 125.9,
-      "y": 364.6
+      "y": 364.6,
+      "extraLabels": [
+        "Infrastructure"
+      ]
     },
     {
       "id": "cve_low",
@@ -306,7 +336,10 @@
       },
       "hop": 6,
       "x": 761.0,
-      "y": 84.0
+      "y": 84.0,
+      "extraLabels": [
+        "ExposureSignal"
+      ]
     },
     {
       "id": "ep_vpn",
@@ -452,7 +485,6 @@
   "explainabilityPath": [
     "ep_internet",
     "ci_api",
-    "cve_44102",
     "id_svc",
     "pol_wildcard",
     "id_admin",

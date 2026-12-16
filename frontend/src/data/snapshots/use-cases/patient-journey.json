@@ -99,7 +99,10 @@
       },
       "hop": 0,
       "x": 560.0,
-      "y": 340.0
+      "y": 340.0,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
       "id": "enc_1",
@@ -118,7 +121,10 @@
       },
       "hop": 1,
       "x": 651.3,
-      "y": 221.9
+      "y": 221.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "dx_t2d",
@@ -136,7 +142,10 @@
       },
       "hop": 2,
       "x": 792.0,
-      "y": 219.9
+      "y": 219.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "rx_met",
@@ -154,7 +163,10 @@
       },
       "hop": 2,
       "x": 801.5,
-      "y": 420.9
+      "y": 420.9,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
       "id": "enc_2",
@@ -173,7 +185,10 @@
       },
       "hop": 2,
       "x": 494.5,
-      "y": 515.9
+      "y": 515.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "dx_ckd",
@@ -191,7 +206,10 @@
       },
       "hop": 2,
       "x": 282.3,
-      "y": 356.5
+      "y": 356.5,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "rx_sglt2",
@@ -209,7 +227,10 @@
       },
       "hop": 2,
       "x": 433.9,
-      "y": 175.5
+      "y": 175.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
     },
     {
       "id": "enc_3",
@@ -228,7 +249,10 @@
       },
       "hop": 3,
       "x": 940.0,
-      "y": 269.5
+      "y": 269.5,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
     },
     {
       "id": "lab_egfr",
@@ -268,7 +292,10 @@
       },
       "hop": 1,
       "x": 743.2,
-      "y": 387.3
+      "y": 387.3,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
       "id": "pat_03",
@@ -290,7 +317,10 @@
       },
       "hop": 3,
       "x": 484.5,
-      "y": 541.9
+      "y": 541.9,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
       "id": "trial_cardio",
@@ -325,7 +355,10 @@
       },
       "hop": 3,
       "x": 264.3,
-      "y": 185.2
+      "y": 185.2,
+      "extraLabels": [
+        "Actor"
+      ]
     },
     {
       "id": "sdoh_trans",
@@ -525,7 +558,6 @@
     "pat_01",
     "enc_1",
     "enc_2",
-    "dx_ckd",
     "enc_3"
   ],
   "explainabilitySummary": "Longitudinal encounter chaining reveals a 94-day escalation gap from uncontrolled T2D (HbA1c 8.9%) to CKD Stage 3a and preventable ED admission \u2014 matching Patient #P-4119 at 0.93 trajectory similarity for early SGLT2i intervention.",

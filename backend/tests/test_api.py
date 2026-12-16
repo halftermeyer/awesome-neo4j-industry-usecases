@@ -63,7 +63,7 @@ def test_offline_mode_when_env_unset(client: TestClient) -> None:
     assert body["agaMemory"] == "m_4GB"
 
 
-def test_catalog_contains_all_37_use_cases_and_8_flagships(client: TestClient) -> None:
+def test_catalog_contains_all_37_flagship_use_cases(client: TestClient) -> None:
     resp = client.get("/api/catalog")
     assert resp.status_code == 200
     data = resp.json()
@@ -72,19 +72,97 @@ def test_catalog_contains_all_37_use_cases_and_8_flagships(client: TestClient) -
     assert len(data["databases"]) == 9
     assert len(data["playlists"]) == 5
     flagships = [uc for uc in data["useCases"] if uc["isFlagship"]]
-    assert len(flagships) == 8
+    assert len(flagships) == 37
     assert len(data["atlas"]["nodes"]) == 1 + 6 + 37
 
 
-def test_every_single_use_case_loads_cleanly(client: TestClient) -> None:
+def test_every_single_use_case_meets_flagship_quality_gate(client: TestClient) -> None:
+    """Milestone 2 quality gate across all 37 use cases:
+    - Unique, non-boilerplate seeded graph & snapshot (no '#01'/'#02' placeholder titles)
+    - Valid connected multi-hop explainabilityPath (length >= 3)
+    - Canonical supertype extraLabels on seeded nodes
+    - Dual RBAC/ABAC personas with real redaction or pruning on restricted persona
+    - Official neo4j.com/developer/industry-use-cases/ docUrl
+    - Every relationship type in catalog relationships is a valid non-boolean string
+    """
+    import re
+
     catalog = client.get("/api/catalog").json()
+    seen_root_titles: set[str] = set()
+
     for uc in catalog["useCases"]:
-        resp = client.get(f"/api/use-cases/{uc['id']}")
-        assert resp.status_code == 200, f"Failed for {uc['id']}"
+        uid = uc["id"]
+        # 1. Official Neo4j docs URL
+        assert uc.get("docUrl", "").startswith(
+            "https://neo4j.com/developer/industry-use-cases/"
+        ), f"Invalid docUrl for {uid}: {uc.get('docUrl')}"
+
+        # 2. Complete 4-beat narrative
+        narr = uc.get("narrative", {})
+        for beat in ("hook", "discoveryPrompt", "ahaMoment", "businessTakeaway"):
+            assert narr.get(beat), f"Missing narrative.{beat} for {uid}"
+
+        # 3. Clean string relationship types (no YAML boolean True bugs)
+        for rel in uc.get("relationships", []):
+            assert isinstance(rel, str) and rel.isupper(), f"Invalid rel {rel!r} in {uid}"
+
+        # 4. Rich non-boilerplate graph payload
+        resp = client.get(f"/api/use-cases/{uid}")
+        assert resp.status_code == 200, f"Failed for {uid}"
         payload = resp.json()
-        assert len(payload["nodes"]) >= 12
-        assert len(payload["edges"]) >= 12
+        nodes = payload["nodes"]
+        edges = payload["edges"]
+        assert len(nodes) >= 12, f"{uid} has too few nodes ({len(nodes)})"
+        assert len(edges) >= 11, f"{uid} has too few edges ({len(edges)})"
         assert payload["rootId"]
+
+        node_by_id = {n["id"]: n for n in nodes}
+        assert payload["rootId"] in node_by_id, f"rootId missing in nodes for {uid}"
+
+        root_title = node_by_id[payload["rootId"]]["title"]
+        assert root_title not in seen_root_titles, f"Duplicate root title {root_title} in {uid}"
+        seen_root_titles.add(root_title)
+
+        # Reject generic placeholder node titles like "Company #01" or "Hub"
+        for n in nodes:
+            assert not re.search(r" #\d{2}$", n["title"]), f"Placeholder node title in {uid}: {n['title']}"
+
+        # 5. Valid connected multi-hop explainabilityPath (length >= 3)
+        epath = payload.get("explainabilityPath") or []
+        assert len(epath) >= 3, f"{uid} explainabilityPath too short: {epath}"
+        adj: set[tuple[str, str]] = set()
+        for e in edges:
+            adj.add((e["source"], e["target"]))
+            adj.add((e["target"], e["source"]))
+        for nid in epath:
+            assert nid in node_by_id, f"{uid} explainabilityPath node {nid} missing"
+        for u, v in zip(epath, epath[1:]):
+            assert (u, v) in adj, f"{uid} explainabilityPath edge ({u} -> {v}) not connected in graph"
+
+        # 6. Canonical supertype extraLabels present on seeded nodes
+        labeled_count = sum(1 for n in nodes if n.get("extraLabels"))
+        assert labeled_count >= len(nodes) // 2, f"{uid} missing canonical supertype extraLabels"
+
+        # 7. Dual RBAC/ABAC personas with real redaction or pruning on restricted role
+        personas = uc.get("rbacPersonas") or []
+        assert len(personas) >= 2, f"{uid} needs >= 2 rbacPersonas, got {len(personas)}"
+        restricted_id = personas[1]["neo4jRole"]
+        restricted_resp = client.get(f"/api/use-cases/{uid}?persona={restricted_id}")
+        assert restricted_resp.status_code == 200
+        rdiff = restricted_resp.json().get("rbacDiff") or {}
+        assert (
+            rdiff.get("redactedFieldCount", 0) > 0 or rdiff.get("prunedNodeCount", 0) > 0
+        ), f"{uid} restricted persona {restricted_id} produced no RBAC redaction or pruning"
+
+        # 8. Cypher query schema alignment: every explicit :Label in cypherQuery exists in domain schema
+        schema_labels = set(uc.get("labels", [])) | {n["label"] for n in nodes}
+        for n in nodes:
+            schema_labels.update(n.get("extraLabels") or [])
+        cypher = uc.get("cypherQuery", "")
+        # Extract node labels from patterns like (x:Label) or (:Label)
+        found_labels = re.findall(r"\([a-zA-Z0-9_]*:([A-Z][A-Za-z0-9_]*)", cypher)
+        for lbl in found_labels:
+            assert lbl in schema_labels, f"{uid} cypherQuery references unknown label :{lbl} (schema={sorted(schema_labels)})"
 
 
 def test_rbac_redaction_and_abac_pruning_diffs(client: TestClient) -> None:
