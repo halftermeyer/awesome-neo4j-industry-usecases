@@ -5,11 +5,12 @@ import {
   draw3DOrbitalRing,
   draw3DSphere,
   eval3DArc,
-  project3D,
+  projectPoint,
   screenDeltaToWorld3D,
   stepOrbitCamera,
   type ProjectedPoint,
   type Vec3,
+  type ViewDimension,
 } from "../lib/projection3d";
 import type { QueryTriggerId } from "../lib/scenarioQueries";
 import type { GraphNode, UseCaseGraphPayload } from "../types/demo";
@@ -17,6 +18,7 @@ import type { GraphNode, UseCaseGraphPayload } from "../types/demo";
 interface ElectricWaveStageProps {
   graph: UseCaseGraphPayload;
   theme: "nocturnal" | "boardroom";
+  dimension: ViewDimension;
   industryColor: string;
   activeBeat: QueryTriggerId;
   speedMode: "story" | "lightning";
@@ -206,6 +208,7 @@ function computeForceLayout3D(
 export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
   graph,
   theme,
+  dimension,
   industryColor,
   activeBeat,
   speedMode,
@@ -221,6 +224,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [cursorStyle, setCursorStyle] = useState<"default" | "grab" | "grabbing">("grab");
+  const is2D = dimension === "2d";
 
   const reducedMotion = useMemo(
     () =>
@@ -257,15 +261,30 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
     [graph, hopMap, activeRootId]
   );
 
-  // Mutable live 3D positions so users can drag & reposition any individual node smoothly
+  // Mutable live positions so users can drag & reposition any individual node smoothly
   const livePosRef = useRef<Map<string, Vec3>>(new Map());
   useEffect(() => {
     const fresh = new Map<string, Vec3>();
-    for (const [id, p] of baseLayout.entries()) {
-      fresh.set(id, { ...p });
+    if (is2D) {
+      // Clean flat orthographic 2D layout derived from node (x, y) centered around origin
+      let mx = 0,
+        my = 0;
+      for (const n of graph.nodes) {
+        mx += n.x;
+        my += n.y;
+      }
+      mx /= Math.max(graph.nodes.length, 1);
+      my /= Math.max(graph.nodes.length, 1);
+      for (const n of graph.nodes) {
+        fresh.set(n.id, { x: (n.x - mx) * 0.92, y: (n.y - my) * 0.92, z: 0 });
+      }
+    } else {
+      for (const [id, p] of baseLayout.entries()) {
+        fresh.set(id, { ...p });
+      }
     }
     livePosRef.current = fresh;
-  }, [baseLayout]);
+  }, [baseLayout, graph.nodes, is2D]);
 
   const nodeMap = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const whatIfSet = useMemo(() => new Set(graph.whatIf?.affectedNodeIds || []), [graph]);
@@ -356,6 +375,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
       const posMap = livePosRef.current;
 
       if (
+        !is2D &&
         autoOrbit &&
         !orbitDragRef.current.active &&
         !nodeDragRef.current.active &&
@@ -364,6 +384,9 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         cam.targetYaw += dt * 0.12;
       }
       stepOrbitCamera(cam, 0.11);
+
+      const project3D = (pt: Vec3, c: typeof cam, x0: number, y0: number) =>
+        projectPoint(pt, c, x0, y0, dimension);
 
       const isAhaMode = activeBeat === "aha" && explainIndexMap.size >= 2;
       const hopRate = speedMode === "lightning" ? 7.5 : isAhaMode ? 1.55 : 1.35;
@@ -857,6 +880,8 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
   }, [
     graph,
     theme,
+    dimension,
+    is2D,
     industryColor,
     activeBeat,
     labelColorMap,
@@ -897,38 +922,50 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
       <canvas
         ref={canvasRef}
         onMouseMove={(e) => {
-          // 1. Individual 3D Node Dragging
+          // 1. Individual Node Dragging (1:1 in 2D, camera-plane in 3D)
           if (nodeDragRef.current.active && nodeDragRef.current.nodeId) {
             const dx = e.clientX - nodeDragRef.current.lastX;
             const dy = e.clientY - nodeDragRef.current.lastY;
             if (Math.abs(dx) + Math.abs(dy) > 2) nodeDragRef.current.moved = true;
-            const delta3D = screenDeltaToWorld3D(
-              dx,
-              dy,
-              nodeDragRef.current.scaleAtNode,
-              camRef.current
-            );
             const cur = livePosRef.current.get(nodeDragRef.current.nodeId);
             if (cur) {
-              cur.x += delta3D.x;
-              cur.y += delta3D.y;
-              cur.z += delta3D.z;
+              if (is2D) {
+                const inv = 1 / Math.max(nodeDragRef.current.scaleAtNode, 0.15);
+                cur.x += dx * inv;
+                cur.y += dy * inv;
+              } else {
+                const delta3D = screenDeltaToWorld3D(
+                  dx,
+                  dy,
+                  nodeDragRef.current.scaleAtNode,
+                  camRef.current
+                );
+                cur.x += delta3D.x;
+                cur.y += delta3D.y;
+                cur.z += delta3D.z;
+              }
             }
             nodeDragRef.current.lastX = e.clientX;
             nodeDragRef.current.lastY = e.clientY;
             return;
           }
 
-          // 2. Empty Background 3D Camera Orbit
+          // 2. Empty Background Pan (2D) or Camera Orbit (3D)
           if (orbitDragRef.current.active) {
             const dx = e.clientX - orbitDragRef.current.lastX;
             const dy = e.clientY - orbitDragRef.current.lastY;
             if (Math.abs(dx) + Math.abs(dy) > 2) orbitDragRef.current.moved = true;
-            camRef.current.targetYaw += dx * 0.0068;
-            camRef.current.targetPitch = Math.max(
-              -1.05,
-              Math.min(1.05, camRef.current.targetPitch + dy * 0.0055)
-            );
+            if (is2D) {
+              const scale = camRef.current.fov / Math.max(camRef.current.distance, 120);
+              camRef.current.targetCenter.x -= dx / scale;
+              camRef.current.targetCenter.y -= dy / scale;
+            } else {
+              camRef.current.targetYaw += dx * 0.0068;
+              camRef.current.targetPitch = Math.max(
+                -1.05,
+                Math.min(1.05, camRef.current.targetPitch + dy * 0.0055)
+              );
+            }
             orbitDragRef.current.lastX = e.clientX;
             orbitDragRef.current.lastY = e.clientY;
             return;
@@ -1016,14 +1053,18 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           fontSize: 11,
         }}
       >
-        <span style={{ color: "var(--text-muted)" }}>Drag node / bg</span>
-        <button
-          className={`icon-btn ${autoOrbit ? "active" : ""}`}
-          style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
-          onClick={() => setAutoOrbit((v) => !v)}
-        >
-          {autoOrbit ? "Orbit: On" : "Orbit: Off"}
-        </button>
+        <span style={{ color: "var(--text-muted)" }}>
+          {is2D ? "Drag node / pan" : "Drag node / orbit"}
+        </span>
+        {!is2D && (
+          <button
+            className={`icon-btn ${autoOrbit ? "active" : ""}`}
+            style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+            onClick={() => setAutoOrbit((v) => !v)}
+          >
+            {autoOrbit ? "Orbit: On" : "Orbit: Off"}
+          </button>
+        )}
         <button
           className="icon-btn"
           style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}

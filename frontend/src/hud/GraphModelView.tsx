@@ -488,7 +488,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
 
           {/* Clickable Node Types List with extends badges */}
           <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--text-muted)", marginTop: 2 }}>
-            Node Types ({nodeTypes.length}) — click to focus in 3D
+            Node Types ({nodeTypes.length}) — click to focus on stage
           </div>
           <div
             style={{

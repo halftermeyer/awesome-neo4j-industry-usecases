@@ -3,16 +3,18 @@ import {
   createOrbitCamera,
   draw3DSphere,
   eval3DArc,
-  project3D,
+  projectPoint,
   stepOrbitCamera,
   type ProjectedPoint,
   type Vec3,
+  type ViewDimension,
 } from "../lib/projection3d";
 import type { AtlasNode, CatalogPayload, PillarCode } from "../types/demo";
 
 interface GraphAtlasProps {
   catalog: CatalogPayload;
   theme: "nocturnal" | "boardroom";
+  dimension: ViewDimension;
   onSelectUseCase: (id: string) => void;
 }
 
@@ -93,11 +95,63 @@ function build3DAtlasNodes(catalog: CatalogPayload): AtlasNode3D[] {
   });
 }
 
-export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelectUseCase }) => {
+function build2DAtlasNodes(catalog: CatalogPayload): AtlasNode3D[] {
+  const industries = catalog.industries;
+  const hubPosMap = new Map<string, Vec3>();
+  industries.forEach((ind, idx) => {
+    const theta = (idx / Math.max(industries.length, 1)) * Math.PI * 2 - Math.PI / 6;
+    hubPosMap.set(ind.id, {
+      x: Math.cos(theta) * 235,
+      y: Math.sin(theta) * 185,
+      z: 0,
+    });
+  });
+
+  const membersByIndustry = new Map<string, AtlasNode[]>();
+  for (const n of catalog.atlas.nodes) {
+    if (n.kind === "use_case" && n.industryId) {
+      const arr = membersByIndustry.get(n.industryId) || [];
+      arr.push(n);
+      membersByIndustry.set(n.industryId, arr);
+    }
+  }
+
+  return catalog.atlas.nodes.map((n) => {
+    if (n.kind === "core") return { ...n, pos3d: { x: 0, y: 0, z: 0 } };
+    if (n.kind === "industry" && n.industryId) {
+      return { ...n, pos3d: hubPosMap.get(n.industryId) ?? { x: 200, y: 0, z: 0 } };
+    }
+    const indId = n.industryId || "";
+    const hub = hubPosMap.get(indId) ?? { x: 0, y: 0, z: 0 };
+    const siblings = membersByIndustry.get(indId) || [n];
+    const idx = Math.max(0, siblings.findIndex((s) => s.id === n.id));
+    const count = siblings.length;
+    const baseAngle = Math.atan2(hub.y, hub.x);
+    const fan = count > 6 ? Math.PI * 1.45 : Math.PI * 1.15;
+    const ang = baseAngle + ((idx - (count - 1) / 2) / Math.max(count - 1, 1)) * fan;
+    const burstR = (n.isFlagship ? 96 : 74) + (idx % 2) * 18;
+    return {
+      ...n,
+      pos3d: {
+        x: hub.x + Math.cos(ang) * burstR,
+        y: hub.y + Math.sin(ang) * burstR,
+        z: 0,
+      },
+    };
+  });
+}
+
+export const GraphAtlas: React.FC<GraphAtlasProps> = ({
+  catalog,
+  theme,
+  dimension,
+  onSelectUseCase,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [filter, setFilter] = useState<PillarCode | "ALL" | "FLAGSHIP">("ALL");
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [hovered, setHovered] = useState<{ node: AtlasNode3D; x: number; y: number } | null>(null);
+  const is2D = dimension === "2d";
 
   const reducedMotion = useMemo(
     () =>
@@ -106,7 +160,10 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
     []
   );
 
-  const nodes3D = useMemo(() => build3DAtlasNodes(catalog), [catalog]);
+  const nodes3D = useMemo(
+    () => (is2D ? build2DAtlasNodes(catalog) : build3DAtlasNodes(catalog)),
+    [catalog, is2D]
+  );
   const nodeMap = useMemo(() => new Map(nodes3D.map((n) => [n.id, n])), [nodes3D]);
   const useCaseMap = useMemo(
     () => new Map(catalog.useCases.map((u) => [u.id, u])),
@@ -173,10 +230,13 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
       const cam = camRef.current;
       const isLight = theme === "boardroom";
 
-      if (autoOrbit && !dragRef.current.active && !reducedMotion && !flyingRef.current) {
+      if (!is2D && autoOrbit && !dragRef.current.active && !reducedMotion && !flyingRef.current) {
         cam.targetYaw += dt * 0.14;
       }
       stepOrbitCamera(cam, flyingRef.current ? 0.16 : 0.11);
+
+      const project3D = (pt: Vec3, c: typeof cam, x0: number, y0: number) =>
+        projectPoint(pt, c, x0, y0, dimension);
 
       ctx.clearRect(0, 0, w, h);
 
@@ -360,7 +420,7 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
     };
-  }, [catalog, nodes3D, nodeMap, filter, theme, autoOrbit, reducedMotion]);
+  }, [catalog, nodes3D, nodeMap, filter, theme, dimension, is2D, autoOrbit, reducedMotion]);
 
   const hitTest = (clientX: number, clientY: number): AtlasNode3D | null => {
     const list = projectedRef.current;
@@ -380,11 +440,17 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
       const dx = e.clientX - dragRef.current.lastX;
       const dy = e.clientY - dragRef.current.lastY;
       if (Math.abs(dx) + Math.abs(dy) > 2) dragRef.current.moved = true;
-      camRef.current.targetYaw += dx * 0.0065;
-      camRef.current.targetPitch = Math.max(
-        -1.05,
-        Math.min(1.05, camRef.current.targetPitch + dy * 0.0055)
-      );
+      if (is2D) {
+        const scale = camRef.current.fov / Math.max(camRef.current.distance, 120);
+        camRef.current.targetCenter.x -= dx / scale;
+        camRef.current.targetCenter.y -= dy / scale;
+      } else {
+        camRef.current.targetYaw += dx * 0.0065;
+        camRef.current.targetPitch = Math.max(
+          -1.05,
+          Math.min(1.05, camRef.current.targetPitch + dy * 0.0055)
+        );
+      }
       dragRef.current.lastX = e.clientX;
       dragRef.current.lastY = e.clientY;
       return;
@@ -466,23 +532,25 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
           }}
         >
           <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 13 }}>
-            3D Industry Galaxy Atlas
+            {dimension.toUpperCase()} Industry Galaxy Atlas
           </span>
-          <span className="kbd">3D Orbit</span>
+          <span className="kbd">{is2D ? "2D Pan" : "3D Orbit"}</span>
         </div>
         <div style={{ fontSize: 11.5, color: "var(--text-secondary)", lineHeight: 1.45 }}>
-          37 Neo4j use cases across 6 3D industry starbursts. Brighter stars mark the{" "}
-          <strong style={{ color: "var(--accent-cyan)" }}>8 live flagships</strong>. Drag to orbit,
-          scroll to zoom, or click any star to fly in.
+          37 Neo4j use cases across 6 industry starbursts. Brighter stars mark the{" "}
+          <strong style={{ color: "var(--accent-cyan)" }}>8 live flagships</strong>.{" "}
+          {is2D ? "Drag to pan" : "Drag to orbit"}, scroll to zoom, or click any star to fly in.
         </div>
         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-          <button
-            className={`icon-btn ${autoOrbit ? "active" : ""}`}
-            style={{ padding: "4px 9px", fontSize: 11, boxShadow: "none" }}
-            onClick={() => setAutoOrbit((v) => !v)}
-          >
-            {autoOrbit ? "Orbit: On" : "Orbit: Paused"}
-          </button>
+          {!is2D && (
+            <button
+              className={`icon-btn ${autoOrbit ? "active" : ""}`}
+              style={{ padding: "4px 9px", fontSize: 11, boxShadow: "none" }}
+              onClick={() => setAutoOrbit((v) => !v)}
+            >
+              {autoOrbit ? "Orbit: On" : "Orbit: Paused"}
+            </button>
+          )}
           <button
             className="icon-btn"
             style={{ padding: "4px 9px", fontSize: 11, boxShadow: "none" }}
@@ -493,7 +561,7 @@ export const GraphAtlas: React.FC<GraphAtlasProps> = ({ catalog, theme, onSelect
               camRef.current.targetCenter = { x: 0, y: 0, z: 0 };
             }}
           >
-            Reset 3D View
+            Reset View
           </button>
         </div>
       </div>

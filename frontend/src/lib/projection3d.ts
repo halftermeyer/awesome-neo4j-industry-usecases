@@ -99,6 +99,31 @@ export function project3D(
   return { sx, sy, zCam, scale, fog, visible: true };
 }
 
+export type ViewDimension = "2d" | "3d";
+
+/** Orthographic 2D projection sharing the same OrbitCamera target (pan) and fov/distance (zoom). */
+export function project2D(
+  pt: Vec3,
+  cam: OrbitCamera,
+  cx: number,
+  cy: number
+): ProjectedPoint {
+  const scale = cam.fov / Math.max(cam.distance, 120);
+  const sx = cx + (pt.x - cam.target.x) * scale;
+  const sy = cy + (pt.y - cam.target.y) * scale;
+  return { sx, sy, zCam: cam.distance, scale, fog: 1.0, visible: true };
+}
+
+export function projectPoint(
+  pt: Vec3,
+  cam: OrbitCamera,
+  cx: number,
+  cy: number,
+  dimension: ViewDimension
+): ProjectedPoint {
+  return dimension === "2d" ? project2D(pt, cam, cx, cy) : project3D(pt, cam, cx, cy);
+}
+
 /** Draw a tilted 3D holographic floor grid to ground depth perception immediately. */
 export function draw3DFloorGrid(
   ctx: CanvasRenderingContext2D,

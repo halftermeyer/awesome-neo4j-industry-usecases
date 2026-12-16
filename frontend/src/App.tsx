@@ -15,6 +15,7 @@ import {
   triggerWhatIf,
 } from "./lib/api";
 import { buildLabelColorMap } from "./lib/labelColors";
+import type { ViewDimension } from "./lib/projection3d";
 import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
 import { extractGraphSchema } from "./lib/schemaArtifacts";
 import { ElectricWaveStage } from "./stage/ElectricWaveStage";
@@ -47,6 +48,15 @@ export const App: React.FC = () => {
   const [codeTab, setCodeTab] = useState<CodePanelTab>("cypher");
   const [isModelStage, setIsModelStage] = useState(false);
   const [schemaSelection, setSchemaSelection] = useState<SchemaSelection>(null);
+  const [viewDim, setViewDim] = useState<{
+    atlas: ViewDimension;
+    stage: ViewDimension;
+    model: ViewDimension;
+  }>({
+    atlas: "3d",
+    stage: "3d",
+    model: "2d",
+  });
 
   // Left-click -> Right-query live synchronization
   const [activeQueryId, setActiveQueryId] = useState<QueryTriggerId>("discovery");
@@ -391,6 +401,9 @@ export const App: React.FC = () => {
     : undefined;
 
   const isLive = Boolean(catalog.runtime?.auraConnected);
+  const activeCanvasKey: "atlas" | "stage" | "model" | null =
+    view === "atlas" ? "atlas" : view === "stage" ? (isModelStage ? "model" : "stage") : null;
+  const activeDim: ViewDimension = activeCanvasKey ? viewDim[activeCanvasKey] : "3d";
 
   return (
     <div className="app-shell">
@@ -444,6 +457,27 @@ export const App: React.FC = () => {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {activeCanvasKey && (
+            <div className="segmented" role="group" aria-label="Canvas projection mode">
+              <button
+                className={activeDim === "2d" ? "active" : ""}
+                onClick={() =>
+                  setViewDim((prev) => ({ ...prev, [activeCanvasKey]: "2d" }))
+                }
+              >
+                2D
+              </button>
+              <button
+                className={activeDim === "3d" ? "active" : ""}
+                onClick={() =>
+                  setViewDim((prev) => ({ ...prev, [activeCanvasKey]: "3d" }))
+                }
+              >
+                3D
+              </button>
+            </div>
+          )}
+
           <button className="icon-btn" onClick={() => setCmdOpen(true)}>
             Search <span className="kbd">⌘K</span>
           </button>
@@ -475,7 +509,12 @@ export const App: React.FC = () => {
 
       {/* Main Viewport */}
       {view === "atlas" && (
-        <GraphAtlas catalog={catalog} theme={theme} onSelectUseCase={openUseCase} />
+        <GraphAtlas
+          catalog={catalog}
+          theme={theme}
+          dimension={viewDim.atlas}
+          onSelectUseCase={openUseCase}
+        />
       )}
 
       {view === "list" && <DirectoryView catalog={catalog} onSelectUseCase={openUseCase} />}
@@ -486,6 +525,7 @@ export const App: React.FC = () => {
             <GraphModelStage
               graph={graph}
               theme={theme}
+              dimension={viewDim.model}
               industryColor={activeIndustry?.color || "#5dd8ff"}
               selection={schemaSelection}
               onSelect={setSchemaSelection}
@@ -495,6 +535,7 @@ export const App: React.FC = () => {
             <ElectricWaveStage
               graph={graph}
               theme={theme}
+              dimension={viewDim.stage}
               industryColor={activeIndustry?.color || "#5dd8ff"}
               activeBeat={activeQueryId}
               speedMode={speedMode}
@@ -572,7 +613,7 @@ export const App: React.FC = () => {
                   marginBottom: 3,
                 }}
               >
-                3D Graph Model · Click any :Label star or :RELATIONSHIP filament to inspect schema
+                {viewDim.model.toUpperCase()} Graph Model · Click any :Label star or :RELATIONSHIP filament to inspect schema
               </div>
               <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
                 {extractGraphSchema(graph).summaryText}
