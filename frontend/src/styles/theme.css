@@ -305,6 +305,69 @@ select {
 .beat-block.aha {
   border-left-color: var(--accent-emerald);
 }
+.beat-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 2px solid var(--panel-border);
+  border-radius: 0 10px 10px 0;
+  padding: 7px 10px;
+  margin-bottom: 7px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.beat-btn:hover {
+  background: rgba(93, 216, 255, 0.08);
+  border-color: rgba(93, 216, 255, 0.22);
+  border-left-color: var(--accent-cyan);
+}
+.beat-btn.aha {
+  border-left-color: var(--accent-emerald);
+}
+.beat-btn.active {
+  background: rgba(93, 216, 255, 0.14);
+  border-color: rgba(93, 216, 255, 0.4);
+  border-left: 3px solid var(--accent-cyan);
+}
+.beat-btn.aha.active {
+  background: rgba(79, 227, 154, 0.14);
+  border-color: rgba(79, 227, 154, 0.42);
+  border-left: 3px solid var(--accent-emerald);
+}
+.beat-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.beat-run-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--accent-cyan);
+  opacity: 0.78;
+}
+.beat-btn.active .beat-run-tag {
+  font-weight: 700;
+  opacity: 1;
+}
+
+@keyframes queryFlash {
+  0% {
+    box-shadow: 0 0 0 2px rgba(93, 216, 255, 0.85), 0 0 26px rgba(93, 216, 255, 0.45);
+    border-color: var(--accent-cyan);
+  }
+  100% {
+    box-shadow: none;
+    border-color: var(--panel-border);
+  }
+}
+
+.query-pulse {
+  animation: queryFlash 0.85s ease-out;
+}
 .beat-label {
   font-size: 10px;
   font-weight: 700;

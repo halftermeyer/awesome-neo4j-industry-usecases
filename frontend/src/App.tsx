@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CommandPalette } from "./atlas/CommandPalette";
 import { DirectoryView } from "./atlas/DirectoryView";
 import { GraphAtlas } from "./atlas/GraphAtlas";
-import { CodeTelemetryPanel } from "./hud/CodeTelemetryPanel";
+import { CodeTelemetryPanel, type CodePanelTab } from "./hud/CodeTelemetryPanel";
+import { GraphModelView } from "./hud/GraphModelView";
 import { NarrativeCard } from "./hud/NarrativeCard";
 import { NodeInspector } from "./hud/NodeInspector";
 import { PersonaSwitcher } from "./hud/PersonaSwitcher";
@@ -14,6 +15,7 @@ import {
   teardownAgaSession,
   triggerWhatIf,
 } from "./lib/api";
+import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
 import { ElectricWaveStage } from "./stage/ElectricWaveStage";
 import { TourBar } from "./tour/TourBar";
 import type {
@@ -40,6 +42,12 @@ export const App: React.FC = () => {
   const [theme, setTheme] = useState<"nocturnal" | "boardroom">("nocturnal");
   const [cmdOpen, setCmdOpen] = useState(false);
   const [codeCollapsed, setCodeCollapsed] = useState(false);
+  const [codeTab, setCodeTab] = useState<CodePanelTab>("cypher");
+  const [modelModalOpen, setModelModalOpen] = useState(false);
+
+  // Left-click -> Right-query live synchronization
+  const [activeQueryId, setActiveQueryId] = useState<QueryTriggerId>("discovery");
+  const [queryPulseKey, setQueryPulseKey] = useState(0);
 
   // Stage controls
   const [speedMode, setSpeedMode] = useState<"story" | "lightning">("story");
@@ -60,12 +68,10 @@ export const App: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [timerProgress, setTimerProgress] = useState(0);
 
-  // Apply theme attribute to document root
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  // Initial load: catalog + AGA status + hash parsing
   useEffect(() => {
     const syncFromHash = (cat: CatalogPayload) => {
       const hash = window.location.hash;
@@ -98,7 +104,6 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  // Load use case graph whenever activeUseCaseId changes
   const loadUseCase = useCallback(async (id: string, persona?: string) => {
     const data = await fetchUseCaseGraph(id, persona);
     setGraph(data);
@@ -108,6 +113,10 @@ export const App: React.FC = () => {
     setWhatIfResult(null);
     setGdsActive(false);
     setGdsResult(null);
+    setModelModalOpen(false);
+    setActiveQueryId("discovery");
+    setCodeTab("cypher");
+    setQueryPulseKey((k) => k + 1);
     setWaveTrigger((v) => v + 1);
   }, []);
 
@@ -121,7 +130,6 @@ export const App: React.FC = () => {
     [loadUseCase]
   );
 
-  // Also load when activeUseCaseId is set via initial URL hash
   useEffect(() => {
     if (activeUseCaseId && (!graph || graph.useCase.id !== activeUseCaseId)) {
       loadUseCase(activeUseCaseId);
@@ -159,7 +167,6 @@ export const App: React.FC = () => {
     [activePlaylist, openUseCase]
   );
 
-  // Auto-advance Guided Tour timer ring
   useEffect(() => {
     if (!isPlaying || !activePlaylist) {
       setTimerProgress(0);
@@ -180,7 +187,6 @@ export const App: React.FC = () => {
     return () => window.clearInterval(interval);
   }, [isPlaying, activeUseCaseId, activePlaylist, view, openUseCase, stepTour]);
 
-  // Presenter Keyboard Shortcuts (AoC-2026 faithful)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -207,7 +213,13 @@ export const App: React.FC = () => {
         setXrayMode((v) => !v);
       } else if (e.key.toLowerCase() === "s" && view === "stage") {
         setSpeedMode((v) => (v === "story" ? "lightning" : "story"));
+      } else if (e.key.toLowerCase() === "m" && view === "stage") {
+        setModelModalOpen((v) => !v);
       } else if (e.key.toLowerCase() === "g" || e.key === "Escape") {
+        if (modelModalOpen) {
+          setModelModalOpen(false);
+          return;
+        }
         setIsPlaying(false);
         setView("atlas");
         window.location.hash = "#graph";
@@ -215,7 +227,31 @@ export const App: React.FC = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cmdOpen, stepTour, view]);
+  }, [cmdOpen, modelModalOpen, stepTour, view]);
+
+  const scenarioQueries = useMemo(
+    () => (graph ? buildScenarioQueries(graph) : null),
+    [graph]
+  );
+
+  const handleRunBeatQuery = (trigger: "hook" | "discovery" | "aha" | "takeaway") => {
+    setIsPlaying(false);
+    setCodeCollapsed(false);
+    setActiveQueryId(trigger);
+    setCodeTab("cypher");
+    setQueryPulseKey((k) => k + 1);
+    setWaveTrigger((v) => v + 1);
+    if (trigger === "aha" && graph) {
+      const targetId = graph.explainabilityPath[graph.explainabilityPath.length - 1];
+      const targetNode = graph.nodes.find((n) => n.id === targetId && !n.prunedByRbac) || null;
+      setSelectedNode(targetNode);
+    } else if (trigger === "hook" && graph) {
+      const rootNode = graph.nodes.find((n) => n.id === graph.rootId) || null;
+      setSelectedNode(rootNode);
+    } else {
+      setSelectedNode(null);
+    }
+  };
 
   const handleSwitchPersona = async (persona: string) => {
     if (!activeUseCaseId) return;
@@ -223,18 +259,29 @@ export const App: React.FC = () => {
     const updated = await fetchUseCaseGraph(activeUseCaseId, persona);
     setGraph(updated);
     setSelectedNode(null);
+    setCodeCollapsed(false);
+    setActiveQueryId("rbac");
+    setCodeTab("rbac");
+    setQueryPulseKey((k) => k + 1);
     setWaveTrigger((v) => v + 1);
   };
 
   const handleToggleWhatIf = async () => {
     if (!activeUseCaseId) return;
     setIsPlaying(false);
+    setCodeCollapsed(false);
     if (whatIfActive) {
       setWhatIfActive(false);
       setWhatIfResult(null);
+      setActiveQueryId("discovery");
+      setCodeTab("cypher");
+      setQueryPulseKey((k) => k + 1);
       return;
     }
     setWhatIfActive(true);
+    setActiveQueryId("whatif");
+    setCodeTab("cypher");
+    setQueryPulseKey((k) => k + 1);
     const res = await triggerWhatIf(activeUseCaseId);
     setWhatIfResult(res);
     setWaveTrigger((v) => v + 1);
@@ -243,11 +290,18 @@ export const App: React.FC = () => {
   const handleRunAga = async () => {
     if (!activeUseCaseId) return;
     setIsPlaying(false);
+    setCodeCollapsed(false);
     if (gdsActive) {
       setGdsActive(false);
       setGdsResult(null);
+      setActiveQueryId("discovery");
+      setCodeTab("cypher");
+      setQueryPulseKey((k) => k + 1);
       return;
     }
+    setActiveQueryId("gds");
+    setCodeTab("gds");
+    setQueryPulseKey((k) => k + 1);
     setGdsRunning(true);
     setGdsProgress({ progress: 10, message: "Connecting to pooled AGA session..." });
     try {
@@ -309,7 +363,6 @@ export const App: React.FC = () => {
           <span className="brand-sub">37 Use Cases · 9 Aura DBs</span>
         </button>
 
-        {/* #graph <-> #list <-> Stage mode switcher */}
         <div className="segmented" role="navigation" aria-label="View mode">
           <button
             className={view === "atlas" ? "active" : ""}
@@ -344,7 +397,6 @@ export const App: React.FC = () => {
           )}
         </div>
 
-        {/* Right utilities: Search (Cmd+K), Mode pill, AGA pill, Boardroom Light toggle */}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button className="icon-btn" onClick={() => setCmdOpen(true)}>
             Search <span className="kbd">⌘K</span>
@@ -382,7 +434,7 @@ export const App: React.FC = () => {
 
       {view === "list" && <DirectoryView catalog={catalog} onSelectUseCase={openUseCase} />}
 
-      {view === "stage" && graph && (
+      {view === "stage" && graph && scenarioQueries && (
         <>
           <ElectricWaveStage
             graph={graph}
@@ -411,23 +463,33 @@ export const App: React.FC = () => {
           <NarrativeCard
             graph={graph}
             industry={activeIndustry}
+            activeQueryId={activeQueryId}
             whatIfActive={whatIfActive}
             whatIfResult={whatIfResult}
             gdsActive={gdsActive}
             gdsRunning={gdsRunning}
             gdsProgress={gdsProgress}
             gdsResult={gdsResult}
+            onRunBeatQuery={handleRunBeatQuery}
             onToggleWhatIf={handleToggleWhatIf}
             onRunAga={handleRunAga}
+            onOpenModel={() => setModelModalOpen(true)}
           />
 
           <CodeTelemetryPanel
             graph={graph}
+            industryColor={activeIndustry?.color || "#5dd8ff"}
+            activeTab={codeTab}
+            activeQuery={scenarioQueries[activeQueryId]}
+            gdsQuery={scenarioQueries.gds.cypher}
+            rbacQuery={scenarioQueries.rbac.cypher}
+            queryPulseKey={queryPulseKey}
             collapsed={codeCollapsed}
+            onSelectTab={setCodeTab}
             onToggleCollapse={() => setCodeCollapsed((c) => !c)}
+            onExpandModel={() => setModelModalOpen(true)}
           />
 
-          {/* Explainability Path Ribbon (bottom-center) */}
           <div className="explain-ribbon">
             <div
               style={{
@@ -455,6 +517,15 @@ export const App: React.FC = () => {
               setWaveTrigger((v) => v + 1);
             }}
           />
+
+          {modelModalOpen && (
+            <GraphModelView
+              graph={graph}
+              industryColor={activeIndustry?.color || "#5dd8ff"}
+              expanded
+              onCloseModal={() => setModelModalOpen(false)}
+            />
+          )}
         </>
       )}
 
@@ -468,6 +539,7 @@ export const App: React.FC = () => {
         timerProgress={timerProgress}
         speedMode={speedMode}
         xrayMode={xrayMode}
+        modelOpen={modelModalOpen}
         onSelectPlaylist={(pid) => {
           setActivePlaylistId(pid);
           setIsPlaying(false);
@@ -488,8 +560,10 @@ export const App: React.FC = () => {
         onReplayWave={() => setWaveTrigger((v) => v + 1)}
         onToggleSpeed={() => setSpeedMode((s) => (s === "story" ? "lightning" : "story"))}
         onToggleXray={() => setXrayMode((x) => !x)}
+        onToggleModel={() => setModelModalOpen((m) => !m)}
         onReturnToAtlas={() => {
           setIsPlaying(false);
+          setModelModalOpen(false);
           setView("atlas");
           window.location.hash = "#graph";
         }}

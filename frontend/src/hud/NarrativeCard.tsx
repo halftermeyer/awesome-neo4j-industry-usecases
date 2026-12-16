@@ -1,4 +1,5 @@
 import React from "react";
+import type { QueryTriggerId } from "../lib/scenarioQueries";
 import type {
   AgaRunResult,
   IndustryMeta,
@@ -9,30 +10,48 @@ import type {
 interface NarrativeCardProps {
   graph: UseCaseGraphPayload;
   industry?: IndustryMeta;
+  activeQueryId: QueryTriggerId;
   whatIfActive: boolean;
   whatIfResult: WhatIfExecutionResult | null;
   gdsActive: boolean;
   gdsRunning: boolean;
   gdsProgress: { progress: number; message: string } | null;
   gdsResult: AgaRunResult | null;
+  onRunBeatQuery: (trigger: "hook" | "discovery" | "aha" | "takeaway") => void;
   onToggleWhatIf: () => void;
   onRunAga: () => void;
+  onOpenModel: () => void;
 }
 
 export const NarrativeCard: React.FC<NarrativeCardProps> = ({
   graph,
   industry,
+  activeQueryId,
   whatIfActive,
   whatIfResult,
   gdsActive,
   gdsRunning,
   gdsProgress,
   gdsResult,
+  onRunBeatQuery,
   onToggleWhatIf,
   onRunAga,
+  onOpenModel,
 }) => {
   const { useCase } = graph;
   const n = useCase.narrative;
+
+  const beats: Array<{
+    id: "hook" | "discovery" | "aha" | "takeaway";
+    label: string;
+    text: string;
+    isAha?: boolean;
+  }> = [
+    { id: "hook", label: "1 · Executive Hook", text: n.hook },
+    { id: "discovery", label: "2 · Multi-Hop Discovery", text: n.discoveryPrompt },
+    { id: "aha", label: "3 · Aha! Moment", text: n.ahaMoment, isAha: true },
+    { id: "takeaway", label: "4 · Business Takeaway", text: n.businessTakeaway },
+  ];
 
   return (
     <aside className="hud-panel narrative-card">
@@ -40,15 +59,14 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
         <span className="industry-chip" style={{ color: industry?.color || "#5dd8ff" }}>
           {industry?.shortName || useCase.industry} · {useCase.subDomain}
         </span>
-        <span
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 10.5,
-            color: "var(--text-muted)",
-          }}
+        <button
+          className="icon-btn"
+          style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+          onClick={onOpenModel}
+          title="Inspect Graph Data Model (M)"
         >
-          db:{useCase.database}
-        </span>
+          Model <span className="kbd">M</span>
+        </button>
       </div>
 
       <h2 className="card-title">{useCase.title}</h2>
@@ -58,27 +76,35 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
         <span className="kpi-label">{n.kpiLabel}</span>
       </div>
 
-      <div className="beat-block">
-        <div className="beat-label">1 · Executive Hook</div>
-        <p className="beat-text">{n.hook}</p>
+      <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginBottom: 6 }}>
+        Click any beat or action below to run &amp; inspect its live Cypher query →
       </div>
 
-      <div className="beat-block">
-        <div className="beat-label">2 · Multi-Hop Discovery</div>
-        <p className="beat-text">{n.discoveryPrompt}</p>
-      </div>
-
-      <div className="beat-block aha">
-        <div className="beat-label" style={{ color: "var(--accent-emerald)" }}>
-          3 · Aha! Moment
-        </div>
-        <p className="beat-text">{n.ahaMoment}</p>
-      </div>
-
-      <div className="beat-block">
-        <div className="beat-label">4 · Business Takeaway</div>
-        <p className="beat-text">{n.businessTakeaway}</p>
-      </div>
+      {beats.map((b) => {
+        const isActive = activeQueryId === b.id;
+        return (
+          <button
+            key={b.id}
+            type="button"
+            className={`beat-btn ${b.isAha ? "aha" : ""} ${isActive ? "active" : ""}`}
+            onClick={() => onRunBeatQuery(b.id)}
+          >
+            <div className="beat-header-row">
+              <span
+                className="beat-label"
+                style={{
+                  marginBottom: 0,
+                  color: b.isAha ? "var(--accent-emerald)" : undefined,
+                }}
+              >
+                {b.label}
+              </span>
+              <span className="beat-run-tag">{isActive ? "▶ Running →" : "Run Cypher →"}</span>
+            </div>
+            <p className="beat-text">{b.text}</p>
+          </button>
+        );
+      })}
 
       <div className="action-stack">
         <button
@@ -86,7 +112,7 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
           onClick={onToggleWhatIf}
         >
           <span>{whatIfActive ? "Reset What-If Simulation" : `What-If: ${graph.whatIf.title}`}</span>
-          <span className="kbd">0 writes</span>
+          <span className="kbd">{activeQueryId === "whatif" ? "▶ →" : "0 writes"}</span>
         </button>
 
         {whatIfActive && (
@@ -121,7 +147,7 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
               ? "Clear Serverless GDS Overlay"
               : "Run Aura Graph Analytics (.stream)"}
           </span>
-          <span className="kbd">AGA</span>
+          <span className="kbd">{activeQueryId === "gds" ? "▶ →" : "AGA"}</span>
         </button>
 
         {gdsRunning && gdsProgress && (

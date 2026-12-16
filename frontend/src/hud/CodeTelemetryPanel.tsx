@@ -1,17 +1,27 @@
-import React, { useState } from "react";
+import React from "react";
+import type { ActiveQuerySpec } from "../lib/scenarioQueries";
 import type { UseCaseGraphPayload } from "../types/demo";
+import { GraphModelView } from "./GraphModelView";
+
+export type CodePanelTab = "cypher" | "model" | "sql" | "rbac" | "gds";
 
 interface CodeTelemetryPanelProps {
   graph: UseCaseGraphPayload;
+  industryColor: string;
+  activeTab: CodePanelTab;
+  activeQuery: ActiveQuerySpec;
+  gdsQuery: string;
+  rbacQuery: string;
+  queryPulseKey: number;
   collapsed: boolean;
+  onSelectTab: (tab: CodePanelTab) => void;
   onToggleCollapse: () => void;
+  onExpandModel: () => void;
 }
-
-type CodeTab = "cypher" | "sql" | "rbac" | "gds";
 
 function highlightCypher(code: string): React.ReactNode {
   const keywords =
-    /\b(MATCH|OPTIONAL|WHERE|RETURN|WITH|ORDER BY|ASC|DESC|LIMIT|PROFILE|CALL|YIELD|GRANT|DENY|READ|TRAVERSE|ON|GRAPH|NODES|FOR|IN|AND|OR|AS|DISTINCT|CASE|WHEN|THEN|ELSE|END|REDUCE|COUNT|COLLECT|SUM|LENGTH)\b/g;
+    /\b(MATCH|OPTIONAL|WHERE|RETURN|WITH|ORDER BY|ASC|DESC|LIMIT|PROFILE|CALL|YIELD|GRANT|DENY|READ|TRAVERSE|ON|GRAPH|NODES|FOR|IN|AND|OR|AS|DISTINCT|CASE|WHEN|THEN|ELSE|END|REDUCE|COUNT|COLLECT|SUM|LENGTH|SET|COALESCE|ROUND|LABELS|ALL|SHORTEST)\b/g;
   const parts = code.split(keywords);
   return parts.map((part, idx) =>
     idx % 2 === 1 ? (
@@ -26,24 +36,19 @@ function highlightCypher(code: string): React.ReactNode {
 
 export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
   graph,
+  industryColor,
+  activeTab,
+  activeQuery,
+  gdsQuery,
+  rbacQuery,
+  queryPulseKey,
   collapsed,
+  onSelectTab,
   onToggleCollapse,
+  onExpandModel,
 }) => {
-  const [tab, setTab] = useState<CodeTab>("cypher");
   const { useCase, telemetry } = graph;
   const speedup = Math.max(1, Math.round(telemetry.sqlMs / Math.max(telemetry.elapsedMs, 0.5)));
-
-  const rbacSnippet = `// Neo4j Aura Business Critical RBAC / PBAC / ABAC\n// Active Persona: ${
-    graph.activePersona || "default_reader"
-  }\n// Database: ${useCase.database} (RoutingControl.READ)\n\n${
-    graph.rbacDiff?.summary || "Read-only role enforced natively inside Neo4j."
-  }\n\nGRANT ACCESS ON DATABASE \`${useCase.database}\` TO ${
-    graph.activePersona || "atlas_reader"
-  };\nGRANT MATCH {*} ON GRAPH \`${useCase.database}\` ELEMENTS * TO ${
-    graph.activePersona || "atlas_reader"
-  };`;
-
-  const gdsSnippet = `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 DB writes)\nCALL gds.graph.project(\n  '${useCase.id}-proj',\n  ${JSON.stringify(useCase.labels.slice(0, 4))},\n  ${JSON.stringify(useCase.relationships.slice(0, 4))}\n)\nYIELD graphName, nodeCount, relationshipCount;\n\n// Algorithm: ${graph.gds.algorithm}\n// Streamed directly to client without mutating AuraDB`;
 
   if (collapsed) {
     return (
@@ -52,7 +57,7 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
         style={{ position: "fixed", top: 68, right: 16, zIndex: 30 }}
         onClick={onToggleCollapse}
       >
-        Show Cypher & PROFILE Telemetry
+        Show Query, Model &amp; Telemetry
       </button>
     );
   }
@@ -68,38 +73,84 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
         }}
       >
         <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 13 }}>
-          Live Query & Proof Engine
+          Live Query &amp; Graph Model
         </span>
-        <button
-          className="icon-btn"
-          style={{ padding: "3px 8px", fontSize: 11, boxShadow: "none" }}
-          onClick={onToggleCollapse}
-        >
-          Hide
-        </button>
+        <div style={{ display: "flex", gap: 6 }}>
+          {activeTab === "model" && (
+            <button
+              className="icon-btn"
+              style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+              onClick={onExpandModel}
+            >
+              Expand <span className="kbd">M</span>
+            </button>
+          )}
+          <button
+            className="icon-btn"
+            style={{ padding: "3px 8px", fontSize: 11, boxShadow: "none" }}
+            onClick={onToggleCollapse}
+          >
+            Hide
+          </button>
+        </div>
       </div>
 
       <div className="tab-row">
-        <button className={tab === "cypher" ? "active" : ""} onClick={() => setTab("cypher")}>
+        <button className={activeTab === "cypher" ? "active" : ""} onClick={() => onSelectTab("cypher")}>
           Cypher
         </button>
-        <button className={tab === "sql" ? "active" : ""} onClick={() => setTab("sql")}>
-          SQL ({telemetry.sqlJoins} JOINs)
+        <button className={activeTab === "model" ? "active" : ""} onClick={() => onSelectTab("model")}>
+          Model
         </button>
-        <button className={tab === "rbac" ? "active" : ""} onClick={() => setTab("rbac")}>
-          RBAC / ABAC
+        <button className={activeTab === "sql" ? "active" : ""} onClick={() => onSelectTab("sql")}>
+          SQL ({telemetry.sqlJoins})
         </button>
-        <button className={tab === "gds" ? "active" : ""} onClick={() => setTab("gds")}>
-          GDS .stream
+        <button className={activeTab === "rbac" ? "active" : ""} onClick={() => onSelectTab("rbac")}>
+          RBAC
+        </button>
+        <button className={activeTab === "gds" ? "active" : ""} onClick={() => onSelectTab("gds")}>
+          GDS
         </button>
       </div>
 
-      <pre className="code-block">
-        {tab === "cypher" && highlightCypher(useCase.cypherQuery.trim())}
-        {tab === "sql" && (useCase.sqlContrast?.sqlQuery || "-- Equivalent recursive SQL JOINs").trim()}
-        {tab === "rbac" && highlightCypher(rbacSnippet)}
-        {tab === "gds" && highlightCypher(gdsSnippet)}
-      </pre>
+      {/* Live Trigger Banner linking Left Click -> Right Query */}
+      {activeTab !== "model" && (
+        <div
+          key={`banner-${queryPulseKey}`}
+          className="query-pulse"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            padding: "6px 10px",
+            marginBottom: 8,
+            borderRadius: 9,
+            background: "rgba(93, 216, 255, 0.1)",
+            border: "1px solid rgba(93, 216, 255, 0.3)",
+            fontSize: 11,
+          }}
+        >
+          <span style={{ color: "var(--accent-cyan)", fontWeight: 700 }}>
+            ▶ {activeQuery.label}
+          </span>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--text-muted)" }}>
+            db:{useCase.database}
+          </span>
+        </div>
+      )}
+
+      {activeTab === "model" ? (
+        <GraphModelView graph={graph} industryColor={industryColor} />
+      ) : (
+        <pre key={`code-${queryPulseKey}-${activeTab}`} className="code-block query-pulse">
+          {activeTab === "cypher" && highlightCypher(activeQuery.cypher.trim())}
+          {activeTab === "sql" &&
+            (useCase.sqlContrast?.sqlQuery || "-- Equivalent recursive SQL JOINs").trim()}
+          {activeTab === "rbac" && highlightCypher(rbacQuery.trim())}
+          {activeTab === "gds" && highlightCypher(gdsQuery.trim())}
+        </pre>
+      )}
 
       {/* Live PROFILE vs RDBMS Telemetry Comparison */}
       <div className="telemetry-grid">
@@ -151,9 +202,7 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
           fontSize: 11,
         }}
       >
-        <span style={{ color: "var(--text-secondary)" }}>
-          Index-free adjacency advantage
-        </span>
+        <span style={{ color: "var(--text-secondary)" }}>Index-free adjacency advantage</span>
         <strong style={{ color: "var(--accent-cyan)", fontFamily: "var(--font-mono)" }}>
           {speedup}x faster
         </strong>

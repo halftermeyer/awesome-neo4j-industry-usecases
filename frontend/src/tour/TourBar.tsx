@@ -10,6 +10,7 @@ interface TourBarProps {
   timerProgress: number;
   speedMode: "story" | "lightning";
   xrayMode: boolean;
+  modelOpen: boolean;
   onSelectPlaylist: (playlistId: string) => void;
   onStep: (delta: number) => void;
   onJumpToIndex: (index: number) => void;
@@ -17,6 +18,7 @@ interface TourBarProps {
   onReplayWave: () => void;
   onToggleSpeed: () => void;
   onToggleXray: () => void;
+  onToggleModel: () => void;
   onReturnToAtlas: () => void;
 }
 
@@ -29,6 +31,7 @@ export const TourBar: React.FC<TourBarProps> = ({
   timerProgress,
   speedMode,
   xrayMode,
+  modelOpen,
   onSelectPlaylist,
   onStep,
   onJumpToIndex,
@@ -36,6 +39,7 @@ export const TourBar: React.FC<TourBarProps> = ({
   onReplayWave,
   onToggleSpeed,
   onToggleXray,
+  onToggleModel,
   onReturnToAtlas,
 }) => {
   const activePlaylist = playlists.find((p) => p.id === activePlaylistId) || playlists[0];
@@ -194,6 +198,14 @@ export const TourBar: React.FC<TourBarProps> = ({
               title="Toggle X-Ray Hop & Edge Labels (X)"
             >
               X-Ray <span className="kbd">X</span>
+            </button>
+            <button
+              className={`icon-btn ${modelOpen ? "active" : ""}`}
+              style={{ padding: "5px 10px", boxShadow: "none" }}
+              onClick={onToggleModel}
+              title="Toggle Graph Data Model Schema Overlay (M)"
+            >
+              Model <span className="kbd">M</span>
             </button>
             <button
               className="icon-btn"
