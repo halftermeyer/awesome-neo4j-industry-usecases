@@ -17,6 +17,7 @@ import {
   type DerivedNodeType,
   type DerivedRelType,
   type LabelSupertype,
+  type SchemaScope,
 } from "../lib/schemaArtifacts";
 import type { UseCaseGraphPayload } from "../types/demo";
 
@@ -32,6 +33,8 @@ interface GraphModelStageProps {
   graph: UseCaseGraphPayload;
   theme: "nocturnal" | "boardroom";
   dimension: ViewDimension;
+  scope: SchemaScope;
+  onChangeScope: (scope: SchemaScope) => void;
   industryColor: string;
   selection: SchemaSelection;
   onSelect: (selection: SchemaSelection) => void;
@@ -50,182 +53,261 @@ interface SchemaEdgeRender {
   pairTotal: number;
 }
 
-/**
- * Hierarchy-aware 3D layout:
- *  - Groups subtypes around their supertype anchor
- *  - Places multi-label intersection subtypes (2+ parents) cleanly in the overlap zone between parent anchors
- *    so 3D Venn shells intersect organically!
- */
-function computeSchemaLayout3D(
-  nodeTypes: DerivedNodeType[],
-  supertypes: LabelSupertype[]
-): { nodePos: Map<string, Vec3>; superAnchors: Map<string, Vec3> } {
-  const nodePos = new Map<string, Vec3>();
-  const superAnchors = new Map<string, Vec3>();
+interface RenderNodeInstance {
+  key: string;
+  nt: DerivedNodeType;
+  supertypeLabel: string | null;
+  isDuplicate: boolean;
+}
 
-  const stCount = supertypes.length;
-  const stRingR = stCount <= 2 ? 155 : 185;
-  supertypes.forEach((st, idx) => {
-    const theta = (idx / Math.max(stCount, 1)) * Math.PI * 2 - Math.PI / 6;
-    superAnchors.set(st.label, {
-      x: Math.cos(theta) * stRingR,
-      y: idx % 2 === 0 ? 18 : -16,
-      z: Math.sin(theta) * stRingR,
-    });
-  });
-
-  if (nodeTypes.length === 0) return { nodePos, superAnchors };
-  if (nodeTypes.length === 1) {
-    nodePos.set(nodeTypes[0].label, { x: 0, y: 0, z: 0 });
-    return { nodePos, superAnchors };
-  }
-
-  // Group nodes by their parent signature so siblings spread cleanly without overlapping
-  const bucketMap = new Map<string, DerivedNodeType[]>();
-  for (const nt of nodeTypes) {
-    const sig = [...nt.parentLabels].sort().join("|") || "__standalone__";
-    const arr = bucketMap.get(sig) || [];
-    arr.push(nt);
-    bucketMap.set(sig, arr);
-  }
-
-  let standaloneIdx = 0;
-  for (const [sig, members] of bucketMap.entries()) {
-    if (sig === "__standalone__") {
-      members.forEach((nt) => {
-        const theta = (standaloneIdx / Math.max(members.length, 1)) * Math.PI * 2 + 0.8;
-        standaloneIdx++;
-        nodePos.set(nt.label, {
-          x: Math.cos(theta) * 260,
-          y: 65,
-          z: Math.sin(theta) * 260,
-        });
-      });
-      continue;
-    }
-
-    const parents = sig.split("|");
-    // Centroid of parent supertype anchors (naturally lands in the Venn overlap zone when parents.length >= 2!)
-    let cx = 0,
-      cy = 0,
-      cz = 0;
-    for (const p of parents) {
-      const a = superAnchors.get(p) || { x: 0, y: 0, z: 0 };
-      cx += a.x;
-      cy += a.y;
-      cz += a.z;
-    }
-    cx /= parents.length;
-    cy /= parents.length;
-    cz /= parents.length;
-
-    const spreadR = parents.length >= 2 ? 62 : 95;
-    members.forEach((nt, idx) => {
-      if (members.length === 1) {
-        nodePos.set(nt.label, { x: cx, y: cy + 12, z: cz });
-      } else {
-        const ang = (idx / members.length) * Math.PI * 2 + parents.length * 0.6;
-        const yOff = ((idx % 3) - 1) * 42;
-        nodePos.set(nt.label, {
-          x: cx + Math.cos(ang) * spreadR,
-          y: cy + yOff,
-          z: cz + Math.sin(ang) * spreadR,
-        });
-      }
-    });
-  }
-
-  return { nodePos, superAnchors };
+function superZoneRadius(childCount: number): number {
+  if (childCount <= 1) return 72;
+  if (childCount === 2) return 98;
+  if (childCount === 3) return 116;
+  if (childCount === 4) return 132;
+  return 154;
 }
 
 /**
- * Crisp orthographic 2D schema layout (z = 0):
- *  - Generous horizontal/triangular spacing so Venn circles, subtype nodes, and labels never overlap
- *  - Multi-label intersection subtypes sit cleanly between their parent Venn centers
+ * Non-overlapping Venn layout (both 2D & 3D):
+ *  - Each supertype gets its own cleanly separated container circle/sphere (never overlapping)
+ *  - Multi-label intersection nodes are duplicated inside each supertype they belong to
+ *  - Duplicate copies are oriented toward their sibling container so subtle `≡` equivalence links are short & clean
  */
-function computeSchemaLayout2D(
+function computeVennSeparatedLayout(
   nodeTypes: DerivedNodeType[],
-  supertypes: LabelSupertype[]
-): { nodePos: Map<string, Vec3>; superAnchors: Map<string, Vec3> } {
+  supertypes: LabelSupertype[],
+  is2D: boolean
+): {
+  instances: RenderNodeInstance[];
+  nodePos: Map<string, Vec3>;
+  superAnchors: Map<string, Vec3>;
+} {
+  const instances: RenderNodeInstance[] = [];
   const nodePos = new Map<string, Vec3>();
   const superAnchors = new Map<string, Vec3>();
+  const nodeByLabel = new Map(nodeTypes.map((n) => [n.label, n]));
 
   const stCount = supertypes.length;
+  const radii = supertypes.map((st) => superZoneRadius(st.childLabels.length));
+  const maxR = radii.length > 0 ? Math.max(...radii) : 90;
+  const gap = is2D ? 72 : 68;
+
   supertypes.forEach((st, idx) => {
     if (stCount === 1) {
-      superAnchors.set(st.label, { x: 0, y: 20, z: 0 });
+      superAnchors.set(st.label, { x: 0, y: 12, z: 0 });
     } else if (stCount === 2) {
-      superAnchors.set(st.label, { x: idx === 0 ? -175 : 175, y: 20, z: 0 });
+      const halfSpan = (radii[0] + radii[1]) * 0.5 + gap * 0.65;
+      superAnchors.set(st.label, { x: idx === 0 ? -halfSpan : halfSpan, y: 12, z: 0 });
+    } else if (stCount === 3 && is2D) {
+      // Crisp non-overlapping triangle: Supertype 0 on top, 1 on bottom-right, 2 on bottom-left
+      const sep = maxR * 2 + gap;
+      if (idx === 0) {
+        superAnchors.set(st.label, { x: 0, y: -sep * 0.42 + 12, z: 0 });
+      } else if (idx === 1) {
+        superAnchors.set(st.label, { x: sep * 0.56, y: sep * 0.36 + 12, z: 0 });
+      } else {
+        superAnchors.set(st.label, { x: -sep * 0.56, y: sep * 0.36 + 12, z: 0 });
+      }
     } else {
-      // Clean spacious triangle / polygon in 2D XY
+      const ringR = Math.max(
+        maxR * 1.45 + gap * 0.6,
+        (maxR * 2 + gap) / (2 * Math.sin(Math.PI / Math.max(stCount, 3)))
+      );
       const ang = (idx / stCount) * Math.PI * 2 - Math.PI / 2;
-      superAnchors.set(st.label, {
-        x: Math.cos(ang) * 215,
-        y: Math.sin(ang) * 145 + 32,
-        z: 0,
-      });
+      if (is2D) {
+        superAnchors.set(st.label, {
+          x: Math.cos(ang) * ringR,
+          y: Math.sin(ang) * ringR * 0.86 + 12,
+          z: 0,
+        });
+      } else {
+        superAnchors.set(st.label, {
+          x: Math.cos(ang) * ringR,
+          y: idx % 2 === 0 ? 18 : -18,
+          z: Math.sin(ang) * ringR,
+        });
+      }
     }
   });
 
-  if (nodeTypes.length === 0) return { nodePos, superAnchors };
-  if (nodeTypes.length === 1) {
-    nodePos.set(nodeTypes[0].label, { x: 0, y: 0, z: 0 });
-    return { nodePos, superAnchors };
-  }
+  // Populate each supertype container with its own concrete child instances (duplicating multi-label nodes)
+  for (const st of supertypes) {
+    const anchor = superAnchors.get(st.label) || { x: 0, y: 0, z: 0 };
+    const children = st.childLabels
+      .map((lbl) => nodeByLabel.get(lbl))
+      .filter((n): n is DerivedNodeType => Boolean(n));
 
-  const bucketMap = new Map<string, DerivedNodeType[]>();
-  for (const nt of nodeTypes) {
-    const sig = [...nt.parentLabels].sort().join("|") || "__standalone__";
-    const arr = bucketMap.get(sig) || [];
-    arr.push(nt);
-    bucketMap.set(sig, arr);
-  }
+    if (children.length === 0) continue;
 
-  let standaloneIdx = 0;
-  for (const [sig, members] of bucketMap.entries()) {
-    if (sig === "__standalone__") {
-      members.forEach((nt) => {
-        const x = (standaloneIdx - (members.length - 1) / 2) * 120;
-        standaloneIdx++;
-        nodePos.set(nt.label, { x, y: 200, z: 0 });
-      });
-      continue;
+    // Sort children by preferred angle toward their other parent supertype(s) so equivalence links are short
+    const withAngles = children.map((nt, idx) => {
+      const otherParents = nt.parentLabels.filter((p) => p !== st.label);
+      let prefAngle: number | null = null;
+      if (otherParents.length > 0) {
+        let tx = 0,
+          ty = 0;
+        for (const op of otherParents) {
+          const oa = superAnchors.get(op);
+          if (oa) {
+            tx += oa.x - anchor.x;
+            ty += (is2D ? oa.y - anchor.y : oa.z - anchor.z);
+          }
+        }
+        if (Math.hypot(tx, ty) > 1) prefAngle = Math.atan2(ty, tx);
+      }
+      return { nt, idx, prefAngle };
+    });
+
+    const childCount = withAngles.length;
+    const childRingR =
+      childCount <= 1
+        ? 0
+        : childCount === 2
+          ? 48
+          : childCount === 3
+            ? 60
+            : childCount === 4
+              ? 72
+              : 88;
+
+    // Compute evenly spaced slots rotated to best align any multi-label child with its sibling container
+    let baseAngle = -Math.PI / 2;
+    const firstMulti = withAngles.find((w) => w.prefAngle !== null);
+    if (firstMulti && firstMulti.prefAngle !== null) {
+      baseAngle = firstMulti.prefAngle;
+    }
+    // Order so multi-label children with prefAngle get assigned closest slots first
+    const slots = Array.from({ length: childCount }, (_, i) => baseAngle + (i / childCount) * Math.PI * 2);
+    const usedSlots = new Set<number>();
+    const assigned = new Map<string, number>();
+
+    for (const item of withAngles) {
+      if (item.prefAngle === null) continue;
+      let bestSlot = 0;
+      let bestDiff = Infinity;
+      for (let s = 0; s < slots.length; s++) {
+        if (usedSlots.has(s)) continue;
+        const diff = Math.abs(Math.atan2(Math.sin(slots[s] - item.prefAngle), Math.cos(slots[s] - item.prefAngle)));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestSlot = s;
+        }
+      }
+      usedSlots.add(bestSlot);
+      assigned.set(item.nt.label, slots[bestSlot]);
+    }
+    let nextSlot = 0;
+    for (const item of withAngles) {
+      if (!assigned.has(item.nt.label)) {
+        while (usedSlots.has(nextSlot)) nextSlot++;
+        usedSlots.add(nextSlot);
+        assigned.set(item.nt.label, slots[nextSlot] ?? 0);
+      }
     }
 
-    const parents = sig.split("|");
-    let cx = 0,
-      cy = 0;
-    for (const p of parents) {
-      const a = superAnchors.get(p) || { x: 0, y: 0, z: 0 };
-      cx += a.x;
-      cy += a.y;
-    }
-    cx /= parents.length;
-    cy /= parents.length;
-
-    if (members.length === 1) {
-      nodePos.set(members[0].label, { x: cx, y: cy, z: 0 });
-    } else if (parents.length >= 2) {
-      // Stack shared multi-label intersection subtypes cleanly along the overlap corridor
-      members.forEach((nt, idx) => {
-        const offset = (idx - (members.length - 1) / 2) * 76;
-        nodePos.set(nt.label, { x: cx + (idx % 2 === 0 ? -10 : 10), y: cy + offset, z: 0 });
+    for (const { nt } of withAngles) {
+      const key = `${st.label}::${nt.label}`;
+      const ang = assigned.get(nt.label) ?? 0;
+      instances.push({
+        key,
+        nt,
+        supertypeLabel: st.label,
+        isDuplicate: nt.parentLabels.length > 1,
       });
-    } else {
-      // Spread single-parent subtypes cleanly in a generous 2D ring around their supertype center
-      const r = members.length <= 3 ? 96 : 114;
-      members.forEach((nt, idx) => {
-        const ang = (idx / members.length) * Math.PI * 2 - Math.PI / 4;
-        nodePos.set(nt.label, {
-          x: cx + Math.cos(ang) * r,
-          y: cy + Math.sin(ang) * r * 0.85,
+      if (childCount === 1) {
+        nodePos.set(key, { x: anchor.x, y: anchor.y, z: anchor.z });
+      } else if (is2D) {
+        nodePos.set(key, {
+          x: anchor.x + Math.cos(ang) * childRingR,
+          y: anchor.y + Math.sin(ang) * childRingR * 0.9,
           z: 0,
         });
-      });
+      } else {
+        nodePos.set(key, {
+          x: anchor.x + Math.cos(ang) * childRingR,
+          y: anchor.y + Math.sin(ang * 2) * 20,
+          z: anchor.z + Math.sin(ang) * childRingR,
+        });
+      }
     }
   }
 
-  return { nodePos, superAnchors };
+  // Standalone nodes (no parent supertype) placed cleanly in a row below the containers
+  const standalones = nodeTypes.filter((nt) => nt.parentLabels.length === 0);
+  const bottomY =
+    supertypes.reduce((m, st, i) => {
+      const a = superAnchors.get(st.label);
+      return Math.max(m, (a?.y ?? 0) + radii[i]);
+    }, 100) + 64;
+
+  standalones.forEach((nt, idx) => {
+    const key = `__standalone__::${nt.label}`;
+    instances.push({ key, nt, supertypeLabel: null, isDuplicate: false });
+    const x = (idx - (standalones.length - 1) / 2) * 124;
+    nodePos.set(key, { x, y: bottomY, z: 0 });
+  });
+
+  return { instances, nodePos, superAnchors };
+}
+
+/**
+ * IS_A taxonomy layout (single instance per concrete node below the abstract supertype row).
+ */
+function computeIsaLayout(
+  nodeTypes: DerivedNodeType[],
+  supertypes: LabelSupertype[],
+  is2D: boolean
+): {
+  instances: RenderNodeInstance[];
+  nodePos: Map<string, Vec3>;
+  superAnchors: Map<string, Vec3>;
+} {
+  const instances: RenderNodeInstance[] = nodeTypes.map((nt) => ({
+    key: nt.label,
+    nt,
+    supertypeLabel: null,
+    isDuplicate: false,
+  }));
+  const nodePos = new Map<string, Vec3>();
+  const superAnchors = new Map<string, Vec3>();
+
+  supertypes.forEach((st, idx) => {
+    const x = (idx - (supertypes.length - 1) / 2) * 195;
+    superAnchors.set(st.label, { x, y: -185, z: 0 });
+  });
+
+  const count = nodeTypes.length;
+  if (count === 0) return { instances, nodePos, superAnchors };
+  if (count === 1) {
+    nodePos.set(nodeTypes[0].label, { x: 0, y: 40, z: 0 });
+    return { instances, nodePos, superAnchors };
+  }
+
+  if (is2D) {
+    // Clean 1 or 2 horizontal rows below the abstract supertype row
+    const perRow = count <= 5 ? count : Math.ceil(count / 2);
+    nodeTypes.forEach((nt, idx) => {
+      const row = Math.floor(idx / perRow);
+      const col = idx % perRow;
+      const colsInRow = row === 0 ? Math.min(perRow, count) : count - perRow;
+      const x = (col - (colsInRow - 1) / 2) * 138;
+      const y = 32 + row * 124;
+      nodePos.set(nt.label, { x, y, z: 0 });
+    });
+  } else {
+    const ringR = count <= 4 ? 145 : 195;
+    nodeTypes.forEach((nt, idx) => {
+      const theta = (idx / count) * Math.PI * 2 - Math.PI / 6;
+      nodePos.set(nt.label, {
+        x: Math.cos(theta) * ringR,
+        y: 52 + (idx % 2 === 0 ? 14 : -14),
+        z: Math.sin(theta) * ringR,
+      });
+    });
+  }
+
+  return { instances, nodePos, superAnchors };
 }
 
 function drawArrowhead(
@@ -264,6 +346,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   graph,
   theme,
   dimension,
+  scope,
+  onChangeScope,
   industryColor,
   selection,
   onSelect,
@@ -287,7 +371,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     [graph, industryColor]
   );
 
-  const { nodeTypes, relTypes, supertypes } = useMemo(() => extractGraphSchema(graph), [graph]);
+  const { nodeTypes, relTypes, supertypes, totalNodeTypes, usedNodeCount } = useMemo(
+    () => extractGraphSchema(graph, scope),
+    [graph, scope]
+  );
 
   const schemaEdges: SchemaEdgeRender[] = useMemo(() => {
     const pairGroups = new Map<string, DerivedRelType[]>();
@@ -312,18 +399,18 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     return list;
   }, [relTypes]);
 
-  const { nodePos: baseLayout, superAnchors } = useMemo(
+  const { instances: renderInstances, nodePos: baseLayout, superAnchors } = useMemo(
     () =>
-      is2D
-        ? computeSchemaLayout2D(nodeTypes, supertypes)
-        : computeSchemaLayout3D(nodeTypes, supertypes),
-    [nodeTypes, supertypes, is2D]
+      hierarchyMode === "venn"
+        ? computeVennSeparatedLayout(nodeTypes, supertypes, is2D)
+        : computeIsaLayout(nodeTypes, supertypes, is2D),
+    [nodeTypes, supertypes, hierarchyMode, is2D]
   );
 
   const livePosRef = useRef<Map<string, Vec3>>(new Map());
   useEffect(() => {
     const fresh = new Map<string, Vec3>();
-    for (const [lbl, p] of baseLayout.entries()) fresh.set(lbl, { ...p });
+    for (const [k, p] of baseLayout.entries()) fresh.set(k, { ...p });
     livePosRef.current = fresh;
   }, [baseLayout]);
 
@@ -331,26 +418,27 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   const orbitDragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
   const nodeDragRef = useRef<{
     active: boolean;
+    key: string | null;
     label: string | null;
     moved: boolean;
     lastX: number;
     lastY: number;
     scaleAtNode: number;
-  }>({ active: false, label: null, moved: false, lastX: 0, lastY: 0, scaleAtNode: 1 });
+  }>({ active: false, key: null, label: null, moved: false, lastX: 0, lastY: 0, scaleAtNode: 1 });
 
   const hoveredNodeRef = useRef<string | null>(null);
   const hoveredRelRef = useRef<string | null>(null);
   const hoveredSuperRef = useRef<string | null>(null);
-  const projectedNodesRef = useRef<Array<{ nt: DerivedNodeType; proj: ProjectedPoint; radius: number }>>([]);
+  const projectedNodesRef = useRef<Array<{ inst: RenderNodeInstance; proj: ProjectedPoint; radius: number }>>([]);
   const projectedRelsRef = useRef<Array<{ key: string; lx: number; ly: number }>>([]);
   const projectedSupersRef = useRef<Array<{ label: string; lx: number; ly: number; hitR: number }>>([]);
 
   useEffect(() => {
     const cam = camRef.current;
-    cam.targetDistance = is2D ? 1050 : 810;
+    cam.targetDistance = is2D ? 1120 : 900;
     cam.targetPitch = 0.28;
-    cam.targetCenter = { x: 0, y: is2D ? -44 : 0, z: 0 };
-  }, [graph.useCase.id, is2D]);
+    cam.targetCenter = { x: 0, y: is2D ? -30 : 0, z: 0 };
+  }, [graph.useCase.id, is2D, hierarchyMode, scope]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -462,11 +550,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       }
       const hasFocus = Boolean(activeNodeFocus || activeRelFocus || activeSuperFocus);
 
-      // Compute dynamic bounding spheres/circles for each supertype (encloses current live child positions!)
+      // Compute dynamic bounding spheres/circles for each supertype (encloses ONLY its own live child instances!)
       const superHitAnchors: Array<{ label: string; lx: number; ly: number; hitR: number }> = [];
       const superSpheres = supertypes.map((st, stIdx) => {
         const childPts = st.childLabels
-          .map((lbl) => posMap.get(lbl))
+          .map((lbl) => posMap.get(hierarchyMode === "venn" ? `${st.label}::${lbl}` : lbl))
           .filter((p): p is Vec3 => Boolean(p));
         let cx3 = 0,
           cy3 = 0,
@@ -486,7 +574,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           cy3 = a.y;
           cz3 = a.z;
         }
-        let maxD = 58;
+        let maxD = childPts.length <= 1 ? 26 : 48;
         for (const p of childPts) {
           const d = is2D
             ? Math.hypot(p.x - cx3, p.y - cy3)
@@ -494,12 +582,12 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           if (d > maxD) maxD = d;
         }
         const center3D: Vec3 = { x: cx3, y: cy3, z: is2D ? 0 : cz3 };
-        const radius3D = maxD + 52;
+        const radius3D = Math.max(superZoneRadius(st.childLabels.length), maxD + 48);
         // Upper taxonomy row (clean horizontal row in 2D, elevated plane in 3D)
         const isaPos3D: Vec3 = is2D
           ? {
               x: (stIdx - (supertypes.length - 1) / 2) * 195,
-              y: -195,
+              y: -185,
               z: 0,
             }
           : { x: cx3 * 0.72, y: -168, z: cz3 * 0.72 };
@@ -630,20 +718,74 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
       }
 
-      // Pre-project all concrete schema node labels
+      // Pre-project all concrete schema node instances (duplicated across supertypes in Venn mode!)
       const projMap = new Map<string, ProjectedPoint>();
-      const projectedList: Array<{ nt: DerivedNodeType; proj: ProjectedPoint; radius: number }> = [];
-      for (const nt of nodeTypes) {
-        const p3 = posMap.get(nt.label) || { x: 0, y: 0, z: 0 };
+      const copiesByLabel = new Map<string, Array<{ inst: RenderNodeInstance; pos3D: Vec3; proj: ProjectedPoint }>>();
+      const projectedList: Array<{ inst: RenderNodeInstance; proj: ProjectedPoint; radius: number }> = [];
+      for (const inst of renderInstances) {
+        const p3 = posMap.get(inst.key) || { x: 0, y: 0, z: 0 };
         const proj = projPt(p3);
-        projMap.set(nt.label, proj);
+        projMap.set(inst.key, proj);
+        const list = copiesByLabel.get(inst.nt.label) || [];
+        list.push({ inst, pos3D: p3, proj });
+        copiesByLabel.set(inst.nt.label, list);
         if (proj.visible) {
-          const baseR = 11 + Math.min(4.2, Math.sqrt(Math.max(nt.count, 1)) * 1.35);
+          const baseR = 11 + Math.min(4.2, Math.sqrt(Math.max(inst.nt.count, 1)) * 1.35);
           projectedList.push({
-            nt,
+            inst,
             proj,
             radius: Math.max(5.5, baseR * proj.scale * 1.05),
           });
+        }
+      }
+
+      // 2A-eq. VENN MODE: Subtle dotted `≡` equivalence links connecting duplicated multi-label node copies
+      if (hierarchyMode === "venn") {
+        for (const [lbl, copies] of copiesByLabel.entries()) {
+          if (copies.length < 2) continue;
+          const color = labelColorMap.get(lbl) || industryColor;
+          const isHot = !hasFocus || activeNodeFocus === lbl || litLabels.has(lbl);
+          const isDirect = activeNodeFocus === lbl;
+          for (let ci = 0; ci < copies.length - 1; ci++) {
+            const a = copies[ci];
+            const b = copies[ci + 1];
+            if (!a.proj.visible || !b.proj.visible) continue;
+            const eqAlpha = isDirect ? 0.88 : isHot ? 0.38 : 0.09;
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = eqAlpha;
+            ctx.lineWidth = isDirect ? 1.6 : 1.05;
+            ctx.setLineDash([3, 5]);
+            ctx.beginPath();
+            for (let s = 0; s <= 14; s++) {
+              const pp = projPt(eval3DArc(a.pos3D, b.pos3D, is2D ? 10 : 18, s / 14));
+              if (s === 0) ctx.moveTo(pp.sx, pp.sy);
+              else ctx.lineTo(pp.sx, pp.sy);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // Tiny crisp `≡` equivalence pill badge at midpoint
+            const mid = projPt(eval3DArc(a.pos3D, b.pos3D, is2D ? 10 : 18, 0.5));
+            if (mid.visible) {
+              ctx.save();
+              ctx.globalAlpha = isDirect ? 0.96 : isHot ? 0.68 : 0.16;
+              ctx.fillStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(4,10,24,0.9)";
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.arc(mid.sx, mid.sy, 7.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.font = '700 9.5px "Fira Code", monospace';
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillStyle = color;
+              ctx.fillText("≡", mid.sx, mid.sy + 0.5);
+              ctx.restore();
+            }
+          }
         }
       }
 
@@ -782,22 +924,54 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const superSrc = superSphereByLabel.get(rel.sourceLabel);
         const superTgt = superSphereByLabel.get(rel.targetLabel);
 
-        const resolveEndpoint = (lbl: string, superMatch: typeof superSrc): Vec3 | undefined => {
-          if (superMatch) {
-            if (hierarchyMode === "isa") return superMatch.isaPos3D;
-            // In Venn mode, anchor cleanly onto the top rim of the translucent 3D Venn shell so the loop blooms upward in open space
-            const c = superMatch.center3D;
-            return {
-              x: c.x,
-              y: c.y - superMatch.radius3D * 0.96,
-              z: c.z,
-            };
-          }
-          return posMap.get(lbl);
+        const resolveSuperEndpoint = (superMatch: typeof superSrc): Vec3 | undefined => {
+          if (!superMatch) return undefined;
+          if (hierarchyMode === "isa") return superMatch.isaPos3D;
+          const c = superMatch.center3D;
+          return {
+            x: c.x,
+            y: c.y - superMatch.radius3D * 0.96,
+            z: c.z,
+          };
         };
 
-        const p3S = resolveEndpoint(rel.sourceLabel, superSrc);
-        const p3T = resolveEndpoint(rel.targetLabel, superTgt);
+        let p3S: Vec3 | undefined = resolveSuperEndpoint(superSrc);
+        let p3T: Vec3 | undefined = resolveSuperEndpoint(superTgt);
+
+        if (!p3S || !p3T) {
+          const srcCopies = copiesByLabel.get(rel.sourceLabel) || [];
+          const tgtCopies = copiesByLabel.get(rel.targetLabel) || [];
+          if (!p3S && !p3T && srcCopies.length > 0 && tgtCopies.length > 0) {
+            // Route once between the best pair of copies (preferring copies inside the SAME supertype container!)
+            let bestS = srcCopies[0];
+            let bestT = tgtCopies[0];
+            let bestScore = Infinity;
+            for (const sc of srcCopies) {
+              for (const tc of tgtCopies) {
+                const d = Math.hypot(
+                  sc.pos3D.x - tc.pos3D.x,
+                  sc.pos3D.y - tc.pos3D.y,
+                  sc.pos3D.z - tc.pos3D.z
+                );
+                const sameZone =
+                  sc.inst.supertypeLabel &&
+                  sc.inst.supertypeLabel === tc.inst.supertypeLabel;
+                const score = sameZone ? d * 0.45 : d;
+                if (score < bestScore) {
+                  bestScore = score;
+                  bestS = sc;
+                  bestT = tc;
+                }
+              }
+            }
+            p3S = bestS.pos3D;
+            p3T = bestT.pos3D;
+          } else {
+            if (!p3S && srcCopies.length > 0) p3S = srcCopies[0].pos3D;
+            if (!p3T && tgtCopies.length > 0) p3T = tgtCopies[0].pos3D;
+          }
+        }
+
         const prS = p3S ? projPt(p3S) : undefined;
         const prT = p3T ? projPt(p3T) : undefined;
         if (!p3S || !p3T || !prS?.visible || !prT?.visible) continue;
@@ -1031,30 +1205,48 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       projectedNodesRef.current = projectedList;
 
       for (const item of projectedList) {
-        const { nt, proj, radius } = item;
+        const { inst, proj, radius } = item;
+        const { nt, isDuplicate } = inst;
         const color = labelColorMap.get(nt.label) || industryColor;
         const isSelected = selection?.kind === "node" && selection.label === nt.label;
         const isHover = hoveredNodeRef.current === nt.label;
-        const isDragged = nodeDragRef.current.active && nodeDragRef.current.label === nt.label;
+        const isDragged = nodeDragRef.current.active && nodeDragRef.current.key === inst.key;
         const isLit = !hasFocus || litLabels.has(nt.label);
-        const alpha =
+        const isUnusedInFull = scope === "full" && !nt.usedInDemo;
+        const baseAlpha =
           isSelected || isHover ? 1.0 : isLit ? Math.min(1, proj.fog + 0.16) : 0.2 * proj.fog;
+        const alpha = isUnusedInFull && !isSelected && !isHover ? baseAlpha * 0.42 : baseAlpha;
 
         draw3DSphere(
           ctx,
           proj.sx,
           proj.sy,
-          isSelected || isHover ? radius * 1.18 : radius,
+          isSelected || isHover ? radius * 1.18 : isUnusedInFull ? radius * 0.86 : radius,
           color,
           alpha,
           isLight,
-          isSelected || isHover || isDragged ? 1.6 : 1.18,
+          isSelected || isHover || isDragged ? 1.6 : isUnusedInFull ? 0.85 : 1.18,
           isSelected || isHover || isDragged
         );
 
+        // Subtle dashed outer ring on duplicated multi-label instances so it's unmistakable they're linked copies
+        if (isDuplicate && hierarchyMode === "venn") {
+          ctx.save();
+          ctx.globalAlpha = isSelected || isHover ? 0.9 : alpha * 0.55;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.1;
+          ctx.setLineDash([2.5, 3]);
+          ctx.beginPath();
+          ctx.arc(proj.sx, proj.sy, radius + 4.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         ctx.save();
-        ctx.globalAlpha =
+        const labelBaseAlpha =
           isSelected || isHover ? 1.0 : isLit ? Math.min(0.98, proj.fog + 0.2) : 0.22;
+        ctx.globalAlpha =
+          isUnusedInFull && !isSelected && !isHover ? labelBaseAlpha * 0.5 : labelBaseAlpha;
         const fontSize = Math.max(
           10.5,
           Math.round(12 * Math.min(1.16, Math.max(0.88, proj.scale * 1.05)))
@@ -1066,17 +1258,21 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         ctx.lineWidth = 3;
         ctx.lineJoin = "round";
         ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.9)";
-        ctx.strokeText(`:${nt.label}`, proj.sx, ly);
+        const titleText = isDuplicate && hierarchyMode === "venn" ? `:${nt.label} ≡` : `:${nt.label}`;
+        ctx.strokeText(titleText, proj.sx, ly);
         ctx.fillStyle = isLight ? "#0b162e" : "#ffffff";
-        ctx.fillText(`:${nt.label}`, proj.sx, ly);
+        ctx.fillText(titleText, proj.sx, ly);
 
         ctx.font = '500 8.8px "Fira Code", monospace';
-        const meta =
-          nt.parentLabels.length > 0
-            ? `⊂ ${nt.parentLabels.map((p) => `:${p}`).join(" & ")}`
+        const meta = isUnusedInFull
+          ? nt.parentLabels.length > 0
+            ? `unused · ${nt.parentLabels.map((p) => `:${p}`).join(" & ")}`
+            : `unused · 0 nodes`
+          : isDuplicate && hierarchyMode === "venn"
+            ? `${nt.parentLabels.map((p) => `:${p}`).join(" ∩ ")}`
             : `${nt.properties.length} props · ${nt.count} nodes`;
         ctx.strokeText(meta, proj.sx, ly + fontSize + 3);
-        ctx.fillStyle = color;
+        ctx.fillStyle = isUnusedInFull ? "rgba(148, 179, 214, 0.78)" : color;
         ctx.fillText(meta, proj.sx, ly + fontSize + 3);
         ctx.restore();
       }
@@ -1093,10 +1289,12 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     graph,
     theme,
     dimension,
+    scope,
     is2D,
     industryColor,
     labelColorMap,
     nodeTypes,
+    renderInstances,
     supertypes,
     superAnchors,
     schemaEdges,
@@ -1138,11 +1336,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         ref={canvasRef}
         aria-label={`${dimension.toUpperCase()} Graph Model (${hierarchyMode.toUpperCase()}) for ${graph.useCase.title}`}
         onMouseMove={(e) => {
-          if (nodeDragRef.current.active && nodeDragRef.current.label) {
+          if (nodeDragRef.current.active && nodeDragRef.current.key) {
             const dx = e.clientX - nodeDragRef.current.lastX;
             const dy = e.clientY - nodeDragRef.current.lastY;
             if (Math.abs(dx) + Math.abs(dy) > 2) nodeDragRef.current.moved = true;
-            const cur = livePosRef.current.get(nodeDragRef.current.label);
+            const cur = livePosRef.current.get(nodeDragRef.current.key);
             if (cur) {
               if (is2D) {
                 const inv = 1 / Math.max(nodeDragRef.current.scaleAtNode, 0.15);
@@ -1187,7 +1385,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
           const nh = hitNode(e.clientX, e.clientY);
           if (nh) {
-            hoveredNodeRef.current = nh.nt.label;
+            hoveredNodeRef.current = nh.inst.nt.label;
             hoveredRelRef.current = null;
             hoveredSuperRef.current = null;
             setCursorStyle("grab");
@@ -1214,7 +1412,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           if (nh) {
             nodeDragRef.current = {
               active: true,
-              label: nh.nt.label,
+              key: nh.inst.key,
+              label: nh.inst.nt.label,
               moved: false,
               lastX: e.clientX,
               lastY: e.clientY,
@@ -1311,6 +1510,29 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             IS_A
           </button>
         </div>
+        <div
+          className="segmented"
+          role="group"
+          aria-label="Graph model domain scope"
+          style={{ padding: 2, boxShadow: "none" }}
+        >
+          <button
+            className={scope === "used" ? "active" : ""}
+            style={{ padding: "2px 8px", fontSize: 10.5 }}
+            onClick={() => onChangeScope("used")}
+            title={`Used in demo (${usedNodeCount} of ${totalNodeTypes} domain node types)`}
+          >
+            Used
+          </button>
+          <button
+            className={scope === "full" ? "active" : ""}
+            style={{ padding: "2px 8px", fontSize: 10.5 }}
+            onClick={() => onChangeScope("full")}
+            title={`Full domain (${totalNodeTypes} node types in shared database)`}
+          >
+            Full
+          </button>
+        </div>
         {!is2D && (
           <button
             className={`icon-btn ${autoOrbit ? "active" : ""}`}
@@ -1326,8 +1548,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           onClick={() => {
             camRef.current.targetYaw = 0.38;
             camRef.current.targetPitch = 0.28;
-            camRef.current.targetDistance = is2D ? 1050 : 810;
-            camRef.current.targetCenter = { x: 0, y: is2D ? -44 : 0, z: 0 };
+            camRef.current.targetDistance = is2D ? 1120 : 900;
+            camRef.current.targetCenter = { x: 0, y: is2D ? -30 : 0, z: 0 };
             const fresh = new Map<string, Vec3>();
             for (const [lbl, p] of baseLayout.entries()) fresh.set(lbl, { ...p });
             livePosRef.current = fresh;

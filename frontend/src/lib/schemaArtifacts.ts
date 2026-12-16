@@ -1,5 +1,7 @@
 import type { UseCaseGraphPayload } from "../types/demo";
 
+export type SchemaScope = "used" | "full";
+
 export interface LabelSupertype {
   label: string;
   abstract: boolean;
@@ -7,11 +9,13 @@ export interface LabelSupertype {
   color: string;
   sharedProperties: Array<{ name: string; cypherType: string; required: boolean }>;
   childLabels: string[];
+  usedInDemo: boolean;
 }
 
 export interface DerivedNodeType {
   label: string;
   count: number;
+  usedInDemo: boolean;
   parentLabels: string[];
   properties: Array<{
     name: string;
@@ -32,9 +36,22 @@ export interface DerivedRelType {
   sourceLabel: string;
   targetLabel: string;
   count: number;
+  usedInDemo: boolean;
   properties: Array<{ name: string; cypherType: string }>;
   declaredOnSupertype?: boolean;
   appliesToSubtypes?: string[];
+}
+
+export interface ExtractedGraphSchema {
+  nodeTypes: DerivedNodeType[];
+  relTypes: DerivedRelType[];
+  supertypes: LabelSupertype[];
+  summaryText: string;
+  totalNodeTypes: number;
+  totalRelTypes: number;
+  totalSupertypes: number;
+  usedNodeCount: number;
+  scope: SchemaScope;
 }
 
 function inferCypherType(value: unknown): string {
@@ -223,6 +240,7 @@ function buildLabelHierarchy(
         color: tpl.color,
         sharedProperties: tpl.sharedProperties,
         childLabels: matched,
+        usedInDemo: false,
       });
     }
   }
@@ -239,18 +257,107 @@ function buildLabelHierarchy(
         { name: "title", cypherType: "STRING", required: true },
       ],
       childLabels: [...rawLabels],
+      usedInDemo: false,
     });
   }
 
   return supertypes;
 }
 
-export function extractGraphSchema(graph: UseCaseGraphPayload): {
-  nodeTypes: DerivedNodeType[];
-  relTypes: DerivedRelType[];
-  supertypes: LabelSupertype[];
-  summaryText: string;
-} {
+function buildSchemaSummary(
+  nodeTypes: DerivedNodeType[],
+  relTypes: DerivedRelType[],
+  supertypes: LabelSupertype[],
+  database: string,
+  totalNodeTypes: number,
+  scope: SchemaScope
+): string {
+  const lblPreview = nodeTypes
+    .slice(0, 4)
+    .map((n) => `:${n.label}`)
+    .join(", ");
+  const extraLbl = nodeTypes.length > 4 ? ` +${nodeTypes.length - 4}` : "";
+  const relPreview = Array.from(new Set(relTypes.map((r) => `:${r.type}`)))
+    .slice(0, 4)
+    .join(", ");
+  const hierarchyNote =
+    supertypes.length > 0
+      ? ` organized under ${supertypes.length} abstract supertypes (${supertypes
+          .map((s) => `:${s.label}`)
+          .join(", ")})`
+      : "";
+
+  if (scope === "used" && nodeTypes.length < totalNodeTypes) {
+    return `Uses ${nodeTypes.length} of ${totalNodeTypes} domain node types (${lblPreview}${extraLbl})${hierarchyNote} connected by ${relTypes.length} active patterns (${relPreview}) in \`${database}\`.`;
+  }
+  return `Models ${nodeTypes.length} node types (${lblPreview}${extraLbl})${hierarchyNote} connected by ${relTypes.length} directed patterns (${relPreview}) in \`${database}\`.`;
+}
+
+export function filterGraphSchema(
+  fullSchema: ExtractedGraphSchema,
+  scope: SchemaScope,
+  database?: string
+): ExtractedGraphSchema {
+  if (scope === "full") {
+    return { ...fullSchema, scope: "full" };
+  }
+  const usedNodes = fullSchema.nodeTypes.filter((nt) => nt.usedInDemo);
+  // Safeguard: never collapse to an empty schema if a snapshot somehow lacks nodes
+  if (usedNodes.length === 0) {
+    return { ...fullSchema, scope: "used" };
+  }
+  const usedNodeSet = new Set(usedNodes.map((n) => n.label));
+  const usedRels = fullSchema.relTypes.filter((rt) => rt.usedInDemo);
+  const activeRelEndpoints = new Set<string>();
+  for (const r of usedRels) {
+    activeRelEndpoints.add(r.sourceLabel);
+    activeRelEndpoints.add(r.targetLabel);
+  }
+  const usedSupers = fullSchema.supertypes
+    .filter((st) => st.usedInDemo)
+    .map((st) => ({
+      ...st,
+      childLabels: st.childLabels.filter((c) => usedNodeSet.has(c)),
+    }))
+    .filter((st) => st.childLabels.length > 0 || activeRelEndpoints.has(st.label));
+
+  const keptSuperSet = new Set(usedSupers.map((s) => s.label));
+  const filteredNodes = usedNodes.map((nt) => ({
+    ...nt,
+    parentLabels: nt.parentLabels.filter((p) => keptSuperSet.has(p)),
+    inheritedProperties: nt.inheritedProperties.filter((ip) => keptSuperSet.has(ip.fromLabel)),
+  }));
+  const filteredRels = usedRels.map((rt) =>
+    rt.declaredOnSupertype && rt.appliesToSubtypes
+      ? { ...rt, appliesToSubtypes: rt.appliesToSubtypes.filter((s) => usedNodeSet.has(s)) }
+      : rt
+  );
+
+  const dbName = database || "neo4j";
+  return {
+    nodeTypes: filteredNodes,
+    relTypes: filteredRels,
+    supertypes: usedSupers,
+    summaryText: buildSchemaSummary(
+      filteredNodes,
+      filteredRels,
+      usedSupers,
+      dbName,
+      fullSchema.totalNodeTypes,
+      "used"
+    ),
+    totalNodeTypes: fullSchema.totalNodeTypes,
+    totalRelTypes: fullSchema.totalRelTypes,
+    totalSupertypes: fullSchema.totalSupertypes,
+    usedNodeCount: filteredNodes.length,
+    scope: "used",
+  };
+}
+
+export function extractGraphSchema(
+  graph: UseCaseGraphPayload,
+  scope: SchemaScope = "full"
+): ExtractedGraphSchema {
   const labelAgg = new Map<
     string,
     {
@@ -334,6 +441,7 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
     return {
       label,
       count: agg.count,
+      usedInDemo: agg.count > 0,
       parentLabels,
       properties: props,
       inheritedProperties: Array.from(inheritedMap.values()),
@@ -387,6 +495,7 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
           sourceLabel: wfSuper.label,
           targetLabel: wfSuper.label,
           count: r.count,
+          usedInDemo: r.count > 0,
           properties: Array.from(r.propTypes.entries()).map(([name, cypherType]) => ({
             name,
             cypherType,
@@ -401,6 +510,7 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
       sourceLabel: r.sourceLabel,
       targetLabel: r.targetLabel,
       count: r.count,
+      usedInDemo: r.count > 0,
       properties: Array.from(r.propTypes.entries()).map(([name, cypherType]) => ({
         name,
         cypherType,
@@ -408,31 +518,60 @@ export function extractGraphSchema(graph: UseCaseGraphPayload): {
     };
   });
 
-  const lblPreview = nodeTypes
-    .slice(0, 4)
-    .map((n) => `:${n.label}`)
-    .join(", ");
-  const extraLbl = nodeTypes.length > 4 ? ` +${nodeTypes.length - 4}` : "";
-  const relPreview = Array.from(new Set(relTypes.map((r) => `:${r.type}`)))
-    .slice(0, 4)
-    .join(", ");
-  const hierarchyNote =
-    supertypes.length > 0
-      ? ` organized under ${supertypes.length} abstract supertypes (${supertypes
-          .map((s) => `:${s.label}`)
-          .join(", ")})`
-      : "";
+  // Mark nodes referenced by active relationships as usedInDemo, and propagate to supertypes
+  const activeRelLabels = new Set<string>();
+  for (const rt of relTypes) {
+    if (rt.usedInDemo) {
+      activeRelLabels.add(rt.sourceLabel);
+      activeRelLabels.add(rt.targetLabel);
+    }
+  }
+  for (const nt of nodeTypes) {
+    if (activeRelLabels.has(nt.label)) nt.usedInDemo = true;
+  }
+  const usedNodeLabelSet = new Set(nodeTypes.filter((n) => n.usedInDemo).map((n) => n.label));
+  for (const st of supertypes) {
+    st.usedInDemo =
+      st.childLabels.some((c) => usedNodeLabelSet.has(c)) || activeRelLabels.has(st.label);
+  }
 
-  const summaryText = `Models ${nodeTypes.length} node types (${lblPreview}${extraLbl})${hierarchyNote} connected by ${relTypes.length} directed patterns (${relPreview}) in \`${graph.useCase.database}\`.`;
+  const fullSchema: ExtractedGraphSchema = {
+    nodeTypes,
+    relTypes,
+    supertypes,
+    summaryText: buildSchemaSummary(
+      nodeTypes,
+      relTypes,
+      supertypes,
+      graph.useCase.database,
+      nodeTypes.length,
+      "full"
+    ),
+    totalNodeTypes: nodeTypes.length,
+    totalRelTypes: relTypes.length,
+    totalSupertypes: supertypes.length,
+    usedNodeCount: usedNodeLabelSet.size,
+    scope: "full",
+  };
 
-  return { nodeTypes, relTypes, supertypes, summaryText };
+  return scope === "used"
+    ? filterGraphSchema(fullSchema, "used", graph.useCase.database)
+    : fullSchema;
 }
 
 /** Generate Neo4j Cypher 25 Graph Type DDL (`ALTER CURRENT GRAPH TYPE SET { ... }`) with multi-label supertypes. */
-export function generateCypherGraphType(graph: UseCaseGraphPayload): string {
-  const { nodeTypes, relTypes, supertypes } = extractGraphSchema(graph);
+export function generateCypherGraphType(
+  graph: UseCaseGraphPayload,
+  scope: SchemaScope = "used"
+): string {
+  const { nodeTypes, relTypes, supertypes, totalNodeTypes } = extractGraphSchema(graph, scope);
+  const scopeLabel =
+    scope === "used"
+      ? `Used in demo (${nodeTypes.length} of ${totalNodeTypes} domain node types)`
+      : `Full domain (${totalNodeTypes} node types)`;
   const lines: string[] = [
     `// Neo4j Cypher Graph Type — ${graph.useCase.title}`,
+    `// Scope: ${scopeLabel}`,
     `// Database: ${graph.useCase.database} | Industry: ${graph.useCase.industry}`,
     `// Spec: https://neo4j.com/docs/cypher-manual/current/schema/graph-types/`,
   ];
@@ -493,11 +632,22 @@ export function generateCypherGraphType(graph: UseCaseGraphPayload): string {
 }
 
 /** Generate Neo4j Ontology Graph Spec JSON (`https://neo4j.com/docs/ontology-graph-spec/`) with labelHierarchy. */
-export function generateOntologyGraphSpec(graph: UseCaseGraphPayload): string {
-  const { nodeTypes, relTypes, supertypes, summaryText } = extractGraphSchema(graph);
+export function generateOntologyGraphSpec(
+  graph: UseCaseGraphPayload,
+  scope: SchemaScope = "used"
+): string {
+  const { nodeTypes, relTypes, supertypes, summaryText, totalNodeTypes } = extractGraphSchema(
+    graph,
+    scope
+  );
   const spec = {
     $schema: "https://neo4j.com/docs/ontology-graph-spec/schema.json",
     specVersion: "1.0",
+    scope: scope === "used" ? "used-in-demo" : "full-domain",
+    domainCoverage: {
+      activeNodeTypes: nodeTypes.filter((n) => n.usedInDemo).length,
+      totalDomainNodeTypes: totalNodeTypes,
+    },
     ontology: {
       id: graph.useCase.id,
       name: graph.useCase.title,

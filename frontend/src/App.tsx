@@ -17,7 +17,7 @@ import {
 import { buildLabelColorMap } from "./lib/labelColors";
 import type { ViewDimension } from "./lib/projection3d";
 import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
-import { extractGraphSchema } from "./lib/schemaArtifacts";
+import { extractGraphSchema, type SchemaScope } from "./lib/schemaArtifacts";
 import { ElectricWaveStage } from "./stage/ElectricWaveStage";
 import { GraphModelStage, type SchemaSelection } from "./stage/GraphModelStage";
 import { TourBar } from "./tour/TourBar";
@@ -48,6 +48,7 @@ export const App: React.FC = () => {
   const [codeTab, setCodeTab] = useState<CodePanelTab>("cypher");
   const [isModelStage, setIsModelStage] = useState(false);
   const [schemaSelection, setSchemaSelection] = useState<SchemaSelection>(null);
+  const [schemaScope, setSchemaScope] = useState<SchemaScope>("used");
   const [viewDim, setViewDim] = useState<{
     atlas: ViewDimension;
     stage: ViewDimension;
@@ -526,6 +527,11 @@ export const App: React.FC = () => {
               graph={graph}
               theme={theme}
               dimension={viewDim.model}
+              scope={schemaScope}
+              onChangeScope={(nextScope) => {
+                setSchemaScope(nextScope);
+                setSchemaSelection(null);
+              }}
               industryColor={activeIndustry?.color || "#5dd8ff"}
               selection={schemaSelection}
               onSelect={setSchemaSelection}
@@ -585,6 +591,7 @@ export const App: React.FC = () => {
             queryPulseKey={queryPulseKey}
             collapsed={codeCollapsed}
             isModelStage={isModelStage}
+            schemaScope={schemaScope}
             schemaSelection={schemaSelection}
             onSelectSchema={setSchemaSelection}
             onSelectTab={(tab) => {
@@ -616,7 +623,7 @@ export const App: React.FC = () => {
                 {viewDim.model.toUpperCase()} Graph Model · Click any :Label star or :RELATIONSHIP filament to inspect schema
               </div>
               <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
-                {extractGraphSchema(graph).summaryText}
+                {extractGraphSchema(graph, schemaScope).summaryText}
               </div>
             </div>
           ) : (

@@ -1,5 +1,6 @@
 import React from "react";
 import type { ActiveQuerySpec } from "../lib/scenarioQueries";
+import type { SchemaScope } from "../lib/schemaArtifacts";
 import type { SchemaSelection } from "../stage/GraphModelStage";
 import type { UseCaseGraphPayload } from "../types/demo";
 import { GraphModelView } from "./GraphModelView";
@@ -16,6 +17,7 @@ interface CodeTelemetryPanelProps {
   queryPulseKey: number;
   collapsed: boolean;
   isModelStage: boolean;
+  schemaScope: SchemaScope;
   schemaSelection: SchemaSelection;
   onSelectSchema: (selection: SchemaSelection) => void;
   onSelectTab: (tab: CodePanelTab) => void;
@@ -48,6 +50,7 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
   queryPulseKey,
   collapsed,
   isModelStage,
+  schemaScope,
   schemaSelection,
   onSelectSchema,
   onSelectTab,
@@ -152,6 +155,7 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
           <GraphModelView
             graph={graph}
             industryColor={industryColor}
+            scope={schemaScope}
             selection={schemaSelection}
             onSelect={onSelectSchema}
           />

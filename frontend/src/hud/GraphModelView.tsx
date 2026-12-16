@@ -5,6 +5,7 @@ import {
   extractGraphSchema,
   generateCypherGraphType,
   generateOntologyGraphSpec,
+  type SchemaScope,
 } from "../lib/schemaArtifacts";
 import { makeRelKey, type SchemaSelection } from "../stage/GraphModelStage";
 import type { UseCaseGraphPayload } from "../types/demo";
@@ -12,6 +13,7 @@ import type { UseCaseGraphPayload } from "../types/demo";
 interface GraphModelViewProps {
   graph: UseCaseGraphPayload;
   industryColor: string;
+  scope: SchemaScope;
   selection: SchemaSelection;
   onSelect: (selection: SchemaSelection) => void;
 }
@@ -93,6 +95,7 @@ function highlightJson(code: string): React.ReactNode[] {
 export const GraphModelView: React.FC<GraphModelViewProps> = ({
   graph,
   industryColor,
+  scope,
   selection,
   onSelect,
 }) => {
@@ -104,9 +107,12 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
     [graph, industryColor]
   );
 
-  const { nodeTypes, relTypes, supertypes } = useMemo(() => extractGraphSchema(graph), [graph]);
-  const cypherGraphType = useMemo(() => generateCypherGraphType(graph), [graph]);
-  const ontologySpecJson = useMemo(() => generateOntologyGraphSpec(graph), [graph]);
+  const { nodeTypes, relTypes, supertypes, totalNodeTypes, usedNodeCount } = useMemo(
+    () => extractGraphSchema(graph, scope),
+    [graph, scope]
+  );
+  const cypherGraphType = useMemo(() => generateCypherGraphType(graph, scope), [graph, scope]);
+  const ontologySpecJson = useMemo(() => generateOntologyGraphSpec(graph, scope), [graph, scope]);
 
   const selectedNode = useMemo(() => {
     if (selection?.kind !== "node") return null;
@@ -146,8 +152,11 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
           Graph Model — {graph.useCase.title}
         </div>
         <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
-          {supertypes.length} Supertypes · {nodeTypes.length} Node Types · {relTypes.length} Rels ·
-          db:{graph.useCase.database}
+          {supertypes.length} Supertypes ·{" "}
+          {scope === "used" && usedNodeCount < totalNodeTypes
+            ? `${usedNodeCount} of ${totalNodeTypes} Node Types · Used in demo`
+            : `${nodeTypes.length} Node Types · ${scope === "used" ? "Used in demo" : "Full domain"}`}{" "}
+          · {relTypes.length} Rels · db:{graph.useCase.database}
         </div>
       </div>
 
@@ -488,7 +497,9 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
 
           {/* Clickable Node Types List with extends badges */}
           <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--text-muted)", marginTop: 2 }}>
-            Node Types ({nodeTypes.length}) — click to focus on stage
+            {scope === "used" && usedNodeCount < totalNodeTypes
+              ? `${usedNodeCount} of ${totalNodeTypes} Node Types · Used in demo`
+              : `Node Types (${nodeTypes.length}) · ${scope === "used" ? "Used in demo" : "Full domain"}`}
           </div>
           <div
             style={{
@@ -502,6 +513,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
             {nodeTypes.map((nt) => {
               const color = labelColorMap.get(nt.label) || industryColor;
               const isSelected = selection?.kind === "node" && selection.label === nt.label;
+              const isUnused = !nt.usedInDemo;
               return (
                 <button
                   key={nt.label}
@@ -512,12 +524,32 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                     borderRadius: 9,
                     border: `1px solid ${isSelected ? color : "var(--panel-border)"}`,
                     background: isSelected ? "rgba(93, 216, 255, 0.1)" : "rgba(255, 255, 255, 0.025)",
+                    opacity: isUnused && !isSelected ? 0.58 : 1,
                     cursor: "pointer",
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                    <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 11, color }}>
-                      :{nt.label}
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 11, color }}>
+                        :{nt.label}
+                      </span>
+                      {isUnused && (
+                        <span
+                          style={{
+                            fontSize: 8.5,
+                            fontFamily: "var(--font-mono)",
+                            textTransform: "uppercase",
+                            letterSpacing: "0.04em",
+                            padding: "1px 5px",
+                            borderRadius: 999,
+                            border: "1px solid var(--panel-border)",
+                            color: "var(--text-muted)",
+                            background: "rgba(255, 255, 255, 0.04)",
+                          }}
+                        >
+                          unused
+                        </span>
+                      )}
                     </span>
                     <span style={{ fontSize: 9.5, color: "var(--text-muted)" }}>
                       {nt.parentLabels.length > 0
