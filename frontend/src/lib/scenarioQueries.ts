@@ -18,6 +18,8 @@ export interface ActiveQuerySpec {
   description: string;
 }
 
+export const NO_OFFICIAL_QUERY = "// No official Neo4j query for this use case yet.";
+
 function pickOfficial(
   pool: OfficialQuery[],
   mode: "read_only" | "write_preview" | "any",
@@ -45,14 +47,13 @@ export function buildScenarioQueries(
       : useCase.relationships.length > 0
       ? useCase.relationships
       : ["CONNECTED_TO"];
-  const relList = relPool.slice(0, 4).join("|");
-  const affectedIds = JSON.stringify((graph.whatIf?.affectedNodeIds || []).slice(0, 5));
   const gdsAlgos =
     useCase.gdsAlgorithms.length > 0
       ? useCase.gdsAlgorithms[0]
       : graph.gds?.algorithm || "Louvain + PageRank";
 
   const oq = useCase.officialQueries ?? [];
+  const hasOfficial = oq.length > 0;
   const used = new Set<string>();
 
   const discoveryCypher = useCase.cypherQuery.trim();
@@ -71,42 +72,25 @@ export function buildScenarioQueries(
 
   const hookCypher = hookOfficial
     ? `// Official Neo4j Query — ${hookOfficial.label}\n${hookOfficial.cypher.trim()}`
-    : `// 1 · Executive Hook — Root Entity & 1-Hop Context (${useCase.database})
-MATCH (root:${rootLabel} {id: '${graph.rootId}'})
-OPTIONAL MATCH (root)-[r:${relList}]-(neighbor)
-RETURN root, r, neighbor
-LIMIT 25`;
+    : NO_OFFICIAL_QUERY;
 
   const ahaCypher = ahaOfficial
     ? `// Official Neo4j Query — ${ahaOfficial.label}\n${ahaOfficial.cypher.trim()}`
-    : discoveryCypher;
+    : hasOfficial
+      ? discoveryCypher
+      : NO_OFFICIAL_QUERY;
 
   const takeawayCypher = takeawayOfficial
     ? `// Official Neo4j Query — ${takeawayOfficial.label}\n${takeawayOfficial.cypher.trim()}`
-    : `// 4 · Business Takeaway — Executive KPI Rollup (${useCase.narrative.kpiValue} ${useCase.narrative.kpiLabel})
-MATCH (n)
-WHERE n.useCaseId = '${useCase.id}'
-RETURN labels(n)[0] AS entityType,
-       count(n) AS entityCount,
-       sum(CASE WHEN coalesce(n.risk, 0) >= 0.8 THEN 1 ELSE 0 END) AS highRiskCount,
-       round(avg(coalesce(n.centrality, 0.0)), 3) AS avgCentrality
-ORDER BY highRiskCount DESC, entityCount DESC`;
+    : NO_OFFICIAL_QUERY;
 
   const whatIfCypher = whatIfOfficial
     ? `// Official Neo4j Query — ${whatIfOfficial.label} (Write Preview — ACID Rollback)\n${whatIfOfficial.cypher.trim()}`
-    : `// What-If Simulation — Strict ACID Rollback Isolation (0 Persisted Writes)
-// Scenario: ${graph.whatIf?.title || "Impact Propagation"}
-// Executed inside FastAPI session.begin_transaction() -> ALWAYS tx.rollback()
-MATCH (n)
-WHERE n.id IN ${affectedIds}
-OPTIONAL MATCH p = (n)-[:${relList}*1..3]-(impacted)
-SET n._sandboxWhatIf = true   // Rolled back immediately before response
-RETURN count(DISTINCT impacted) AS blastRadiusNodes,
-       collect(DISTINCT coalesce(impacted.title, impacted.id))[..8] AS affectedEntities
-// Outcome: ${graph.whatIf?.metricDelta || "0 writes persisted to AuraDB"}`;
+    : NO_OFFICIAL_QUERY;
 
-  const gdsCypher = isCpa
-    ? `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
+  const gdsCypher = hasOfficial
+    ? (isCpa
+        ? `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
 // Algorithm: dagLongestPath (Critical Path Analysis over :WorkflowStep & :PRECEDES)
 CALL gds.graph.project(
   'process-monitoring-cpa-proj',
@@ -125,7 +109,7 @@ RETURN gds.util.asNode(sourceNode).title AS startStep,
        [id IN nodeIds | gds.util.asNode(id).title] AS criticalChain
 ORDER BY criticalPathHrs DESC
 LIMIT 5`
-    : `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
+        : `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
 // Algorithm: ${gdsAlgos}
 CALL gds.graph.project(
   '${useCase.id}-proj',
@@ -139,7 +123,8 @@ YIELD nodeId, score
 WITH gds.util.asNode(nodeId) AS node, round(score, 3) AS centrality
 RETURN coalesce(node.title, '${rootTitle}') AS entity, labels(node)[0] AS label, centrality
 ORDER BY centrality DESC
-LIMIT 10`;
+LIMIT 10`)
+    : NO_OFFICIAL_QUERY;
 
   const rbacCypher = `// Neo4j Aura Business Critical RBAC / PBAC / ABAC Policy
 // Active Persona: ${graph.activePersona || "default_reader"} on database \`${useCase.database}\`
@@ -169,7 +154,7 @@ GRANT MATCH {*} ON GRAPH \`${useCase.database}\` ELEMENTS * TO ${
       id: "discovery",
       label: "2 · Multi-Hop Discovery",
       tab: "cypher",
-      cypher: discoveryCypher,
+      cypher: hasOfficial ? discoveryCypher : NO_OFFICIAL_QUERY,
       description: useCase.narrative.discoveryPrompt,
     },
     aha: {

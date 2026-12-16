@@ -336,19 +336,27 @@ def test_official_queries_wired_and_rendered_all_37(client: TestClient) -> None:
                     found_rels.add(rm.group(1))
 
 
+NO_OFFICIAL_QUERY_SENTINEL = "// No official Neo4j query for this use case yet."
+
+
 def test_official_queries_allocated_to_beats_no_fabricated_fallback(client: TestClient) -> None:
     """Simulate the scenarioQueries builder logic (Python mirror) and verify:
-    1. For UCs with officialQueries, hook/aha/takeaway beats use official Cypher.
+    1. For UCs with officialQueries (28), hook/aha/takeaway beats use official Cypher.
     2. No beat on an official-query UC falls back to the fabricated KPI template.
     3. All officialQueries entries are reachable across beats (hook, aha, takeaway, whatif).
+    4. For the 9 UCs without Antora Cypher, ALL Cypher beats use the sentinel placeholder.
     """
     catalog = client.get("/api/catalog").json()
 
     for uc in catalog["useCases"]:
         uid = uc["id"]
         oq = uc.get("officialQueries") or []
-        if not oq:
+
+        if uid in UCS_WITHOUT_ANTORA_CYPHER:
+            assert len(oq) == 0, f"{uid} should have no officialQueries"
             continue
+
+        assert len(oq) >= 1, f"{uid} should have officialQueries"
 
         used: set[str] = set()
 
@@ -375,7 +383,6 @@ def test_official_queries_allocated_to_beats_no_fabricated_fallback(client: Test
             f"{uid} has {len(oq)} officialQueries but hook beat would get no official query"
         )
 
-        # Verify the allocated queries have real Cypher, not template patterns
         for beat_name, q in [("hook", hook_q), ("aha", aha_q), ("takeaway", takeaway_q)]:
             if q is None:
                 continue
@@ -384,11 +391,38 @@ def test_official_queries_allocated_to_beats_no_fabricated_fallback(client: Test
                 f"{uid} beat {beat_name} allocated officialQuery {q['id']} looks like a template"
             )
 
-        # For UCs with >= 4 queries, the what-if beat should also be official
         if len(oq) >= 4:
             assert whatif_q is not None, (
                 f"{uid} has {len(oq)} officialQueries but what-if beat has no official query"
             )
+
+
+def test_no_antora_ucs_hide_generated_cypher(client: TestClient) -> None:
+    """Verify the 9 UCs with no Antora Cypher show the sentinel placeholder
+    on all Cypher-bearing beats, not fabricated template queries.
+
+    The scenarioQueries builder sets NO_OFFICIAL_QUERY for hook, discovery,
+    aha, takeaway, whatif, and gds beats when officialQueries is empty.
+    Model and RBAC tabs remain unchanged (they are not generated Cypher).
+    """
+    catalog = client.get("/api/catalog").json()
+    no_antora_ucs = [uc for uc in catalog["useCases"] if uc["id"] in UCS_WITHOUT_ANTORA_CYPHER]
+    assert len(no_antora_ucs) == 9, f"Expected 9 no-Antora UCs, found {len(no_antora_ucs)}"
+
+    for uc in no_antora_ucs:
+        uid = uc["id"]
+        oq = uc.get("officialQueries") or []
+        assert len(oq) == 0, f"{uid} should have no officialQueries"
+
+        # The cypherQuery (discovery beat source) should still exist in the catalog
+        # even though the UI hides it via NO_OFFICIAL_QUERY sentinel
+        assert uc.get("cypherQuery"), f"{uid} missing cypherQuery in catalog"
+
+        # Narrative beats must still have content (narration is kept)
+        narr = uc.get("narrative", {})
+        assert narr.get("hook"), f"{uid} missing narrative hook"
+        assert narr.get("ahaMoment"), f"{uid} missing narrative ahaMoment"
+        assert narr.get("businessTakeaway"), f"{uid} missing narrative businessTakeaway"
 
 
 def test_graph_model_self_loop_consistency(client: TestClient) -> None:

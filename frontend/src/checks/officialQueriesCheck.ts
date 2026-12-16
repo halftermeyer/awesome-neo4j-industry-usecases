@@ -75,6 +75,10 @@ for (const file of files) {
     if (oq.length > 0) {
       errors.push(`${uid}: in no-Antora set but has ${oq.length} officialQueries`);
     }
+    // These UCs must still have narrative text (kept visible) and cypherQuery (in catalog)
+    if (!snap.useCase.cypherQuery || snap.useCase.cypherQuery.trim().length < 10) {
+      errors.push(`${uid}: missing cypherQuery in catalog despite being a valid UC`);
+    }
     continue;
   }
 
