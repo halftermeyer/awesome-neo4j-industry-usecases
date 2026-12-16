@@ -995,51 +995,117 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const edgeAlpha = isDirectlySelected ? 1.0 : isEdgeHot ? 0.85 * avgFog : 0.14 * avgFog;
 
         if (isSelfLoop) {
-          // True 3D Cubic Bezier teardrop self-loop anchored at p3S at BOTH u=0 and u=1
-          const loopH = 92 + pairIndex * 34;
-          const loopW = 72 + pairIndex * 24;
+          // Sleek, generous circular arc self-loop (Bloom / Arrows.app style) anchored symmetrically
+          // on the node or supertype perimeter — never a pinched teardrop.
+          const isVennSuper = Boolean(superSrc && hierarchyMode === "venn");
+          const isIsaSuper = Boolean(superSrc && hierarchyMode === "isa");
+          const anchorCenter: Vec3 = isVennSuper
+            ? superSrc!.center3D
+            : isIsaSuper
+              ? superSrc!.isaPos3D
+              : p3S;
+          const anchorRadius = isVennSuper
+            ? superSrc!.radius3D
+            : isIsaSuper
+              ? 18
+              : 16;
 
-          const radLen = Math.hypot(p3S.x, p3S.z);
-          const rx = radLen > 1 ? p3S.x / radLen : 0.7;
-          const rz = radLen > 1 ? p3S.z / radLen : 0.7;
-          const tilt = (pairIndex - (pairTotal - 1) / 2) * 0.55;
-          const cosT = Math.cos(tilt);
-          const sinT = Math.sin(tilt);
-          const ox = is2D ? 0 : rx * 0.58 * cosT - rz * 0.58 * sinT;
-          const oy = is2D ? -1.0 : -0.82;
-          const oz = is2D ? 0 : rx * 0.58 * sinT + rz * 0.58 * cosT;
-          const sx = is2D ? 1.0 : -rz * cosT - rx * sinT;
-          const sy = 0;
-          const sz = is2D ? 0 : rx * cosT - rz * sinT;
+          // Compute clean outward unit normal N and orthonormal tangent T
+          let nx = 0;
+          let ny = -1;
+          let nz = 0;
+          let tx = 1;
+          let ty = 0;
+          let tz = 0;
 
-          const c1: Vec3 = {
-            x: p3S.x + ox * loopH + sx * loopW,
-            y: p3S.y + oy * loopH + sy * loopW,
-            z: p3S.z + oz * loopH + sz * loopW,
+          if (is2D) {
+            let baseAngle = -Math.PI / 2;
+            if (isVennSuper) {
+              // Angle cleanly to the side away from `:Supertype (abstract)` (top-center on top circles, bottom on lower circles)
+              if (anchorCenter.y > 20) {
+                baseAngle = anchorCenter.x >= 0 ? -Math.PI * 0.12 : -Math.PI * 0.88;
+              } else {
+                baseAngle = -Math.PI * 0.10;
+              }
+            } else if (isIsaSuper) {
+              // Clear the `:Supertype` + `«abstract»` labels above the star by bowing cleanly to the upper-left/right
+              baseAngle = anchorCenter.x <= 0 ? -Math.PI * 0.82 : -Math.PI * 0.18;
+            } else if (hierarchyMode === "venn") {
+              // Point outward from containing supertype center when possible
+              const hostCopy = (copiesByLabel.get(rel.sourceLabel) || [])[0];
+              const hostSuper = hostCopy?.inst.supertypeLabel
+                ? superSphereByLabel.get(hostCopy.inst.supertypeLabel)
+                : undefined;
+              if (hostSuper) {
+                const dx = anchorCenter.x - hostSuper.center3D.x;
+                const dy = anchorCenter.y - hostSuper.center3D.y;
+                if (Math.hypot(dx, dy) > 6) {
+                  baseAngle = Math.atan2(dy, dx);
+                }
+              }
+            }
+            const fanAngle = baseAngle + (pairIndex - (pairTotal - 1) / 2) * 0.58;
+            nx = Math.cos(fanAngle);
+            ny = Math.sin(fanAngle);
+            nz = 0;
+            tx = -ny;
+            ty = nx;
+            tz = 0;
+          } else {
+            const radLen = Math.hypot(anchorCenter.x, anchorCenter.z);
+            const rx = radLen > 1 ? anchorCenter.x / radLen : 0.7;
+            const rz = radLen > 1 ? anchorCenter.z / radLen : 0.7;
+            const tilt = (pairIndex - (pairTotal - 1) / 2) * 0.52 + (isVennSuper ? 0.45 : 0);
+            const cosT = Math.cos(tilt);
+            const sinT = Math.sin(tilt);
+            const rawNx = rx * 0.55 * cosT - rz * 0.55 * sinT;
+            const rawNy = -0.83;
+            const rawNz = rx * 0.55 * sinT + rz * 0.55 * cosT;
+            const nLen = Math.hypot(rawNx, rawNy, rawNz) || 1;
+            nx = rawNx / nLen;
+            ny = rawNy / nLen;
+            nz = rawNz / nLen;
+            // Tangent perpendicular to N in the horizontal-ish plane
+            const rawTx = -nz;
+            const rawTy = 0;
+            const rawTz = nx;
+            const tLen = Math.hypot(rawTx, rawTy, rawTz) || 1;
+            tx = rawTx / tLen;
+            ty = rawTy / tLen;
+            tz = rawTz / tLen;
+          }
+
+          // Exact circular arc intersecting host perimeter at symmetric ±halfAlpha (~38° on nodes, ~18° on Venn shells)
+          const halfAlpha = isVennSuper ? 0.31 : 0.66;
+          const halfChord = anchorRadius * Math.sin(halfAlpha);
+          const loopRadius = isVennSuper
+            ? Math.max(36, halfChord * 1.24) + pairIndex * 18
+            : 27 + pairIndex * 14;
+          const b = Math.sqrt(Math.max(4, loopRadius * loopRadius - halfChord * halfChord));
+          const centerDist = anchorRadius * Math.cos(halfAlpha) + b;
+          const loopCenter: Vec3 = {
+            x: anchorCenter.x + nx * centerDist,
+            y: anchorCenter.y + ny * centerDist,
+            z: anchorCenter.z + nz * centerDist,
           };
-          const c2: Vec3 = {
-            x: p3S.x + ox * loopH - sx * loopW,
-            y: p3S.y + oy * loopH - sy * loopW,
-            z: p3S.z + oz * loopH - sz * loopW,
-          };
 
-          const evalCubic = (u: number): Vec3 => {
-            const v = 1 - u;
-            const b0 = v * v * v;
-            const b1 = 3 * v * v * u;
-            const b2 = 3 * v * u * u;
-            const b3 = u * u * u;
+          const phiEdge = Math.atan2(halfChord, b);
+          const sweepHalf = Math.PI - phiEdge;
+          const evalLoop = (u: number): Vec3 => {
+            const phi = -sweepHalf + u * (2 * sweepHalf);
+            const c = Math.cos(phi);
+            const s = Math.sin(phi);
             return {
-              x: b0 * p3S.x + b1 * c1.x + b2 * c2.x + b3 * p3S.x,
-              y: b0 * p3S.y + b1 * c1.y + b2 * c2.y + b3 * p3S.y,
-              z: b0 * p3S.z + b1 * c1.z + b2 * c2.z + b3 * p3S.z,
+              x: loopCenter.x + loopRadius * (c * nx + s * tx),
+              y: loopCenter.y + loopRadius * (c * ny + s * ty),
+              z: loopCenter.z + loopRadius * (c * nz + s * tz),
             };
           };
 
-          const steps = 32;
+          const steps = 36;
           const loopPts: ProjectedPoint[] = [];
           for (let i = 0; i <= steps; i++) {
-            loopPts.push(projPt(evalCubic(i / steps)));
+            loopPts.push(projPt(evalLoop(i / steps)));
           }
 
           ctx.save();
@@ -1059,7 +1125,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
           ctx.strokeStyle = isDirectlySelected ? "#ffd36b" : srcColor;
           ctx.globalAlpha = edgeAlpha;
-          ctx.lineWidth = isDirectlySelected ? 2.4 : isEdgeHot ? 1.35 : 0.85;
+          ctx.lineWidth = isDirectlySelected ? 2.4 : isEdgeHot ? 1.45 : 0.85;
           ctx.beginPath();
           loopPts.forEach((pt, idx) => {
             if (idx === 0) ctx.moveTo(pt.sx, pt.sy);
@@ -1069,7 +1135,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
           if (isEdgeHot && !reducedMotion) {
             const sparkU = (t * 0.45 + pairIndex * 0.27) % 1;
-            const sp = projPt(evalCubic(sparkU));
+            const sp = projPt(evalLoop(sparkU));
             if (sp.visible) {
               ctx.globalAlpha = isDirectlySelected ? 0.98 : 0.78 * avgFog;
               ctx.fillStyle = "#ffffff";
@@ -1080,8 +1146,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           }
           ctx.restore();
 
-          const preTip = projPt(evalCubic(0.77));
-          const tip = projPt(evalCubic(0.83));
+          // Crisp directional arrowhead tangent at the return perimeter entry point
+          const preTip = projPt(evalLoop(0.92));
+          const tip = projPt(evalLoop(0.99));
           if (preTip.visible && tip.visible) {
             drawArrowhead(
               ctx,
@@ -1095,9 +1162,24 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             );
           }
 
-          const apex = loopPts[Math.floor(steps * 0.5)];
-          if (apex?.visible) {
-            relHitAnchors.push({ key, lx: apex.sx, ly: apex.sy - 8 });
+          // Place `:RELATIONSHIP` cleanly outside the outer apex with generous padding
+          const apexPt = projPt(evalLoop(0.5));
+          const centerProj = projPt(loopCenter);
+          if (apexPt.visible) {
+            let outDx = apexPt.sx - centerProj.sx;
+            let outDy = apexPt.sy - centerProj.sy;
+            const outLen = Math.hypot(outDx, outDy);
+            if (outLen > 0.5) {
+              outDx /= outLen;
+              outDy /= outLen;
+            } else {
+              outDx = 0;
+              outDy = -1;
+            }
+            const labelPad = 17;
+            const lx = apexPt.sx + outDx * labelPad;
+            const ly = apexPt.sy + outDy * labelPad;
+            relHitAnchors.push({ key, lx, ly });
             ctx.save();
             ctx.globalAlpha = isEdgeHot ? 0.96 : 0.22;
             ctx.font = `${isDirectlySelected ? 700 : 600} 9.5px "Fira Code", monospace`;
@@ -1105,9 +1187,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             ctx.textBaseline = "middle";
             ctx.lineWidth = 3;
             ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
-            ctx.strokeText(`:${rel.type}`, apex.sx, apex.sy - 8);
+            ctx.strokeText(`:${rel.type}`, lx, ly);
             ctx.fillStyle = isDirectlySelected ? "#ffd36b" : isLight ? "#0f172a" : "#e2f2ff";
-            ctx.fillText(`:${rel.type}`, apex.sx, apex.sy - 8);
+            ctx.fillText(`:${rel.type}`, lx, ly);
             ctx.restore();
           }
           continue;

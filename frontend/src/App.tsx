@@ -45,8 +45,8 @@ export const App: React.FC = () => {
   const [theme, setTheme] = useState<"nocturnal" | "boardroom">("nocturnal");
   const [cmdOpen, setCmdOpen] = useState(false);
   const [codeCollapsed, setCodeCollapsed] = useState(false);
-  const [codeTab, setCodeTab] = useState<CodePanelTab>("cypher");
-  const [isModelStage, setIsModelStage] = useState(false);
+  const [codeTab, setCodeTab] = useState<CodePanelTab>("model");
+  const [isModelStage, setIsModelStage] = useState(true);
   const [schemaSelection, setSchemaSelection] = useState<SchemaSelection>(null);
   const [schemaScope, setSchemaScope] = useState<SchemaScope>("used");
   const [viewDim, setViewDim] = useState<{
@@ -60,7 +60,7 @@ export const App: React.FC = () => {
   });
 
   // Left-click -> Right-query live synchronization
-  const [activeQueryId, setActiveQueryId] = useState<QueryTriggerId>("discovery");
+  const [activeQueryId, setActiveQueryId] = useState<QueryTriggerId>("model");
   const [queryPulseKey, setQueryPulseKey] = useState(0);
 
   // Stage controls
@@ -127,10 +127,10 @@ export const App: React.FC = () => {
     setWhatIfResult(null);
     setGdsActive(false);
     setGdsResult(null);
-    setIsModelStage(false);
+    setIsModelStage(true);
     setSchemaSelection(null);
-    setActiveQueryId("discovery");
-    setCodeTab("cypher");
+    setActiveQueryId("model");
+    setCodeTab("model");
     setQueryPulseKey((k) => k + 1);
     setWaveTrigger((v) => v + 1);
   }, []);
@@ -311,6 +311,7 @@ export const App: React.FC = () => {
   const handleSwitchPersona = async (persona: string) => {
     if (!activeUseCaseId) return;
     setIsPlaying(false);
+    setIsModelStage(false);
     const updated = await fetchUseCaseGraph(activeUseCaseId, persona);
     setGraph(updated);
     setSelectedNode(null);
