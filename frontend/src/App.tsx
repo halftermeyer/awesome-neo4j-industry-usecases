@@ -3,7 +3,6 @@ import { CommandPalette } from "./atlas/CommandPalette";
 import { DirectoryView } from "./atlas/DirectoryView";
 import { GraphAtlas } from "./atlas/GraphAtlas";
 import { CodeTelemetryPanel, type CodePanelTab } from "./hud/CodeTelemetryPanel";
-import { GraphModelView } from "./hud/GraphModelView";
 import { NarrativeCard } from "./hud/NarrativeCard";
 import { NodeInspector } from "./hud/NodeInspector";
 import { PersonaSwitcher } from "./hud/PersonaSwitcher";
@@ -17,7 +16,9 @@ import {
 } from "./lib/api";
 import { buildLabelColorMap } from "./lib/labelColors";
 import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
+import { extractGraphSchema } from "./lib/schemaArtifacts";
 import { ElectricWaveStage } from "./stage/ElectricWaveStage";
+import { GraphModelStage, type SchemaSelection } from "./stage/GraphModelStage";
 import { TourBar } from "./tour/TourBar";
 import type {
   AgaRunResult,
@@ -44,7 +45,8 @@ export const App: React.FC = () => {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [codeCollapsed, setCodeCollapsed] = useState(false);
   const [codeTab, setCodeTab] = useState<CodePanelTab>("cypher");
-  const [modelModalOpen, setModelModalOpen] = useState(false);
+  const [isModelStage, setIsModelStage] = useState(false);
+  const [schemaSelection, setSchemaSelection] = useState<SchemaSelection>(null);
 
   // Left-click -> Right-query live synchronization
   const [activeQueryId, setActiveQueryId] = useState<QueryTriggerId>("discovery");
@@ -114,7 +116,8 @@ export const App: React.FC = () => {
     setWhatIfResult(null);
     setGdsActive(false);
     setGdsResult(null);
-    setModelModalOpen(false);
+    setIsModelStage(false);
+    setSchemaSelection(null);
     setActiveQueryId("discovery");
     setCodeTab("cypher");
     setQueryPulseKey((k) => k + 1);
@@ -215,25 +218,60 @@ export const App: React.FC = () => {
       } else if (e.key.toLowerCase() === "s" && view === "stage") {
         setSpeedMode((v) => (v === "story" ? "lightning" : "story"));
       } else if (e.key.toLowerCase() === "m" && view === "stage") {
-        setModelModalOpen((v) => !v);
+        setIsModelStage((prev) => {
+          const next = !prev;
+          if (next) {
+            setCodeCollapsed(false);
+            setActiveQueryId("model");
+            setCodeTab("model");
+            setQueryPulseKey((k) => k + 1);
+          } else {
+            setActiveQueryId("discovery");
+            setCodeTab("cypher");
+            setQueryPulseKey((k) => k + 1);
+            setWaveTrigger((v) => v + 1);
+          }
+          return next;
+        });
       } else if (e.key.toLowerCase() === "g" || e.key === "Escape") {
-        if (modelModalOpen) {
-          setModelModalOpen(false);
+        if (isModelStage && e.key === "Escape") {
+          setIsModelStage(false);
+          setActiveQueryId("discovery");
+          setCodeTab("cypher");
           return;
         }
         setIsPlaying(false);
+        setIsModelStage(false);
         setView("atlas");
         window.location.hash = "#graph";
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cmdOpen, modelModalOpen, stepTour, view]);
+  }, [cmdOpen, isModelStage, stepTour, view]);
 
   const scenarioQueries = useMemo(
     () => (graph ? buildScenarioQueries(graph) : null),
     [graph]
   );
+
+  const toggleModelStage = useCallback(() => {
+    setIsPlaying(false);
+    setCodeCollapsed(false);
+    setIsModelStage((prev) => {
+      const next = !prev;
+      if (next) {
+        setActiveQueryId("model");
+        setCodeTab("model");
+      } else {
+        setActiveQueryId("discovery");
+        setCodeTab("cypher");
+        setWaveTrigger((v) => v + 1);
+      }
+      setQueryPulseKey((k) => k + 1);
+      return next;
+    });
+  }, []);
 
   const handleRunBeatQuery = (trigger: "model" | "hook" | "discovery" | "aha" | "takeaway") => {
     setIsPlaying(false);
@@ -241,9 +279,11 @@ export const App: React.FC = () => {
     setActiveQueryId(trigger);
     setQueryPulseKey((k) => k + 1);
     if (trigger === "model") {
+      setIsModelStage(true);
       setCodeTab("model");
       return;
     }
+    setIsModelStage(false);
     setCodeTab("cypher");
     setWaveTrigger((v) => v + 1);
     if (trigger === "aha") {
@@ -273,6 +313,7 @@ export const App: React.FC = () => {
   const handleToggleWhatIf = async () => {
     if (!activeUseCaseId) return;
     setIsPlaying(false);
+    setIsModelStage(false);
     setCodeCollapsed(false);
     if (whatIfActive) {
       setWhatIfActive(false);
@@ -294,6 +335,7 @@ export const App: React.FC = () => {
   const handleRunAga = async () => {
     if (!activeUseCaseId) return;
     setIsPlaying(false);
+    setIsModelStage(false);
     setCodeCollapsed(false);
     if (gdsActive) {
       setGdsActive(false);
@@ -440,28 +482,39 @@ export const App: React.FC = () => {
 
       {view === "stage" && graph && scenarioQueries && (
         <>
-          <ElectricWaveStage
-            graph={graph}
-            theme={theme}
-            industryColor={activeIndustry?.color || "#5dd8ff"}
-            activeBeat={activeQueryId}
-            speedMode={speedMode}
-            xrayMode={xrayMode}
-            whatIfActive={whatIfActive}
-            gdsActive={gdsActive}
-            waveTrigger={waveTrigger}
-            activeRootId={activeRootId}
-            selectedNodeId={selectedNode?.id ?? null}
-            onSelectNode={(node) => {
-              setIsPlaying(false);
-              setSelectedNode(node);
-            }}
-            onRerootNode={(nid) => {
-              setIsPlaying(false);
-              setActiveRootId(nid);
-              setWaveTrigger((v) => v + 1);
-            }}
-          />
+          {isModelStage ? (
+            <GraphModelStage
+              graph={graph}
+              theme={theme}
+              industryColor={activeIndustry?.color || "#5dd8ff"}
+              selection={schemaSelection}
+              onSelect={setSchemaSelection}
+              onBackToInstance={toggleModelStage}
+            />
+          ) : (
+            <ElectricWaveStage
+              graph={graph}
+              theme={theme}
+              industryColor={activeIndustry?.color || "#5dd8ff"}
+              activeBeat={activeQueryId}
+              speedMode={speedMode}
+              xrayMode={xrayMode}
+              whatIfActive={whatIfActive}
+              gdsActive={gdsActive}
+              waveTrigger={waveTrigger}
+              activeRootId={activeRootId}
+              selectedNodeId={selectedNode?.id ?? null}
+              onSelectNode={(node) => {
+                setIsPlaying(false);
+                setSelectedNode(node);
+              }}
+              onRerootNode={(nid) => {
+                setIsPlaying(false);
+                setActiveRootId(nid);
+                setWaveTrigger((v) => v + 1);
+              }}
+            />
+          )}
 
           <PersonaSwitcher graph={graph} onSwitchPersona={handleSwitchPersona} />
 
@@ -478,7 +531,7 @@ export const App: React.FC = () => {
             onRunBeatQuery={handleRunBeatQuery}
             onToggleWhatIf={handleToggleWhatIf}
             onRunAga={handleRunAga}
-            onOpenModel={() => setModelModalOpen(true)}
+            onOpenModel={toggleModelStage}
           />
 
           <CodeTelemetryPanel
@@ -490,53 +543,78 @@ export const App: React.FC = () => {
             rbacQuery={scenarioQueries.rbac.cypher}
             queryPulseKey={queryPulseKey}
             collapsed={codeCollapsed}
-            onSelectTab={setCodeTab}
-            onToggleCollapse={() => setCodeCollapsed((c) => !c)}
-            onExpandModel={() => setModelModalOpen(true)}
-          />
-
-          <div className="explain-ribbon">
-            <div
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                color: "var(--accent-emerald)",
-                marginBottom: 3,
-              }}
-            >
-              Explainability Path · {graph.explainabilityPath.length - 1} Hops (Double-click any node
-              to re-root Electric Wave)
-            </div>
-            <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
-              {graph.explainabilitySummary}
-            </div>
-          </div>
-
-          <NodeInspector
-            node={selectedNode}
-            labelColor={
-              selectedNode
-                ? buildLabelColorMap(graph, activeIndustry?.color || "#5dd8ff").get(
-                    selectedNode.label
-                  )
-                : undefined
-            }
-            onClose={() => setSelectedNode(null)}
-            onReroot={(nid) => {
-              setActiveRootId(nid);
-              setWaveTrigger((v) => v + 1);
+            isModelStage={isModelStage}
+            schemaSelection={schemaSelection}
+            onSelectSchema={setSchemaSelection}
+            onSelectTab={(tab) => {
+              setCodeTab(tab);
+              if (tab === "model") {
+                setIsModelStage(true);
+                setActiveQueryId("model");
+              } else if (isModelStage) {
+                setIsModelStage(false);
+                setActiveQueryId("discovery");
+              }
             }}
+            onToggleCollapse={() => setCodeCollapsed((c) => !c)}
+            onToggleModelStage={toggleModelStage}
           />
 
-          {modelModalOpen && (
-            <GraphModelView
-              graph={graph}
-              industryColor={activeIndustry?.color || "#5dd8ff"}
-              expanded
-              onCloseModal={() => setModelModalOpen(false)}
-            />
+          {isModelStage ? (
+            <div className="explain-ribbon" style={{ borderColor: "rgba(93, 216, 255, 0.34)" }}>
+              <div
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  color: "var(--accent-cyan)",
+                  marginBottom: 3,
+                }}
+              >
+                3D Graph Model · Click any :Label star or :RELATIONSHIP filament to inspect schema
+              </div>
+              <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
+                {extractGraphSchema(graph).summaryText}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="explain-ribbon">
+                <div
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    color: "var(--accent-emerald)",
+                    marginBottom: 3,
+                  }}
+                >
+                  Explainability Path · {graph.explainabilityPath.length - 1} Hops (Double-click any
+                  node to re-root Electric Wave)
+                </div>
+                <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
+                  {graph.explainabilitySummary}
+                </div>
+              </div>
+
+              <NodeInspector
+                node={selectedNode}
+                labelColor={
+                  selectedNode
+                    ? buildLabelColorMap(graph, activeIndustry?.color || "#5dd8ff").get(
+                        selectedNode.label
+                      )
+                    : undefined
+                }
+                onClose={() => setSelectedNode(null)}
+                onReroot={(nid) => {
+                  setActiveRootId(nid);
+                  setWaveTrigger((v) => v + 1);
+                }}
+              />
+            </>
           )}
         </>
       )}
@@ -551,7 +629,7 @@ export const App: React.FC = () => {
         timerProgress={timerProgress}
         speedMode={speedMode}
         xrayMode={xrayMode}
-        modelOpen={modelModalOpen}
+        modelOpen={isModelStage}
         onSelectPlaylist={(pid) => {
           setActivePlaylistId(pid);
           setIsPlaying(false);
@@ -572,10 +650,10 @@ export const App: React.FC = () => {
         onReplayWave={() => setWaveTrigger((v) => v + 1)}
         onToggleSpeed={() => setSpeedMode((s) => (s === "story" ? "lightning" : "story"))}
         onToggleXray={() => setXrayMode((x) => !x)}
-        onToggleModel={() => setModelModalOpen((m) => !m)}
+        onToggleModel={toggleModelStage}
         onReturnToAtlas={() => {
           setIsPlaying(false);
-          setModelModalOpen(false);
+          setIsModelStage(false);
           setView("atlas");
           window.location.hash = "#graph";
         }}

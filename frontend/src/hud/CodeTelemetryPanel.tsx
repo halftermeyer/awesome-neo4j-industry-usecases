@@ -1,5 +1,6 @@
 import React from "react";
 import type { ActiveQuerySpec } from "../lib/scenarioQueries";
+import type { SchemaSelection } from "../stage/GraphModelStage";
 import type { UseCaseGraphPayload } from "../types/demo";
 import { GraphModelView } from "./GraphModelView";
 
@@ -14,9 +15,12 @@ interface CodeTelemetryPanelProps {
   rbacQuery: string;
   queryPulseKey: number;
   collapsed: boolean;
+  isModelStage: boolean;
+  schemaSelection: SchemaSelection;
+  onSelectSchema: (selection: SchemaSelection) => void;
   onSelectTab: (tab: CodePanelTab) => void;
   onToggleCollapse: () => void;
-  onExpandModel: () => void;
+  onToggleModelStage: () => void;
 }
 
 function highlightCypher(code: string): React.ReactNode {
@@ -43,9 +47,12 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
   rbacQuery,
   queryPulseKey,
   collapsed,
+  isModelStage,
+  schemaSelection,
+  onSelectSchema,
   onSelectTab,
   onToggleCollapse,
-  onExpandModel,
+  onToggleModelStage,
 }) => {
   const { useCase, telemetry } = graph;
   const speedup = Math.max(1, Math.round(telemetry.sqlMs / Math.max(telemetry.elapsedMs, 0.5)));
@@ -78,11 +85,11 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
         <div style={{ display: "flex", gap: 6 }}>
           {activeTab === "model" && (
             <button
-              className="icon-btn"
+              className={`icon-btn ${isModelStage ? "active" : ""}`}
               style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
-              onClick={onExpandModel}
+              onClick={onToggleModelStage}
             >
-              Expand <span className="kbd">M</span>
+              {isModelStage ? "Instance Graph" : "3D Model"} <span className="kbd">M</span>
             </button>
           )}
           <button
@@ -142,7 +149,12 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
 
       {activeTab === "model" ? (
         <div key={`model-${queryPulseKey}`} className="query-pulse" style={{ borderRadius: 12 }}>
-          <GraphModelView graph={graph} industryColor={industryColor} />
+          <GraphModelView
+            graph={graph}
+            industryColor={industryColor}
+            selection={schemaSelection}
+            onSelect={onSelectSchema}
+          />
         </div>
       ) : (
         <pre key={`code-${queryPulseKey}-${activeTab}`} className="code-block query-pulse">
