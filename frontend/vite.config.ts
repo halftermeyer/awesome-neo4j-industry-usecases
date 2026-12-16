@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  base: command === "build" ? "/awesome-neo4j-industry-usecases/" : "/",
   plugins: [react()],
   server: {
     port: 5173,
@@ -16,4 +17,4 @@ export default defineConfig({
     sourcemap: false,
     target: "es2022",
   },
-});
+}));

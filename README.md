@@ -1,5 +1,7 @@
 # Neo4j Industry Use Cases Demo Suite
 
+**[Live Site](https://halftermeyer.github.io/awesome-neo4j-industry-usecases/)** — browse all 37 use cases interactively, no backend required.
+
 An executive-grade, multi-user interactive showcase covering all **37 Neo4j Industry Use Cases** across **6 industry verticals**, powered by **Neo4j Aura Business Critical (Multi-DB)**, **Aura Graph Analytics (Serverless GDS Sessions)**, and native **RBAC / PBAC / ABAC** security.
 
 Inspired by `halftermeyer/AoC-2026`'s nocturnal electric-wave stagecraft and Neo4j's `#graph` ↔ `#list` sitemap navigator, Milestone 1 delivers the complete **37-node Interactive Graph Atlas** plus **8 cross-industry Flagship Demos** (with interactive preview graphs for the remaining 29 catalog entries) and runs seamlessly in both **Live Aura Mode** and **Zero-Dependency Offline Snapshot Mode**.
