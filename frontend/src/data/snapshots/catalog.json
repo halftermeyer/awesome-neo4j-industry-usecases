@@ -755,15 +755,15 @@
         "BENEFITS_TO"
       ],
       "narrative": {
-        "tagline": "Expose 6-hop circular money-laundering loops in milliseconds.",
-        "hook": "$120,000 leaves Account A and cycles through five shell accounts with slight fee decay before returning to Account A within 90 minutes.",
-        "discoveryPrompt": "Ignite Circular Ring Traversal",
-        "ahaMoment": "Cypher closes the 6-hop cycle in 3.1 ms while an equivalent 6-way SQL self-JOIN explodes combinatorially across millions of rows.",
-        "businessTakeaway": "Detects round-tripping and layering rings in real time instead of overnight batch jobs.",
-        "kpiValue": "6 hops",
-        "kpiLabel": "Cycle in 3.1 ms"
+        "tagline": "Expose chronological circular money-laundering rings with Quantified Path Patterns.",
+        "hook": "\u20ac42,000 leaves Acct",
+        "discoveryPrompt": "Run Quantified Path Pattern (QPP) Ring Detection",
+        "ahaMoment": "Neo4j's Quantified Path Pattern validates chronological ordering (tx_i.date < tx_j.date), <20% amount variance (0.80 <= tx_i.amount / tx_j.amount <= 1.00), and unique accounts in 3.1 ms.",
+        "businessTakeaway": "Detects round-tripping and layering rings in real time with concise Cypher QPP instead of combinatorial SQL self-JOINs.",
+        "kpiValue": "4 accounts",
+        "kpiLabel": "QPP Ring in 3.1 ms"
       },
-      "cypherQuery": "MATCH p = (a:Account)-[:PERFORMS]->(:Transaction)-[:BENEFITS_TO]->(:Account)\n          -[:PERFORMS|BENEFITS_TO*2..10]->(a)\nRETURN p LIMIT 15\n",
+      "cypherQuery": "// Neo4j Compatibility: v5.9+\n// Identify transaction ring where dates are in chronological order\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx:Transaction)\n    // Relationship validation\n    ((tx_i:Transaction)-[:BENEFITS_TO]->(a_i:Account)-[:PERFORMS]->(tx_j:Transaction)\n        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx:Transaction)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path\n",
       "sqlContrast": {
         "joinCount": 12,
         "estimatedSqlMs": 28000,
@@ -2988,7 +2988,7 @@
         "kind": "use_case",
         "industryId": "finserv",
         "title": "Transaction Fraud Ring",
-        "subtitle": "Expose 6-hop circular money-laundering loops in milliseconds.",
+        "subtitle": "Expose chronological circular money-laundering rings with Quantified Path Patterns.",
         "isFlagship": true,
         "pillars": [
           "V",

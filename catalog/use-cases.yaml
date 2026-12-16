@@ -690,17 +690,29 @@ useCases:
   - PERFORMS
   - BENEFITS_TO
   narrative:
-    tagline: Expose 6-hop circular money-laundering loops in milliseconds.
-    hook: $120,000 leaves Account A and cycles through five shell accounts with slight fee decay before returning to Account
-      A within 90 minutes.
-    discoveryPrompt: Ignite Circular Ring Traversal
-    ahaMoment: Cypher closes the 6-hop cycle in 3.1 ms while an equivalent 6-way SQL self-JOIN explodes combinatorially across
-      millions of rows.
-    businessTakeaway: Detects round-tripping and layering rings in real time instead of overnight batch jobs.
-    kpiValue: 6 hops
-    kpiLabel: Cycle in 3.1 ms
-  cypherQuery: "MATCH p = (a:Account)-[:PERFORMS]->(:Transaction)-[:BENEFITS_TO]->(:Account)\n          -[:PERFORMS|BENEFITS_TO*2..10]->(a)\n\
-    RETURN p LIMIT 15\n"
+    tagline: Expose chronological circular money-laundering rings with Quantified Path Patterns.
+    hook: €42,000 leaves Acct #7701 and cycles chronologically through three offshore shell accounts with <20% per-hop variance before returning €49,600 to Acct #7701 within 59 minutes.
+    discoveryPrompt: Run Quantified Path Pattern (QPP) Ring Detection
+    ahaMoment: Neo4j's Quantified Path Pattern validates chronological ordering (tx_i.date < tx_j.date), <20% amount variance (0.80 <= tx_i.amount / tx_j.amount <= 1.00), and unique accounts in 3.1 ms.
+    businessTakeaway: Detects round-tripping and layering rings in real time with concise Cypher QPP instead of combinatorial SQL self-JOINs.
+    kpiValue: 4 accounts
+    kpiLabel: QPP Ring in 3.1 ms
+  cypherQuery: |
+    // Neo4j Compatibility: v5.9+
+    // Identify transaction ring where dates are in chronological order
+    MATCH path=(a:Account)-[:PERFORMS]->(first_tx:Transaction)
+        // Relationship validation
+        ((tx_i:Transaction)-[:BENEFITS_TO]->(a_i:Account)-[:PERFORMS]->(tx_j:Transaction)
+            // Ensures the dates are in chronological order
+            WHERE tx_i.date < tx_j.date
+            // Checks that there is less than a 20% difference from the last `Transaction` amount to the next
+            AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00
+        )*
+        (last_tx:Transaction)-[:BENEFITS_TO]->(a)
+    // Here we ensure that one path has unique people involved in the chain
+    WHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)
+    // Return all paths
+    RETURN path
   sqlContrast:
     joinCount: 12
     estimatedSqlMs: 28000

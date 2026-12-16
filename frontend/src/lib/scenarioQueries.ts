@@ -51,11 +51,14 @@ LIMIT 25`;
   const discoveryCypher = `// 2 · Multi-Hop Discovery — Primary Traversal (${useCase.database})
 ${useCase.cypherQuery.trim()}`;
 
-  const ahaCypher = `// 3 · Aha! Moment — Explainability Critical Path (${graph.explainabilityPath.length - 1} Hops)
+  const isTxRing = useCase.id === "transaction-ring";
+  const ahaCypher = isTxRing
+    ? useCase.cypherQuery.trim()
+    : `// 3 · Aha! Moment — Explainability Critical Path (${graph.explainabilityPath.length - 1} Hops)
 MATCH p = (start:${rootLabel} {id: '${graph.rootId}'})-[:${relList}*1..${Math.max(
-    2,
-    graph.explainabilityPath.length - 1
-  )}]-(target)
+        2,
+        graph.explainabilityPath.length - 1
+      )}]-(target)
 WHERE all(n IN nodes(p) WHERE n.id IN ${explainIds})
 RETURN p,
        [n IN nodes(p) | coalesce(n.title, n.id)] AS explainabilityChain,

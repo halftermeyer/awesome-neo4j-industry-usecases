@@ -32,15 +32,15 @@
       "BENEFITS_TO"
     ],
     "narrative": {
-      "tagline": "Expose 6-hop circular money-laundering loops in milliseconds.",
-      "hook": "$120,000 leaves Account A and cycles through five shell accounts with slight fee decay before returning to Account A within 90 minutes.",
-      "discoveryPrompt": "Ignite Circular Ring Traversal",
-      "ahaMoment": "Cypher closes the 6-hop cycle in 3.1 ms while an equivalent 6-way SQL self-JOIN explodes combinatorially across millions of rows.",
-      "businessTakeaway": "Detects round-tripping and layering rings in real time instead of overnight batch jobs.",
-      "kpiValue": "6 hops",
-      "kpiLabel": "Cycle in 3.1 ms"
+      "tagline": "Expose chronological circular money-laundering rings with Quantified Path Patterns.",
+      "hook": "\u20ac42,000 leaves Acct",
+      "discoveryPrompt": "Run Quantified Path Pattern (QPP) Ring Detection",
+      "ahaMoment": "Neo4j's Quantified Path Pattern validates chronological ordering (tx_i.date < tx_j.date), <20% amount variance (0.80 <= tx_i.amount / tx_j.amount <= 1.00), and unique accounts in 3.1 ms.",
+      "businessTakeaway": "Detects round-tripping and layering rings in real time with concise Cypher QPP instead of combinatorial SQL self-JOINs.",
+      "kpiValue": "4 accounts",
+      "kpiLabel": "QPP Ring in 3.1 ms"
     },
-    "cypherQuery": "MATCH p = (a:Account)-[:PERFORMS]->(:Transaction)-[:BENEFITS_TO]->(:Account)\n          -[:PERFORMS|BENEFITS_TO*2..10]->(a)\nRETURN p LIMIT 15\n",
+    "cypherQuery": "// Neo4j Compatibility: v5.9+\n// Identify transaction ring where dates are in chronological order\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx:Transaction)\n    // Relationship validation\n    ((tx_i:Transaction)-[:BENEFITS_TO]->(a_i:Account)-[:PERFORMS]->(tx_j:Transaction)\n        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx:Transaction)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path\n",
     "sqlContrast": {
       "joinCount": 12,
       "estimatedSqlMs": 28000,
@@ -200,7 +200,7 @@
     {
       "id": "tx_r1",
       "label": "Transaction",
-      "title": "SEPA \u20ac49,800 (10:02)",
+      "title": "SEPA \u20ac42,000 (10:02)",
       "role": "alert",
       "risk": 0.94,
       "community": 0,
@@ -208,9 +208,10 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "amountEur": 49800,
-        "timestamp": "2026-02-14T10:02Z",
-        "flag": "Just below \u20ac50K threshold"
+        "amount": 42000.0,
+        "date": "2026-02-14T10:02:00Z",
+        "currency": "EUR",
+        "flag": "Ring hop 1 (origin)"
       },
       "hop": 1,
       "x": 651.3,
@@ -222,7 +223,7 @@
     {
       "id": "tx_r2",
       "label": "Transaction",
-      "title": "SEPA \u20ac49,400 (10:19)",
+      "title": "SEPA \u20ac45,000 (10:19)",
       "role": "alert",
       "risk": 0.95,
       "community": 0,
@@ -230,9 +231,10 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "amountEur": 49400,
-        "timestamp": "2026-02-14T10:19Z",
-        "flag": "17 min velocity"
+        "amount": 45000.0,
+        "date": "2026-02-14T10:19:00Z",
+        "currency": "EUR",
+        "flag": "Ratio 0.93 \u00b7 +17 min"
       },
       "hop": 3,
       "x": 940.0,
@@ -244,7 +246,7 @@
     {
       "id": "tx_r3",
       "label": "Transaction",
-      "title": "SEPA \u20ac48,950 (10:38)",
+      "title": "SEPA \u20ac47,200 (10:38)",
       "role": "alert",
       "risk": 0.96,
       "community": 0,
@@ -252,9 +254,10 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "amountEur": 48950,
-        "timestamp": "2026-02-14T10:38Z",
-        "flag": "Cross-border hop"
+        "amount": 47200.0,
+        "date": "2026-02-14T10:38:00Z",
+        "currency": "EUR",
+        "flag": "Ratio 0.95 \u00b7 cross-border"
       },
       "hop": 3,
       "x": 484.5,
@@ -266,7 +269,7 @@
     {
       "id": "tx_r4",
       "label": "Transaction",
-      "title": "SEPA \u20ac48,600 (11:01)",
+      "title": "SEPA \u20ac49,600 (11:01)",
       "role": "alert",
       "risk": 0.98,
       "community": 0,
@@ -274,9 +277,10 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "amountEur": 48600,
-        "timestamp": "2026-02-14T11:01Z",
-        "flag": "Cycle return to #7701"
+        "amount": 49600.0,
+        "date": "2026-02-14T11:01:00Z",
+        "currency": "EUR",
+        "flag": "Ratio 0.95 \u00b7 return to #7701"
       },
       "hop": 1,
       "x": 677.8,
@@ -296,8 +300,9 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "amountEur": 14200,
-        "timestamp": "2026-02-14T08:40Z",
+        "amount": 14200.0,
+        "date": "2026-02-14T08:40:00Z",
+        "currency": "EUR",
         "flag": "Normal"
       },
       "hop": 3,
@@ -318,8 +323,9 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "amountEur": 82000,
-        "timestamp": "2026-02-14T07:00Z",
+        "amount": 82000.0,
+        "date": "2026-02-14T07:00:00Z",
+        "currency": "EUR",
         "flag": "Normal"
       },
       "hop": 1,
@@ -338,7 +344,7 @@
       "type": "PERFORMS",
       "properties": {},
       "onCriticalPath": true,
-      "weight": 49.8
+      "weight": 42.0
     },
     {
       "id": "tr2",
@@ -347,7 +353,7 @@
       "type": "BENEFITS_TO",
       "properties": {},
       "onCriticalPath": true,
-      "weight": 49.8
+      "weight": 42.0
     },
     {
       "id": "tr3",
@@ -356,7 +362,7 @@
       "type": "PERFORMS",
       "properties": {},
       "onCriticalPath": true,
-      "weight": 49.4
+      "weight": 45.0
     },
     {
       "id": "tr4",
@@ -365,7 +371,7 @@
       "type": "BENEFITS_TO",
       "properties": {},
       "onCriticalPath": true,
-      "weight": 49.4
+      "weight": 45.0
     },
     {
       "id": "tr5",
@@ -374,7 +380,7 @@
       "type": "PERFORMS",
       "properties": {},
       "onCriticalPath": true,
-      "weight": 48.95
+      "weight": 47.2
     },
     {
       "id": "tr6",
@@ -383,7 +389,7 @@
       "type": "BENEFITS_TO",
       "properties": {},
       "onCriticalPath": true,
-      "weight": 48.95
+      "weight": 47.2
     },
     {
       "id": "tr7",
@@ -392,7 +398,7 @@
       "type": "PERFORMS",
       "properties": {},
       "onCriticalPath": true,
-      "weight": 48.6
+      "weight": 49.6
     },
     {
       "id": "tr8",
@@ -401,7 +407,7 @@
       "type": "BENEFITS_TO",
       "properties": {},
       "onCriticalPath": true,
-      "weight": 48.6
+      "weight": 49.6
     },
     {
       "id": "tr9",
@@ -447,9 +453,10 @@
     "tx_r2",
     "acc_r3",
     "tx_r3",
-    "acc_r4"
+    "acc_r4",
+    "tx_r4"
   ],
-  "explainabilitySummary": "6-hop circular layering cycle returns \u20ac48,600 back to originator Acct #7701 within 59 minutes across 4 EU/offshore jurisdictions \u2014 detected in 3.1ms via index-free adjacency.",
+  "explainabilitySummary": "Quantified Path Pattern (QPP) closes a chronological 4-account ring (\u20ac42,000 -> \u20ac45,000 -> \u20ac47,200 -> \u20ac49,600, all 0.80 <= tx_i.amount/tx_j.amount <= 1.00) back to originator Acct #7701 in 3.1ms.",
   "telemetry": {
     "dbHits": 112,
     "rows": 12,
@@ -484,7 +491,7 @@
       "acc_r4",
       "tx_r4"
     ],
-    "metricDelta": "\u20ac48,950 circular laundering loop severed before return hop"
+    "metricDelta": "\u20ac49,600 circular laundering loop severed before return hop"
   },
   "gds": {
     "algorithm": "Strongly Connected Components + Cycle Detection (AGA .stream())",
