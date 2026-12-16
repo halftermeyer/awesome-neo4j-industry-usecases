@@ -305,22 +305,72 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const edgeAlpha = isDirectlySelected ? 1.0 : isEdgeHot ? 0.82 * avgFog : 0.14 * avgFog;
 
         if (isSelfLoop) {
-          // 3D arched self-loop (e.g. (:Operation)-[:PRECEDES]->(:Operation))
-          const loopR = 46 + pairIndex * 22;
-          const loopPts: ProjectedPoint[] = [];
-          const steps = 28;
-          for (let i = 0; i <= steps; i++) {
-            const ang = -Math.PI * 0.82 + (i / steps) * (Math.PI * 1.64);
-            const pt: Vec3 = {
-              x: p3S.x + Math.cos(ang) * loopR,
-              y: p3S.y - loopR * 0.95 - Math.sin(ang) * loopR * 0.55,
-              z: p3S.z + Math.sin(ang) * loopR * 0.45,
+          // True 3D Cubic Bezier teardrop self-loop anchored at p3S at BOTH u=0 and u=1
+          // (stays seamlessly attached to the node at every 3D camera orbit angle!)
+          const loopH = 92 + pairIndex * 34;
+          const loopW = 72 + pairIndex * 24;
+
+          // Orient the loop outward from graph center + upward so it never crowds interior edges
+          const radLen = Math.hypot(p3S.x, p3S.z);
+          const rx = radLen > 1 ? p3S.x / radLen : 0.7;
+          const rz = radLen > 1 ? p3S.z / radLen : 0.7;
+          const tilt = (pairIndex - (pairTotal - 1) / 2) * 0.55;
+          const cosT = Math.cos(tilt);
+          const sinT = Math.sin(tilt);
+          // Outward + upward axis in 3D
+          const ox = rx * 0.58 * cosT - rz * 0.58 * sinT;
+          const oy = -0.82;
+          const oz = rx * 0.58 * sinT + rz * 0.58 * cosT;
+          // Perpendicular horizontal tangent axis for smooth teardrop width
+          const sx = -rz * cosT - rx * sinT;
+          const sy = 0;
+          const sz = rx * cosT - rz * sinT;
+
+          const c1: Vec3 = {
+            x: p3S.x + ox * loopH + sx * loopW,
+            y: p3S.y + oy * loopH + sy * loopW,
+            z: p3S.z + oz * loopH + sz * loopW,
+          };
+          const c2: Vec3 = {
+            x: p3S.x + ox * loopH - sx * loopW,
+            y: p3S.y + oy * loopH - sy * loopW,
+            z: p3S.z + oz * loopH - sz * loopW,
+          };
+
+          const evalCubic = (u: number): Vec3 => {
+            const v = 1 - u;
+            const b0 = v * v * v;
+            const b1 = 3 * v * v * u;
+            const b2 = 3 * v * u * u;
+            const b3 = u * u * u;
+            return {
+              x: b0 * p3S.x + b1 * c1.x + b2 * c2.x + b3 * p3S.x,
+              y: b0 * p3S.y + b1 * c1.y + b2 * c2.y + b3 * p3S.y,
+              z: b0 * p3S.z + b1 * c1.z + b2 * c2.z + b3 * p3S.z,
             };
-            loopPts.push(project3D(pt, cam, cx, cy));
+          };
+
+          const steps = 32;
+          const loopPts: ProjectedPoint[] = [];
+          for (let i = 0; i <= steps; i++) {
+            loopPts.push(project3D(evalCubic(i / steps), cam, cx, cy));
           }
 
           ctx.save();
           if (!isLight) ctx.globalCompositeOperation = "lighter";
+
+          if (isDirectlySelected && !isLight) {
+            ctx.globalAlpha = 0.35;
+            ctx.strokeStyle = "#ffd36b";
+            ctx.lineWidth = 5.5;
+            ctx.beginPath();
+            loopPts.forEach((pt, idx) => {
+              if (idx === 0) ctx.moveTo(pt.sx, pt.sy);
+              else ctx.lineTo(pt.sx, pt.sy);
+            });
+            ctx.stroke();
+          }
+
           ctx.strokeStyle = isDirectlySelected ? "#ffd36b" : srcColor;
           ctx.globalAlpha = edgeAlpha;
           ctx.lineWidth = isDirectlySelected ? 2.4 : isEdgeHot ? 1.35 : 0.85;
@@ -330,25 +380,38 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             else ctx.lineTo(pt.sx, pt.sy);
           });
           ctx.stroke();
+
+          // Subtle traveling directional light spark along the self-loop
+          if (isEdgeHot && !reducedMotion) {
+            const sparkU = (t * 0.45 + pairIndex * 0.27) % 1;
+            const sp = project3D(evalCubic(sparkU), cam, cx, cy);
+            if (sp.visible) {
+              ctx.globalAlpha = isDirectlySelected ? 0.98 : 0.78 * avgFog;
+              ctx.fillStyle = "#ffffff";
+              ctx.beginPath();
+              ctx.arc(sp.sx, sp.sy, Math.max(1.6, 2.4 * sp.scale), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
           ctx.restore();
 
-          // Arrowhead near end of loop
-          const preTip = loopPts[steps - 3];
-          const tip = loopPts[steps - 1];
-          if (preTip && tip) {
+          // Directional arrowhead cleanly on the return leg pointing straight into the node
+          const preTip = project3D(evalCubic(0.77), cam, cx, cy);
+          const tip = project3D(evalCubic(0.83), cam, cx, cy);
+          if (preTip.visible && tip.visible) {
             drawArrowhead(
               ctx,
               preTip.sx,
               preTip.sy,
               tip.sx,
               tip.sy,
-              7,
+              isDirectlySelected ? 8 : 6.5,
               isDirectlySelected ? "#ffd36b" : srcColor,
               edgeAlpha
             );
           }
 
-          // Apex relationship label
+          // Relationship label neatly at the loop apex (u = 0.5)
           const apex = loopPts[Math.floor(steps * 0.5)];
           if (apex?.visible) {
             relHitAnchors.push({ key, lx: apex.sx, ly: apex.sy - 8 });
