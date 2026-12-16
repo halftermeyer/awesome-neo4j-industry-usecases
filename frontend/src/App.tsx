@@ -15,6 +15,7 @@ import {
   teardownAgaSession,
   triggerWhatIf,
 } from "./lib/api";
+import { buildLabelColorMap } from "./lib/labelColors";
 import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
 import { ElectricWaveStage } from "./stage/ElectricWaveStage";
 import { TourBar } from "./tour/TourBar";
@@ -511,6 +512,13 @@ export const App: React.FC = () => {
 
           <NodeInspector
             node={selectedNode}
+            labelColor={
+              selectedNode
+                ? buildLabelColorMap(graph, activeIndustry?.color || "#5dd8ff").get(
+                    selectedNode.label
+                  )
+                : undefined
+            }
             onClose={() => setSelectedNode(null)}
             onReroot={(nid) => {
               setActiveRootId(nid);

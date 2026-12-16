@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { buildLabelColorMap } from "../lib/labelColors";
 import {
   createOrbitCamera,
   draw3DFloorGrid,
@@ -6,6 +7,7 @@ import {
   draw3DSphere,
   eval3DArc,
   project3D,
+  screenDeltaToWorld3D,
   stepOrbitCamera,
   type ProjectedPoint,
   type Vec3,
@@ -57,53 +59,147 @@ function computeDynamicHops(graph: UseCaseGraphPayload, rootId: string): Map<str
   return dist;
 }
 
-/** Deterministic 3D spherical-dome coordinates grouped by BFS hop for unmistakable 3D spatial depth. */
-function build3DNodePositions(
+/**
+ * Clean, spacious deterministic 3D Force-Directed Layout:
+ *  - Initializes nodes on golden-angle stratified 3D shells by hop
+ *  - Runs 180 warm-up iterations of strong 3D repulsion + Hooke's law edge springs + gentle gravity
+ *  - Guarantees generous spacing so nodes and labels never collide or form a hairball
+ */
+function computeForceLayout3D(
   graph: UseCaseGraphPayload,
   hopMap: Map<string, number>,
   rootId: string
 ): Map<string, Vec3> {
-  const byHop = new Map<number, GraphNode[]>();
-  for (const n of graph.nodes) {
-    const h = hopMap.get(n.id) ?? 0;
-    const arr = byHop.get(h) || [];
-    arr.push(n);
-    byHop.set(h, arr);
-  }
+  const nCount = graph.nodes.length;
+  const ids = graph.nodes.map((n) => n.id);
+  const idxById = new Map(ids.map((id, i) => [id, i]));
+  const maxHop = Math.max(...Array.from(hopMap.values()), 1);
 
-  const posMap = new Map<string, Vec3>();
-  const maxHop = Math.max(...Array.from(byHop.keys()), 1);
-
-  for (const [hop, group] of Array.from(byHop.entries()).sort((a, b) => a[0] - b[0])) {
-    if (hop === 0 && group.length === 1) {
-      // Elevate root node slightly above the equatorial plane as the focal beacon
-      posMap.set(group[0].id, { x: 0, y: -42, z: 0 });
-      continue;
-    }
+  const pos: Vec3[] = graph.nodes.map((n, i) => {
+    if (n.id === rootId) return { x: 0, y: -32, z: 0 };
+    const hop = hopMap.get(n.id) ?? 1;
     const frac = hop / Math.max(maxHop, 1);
-    const radius = 120 + frac * 190;
-    const count = group.length;
-    group.forEach((node, idx) => {
-      const angle = (idx / Math.max(count, 1)) * Math.PI * 2 + hop * 0.72;
-      // Sculpted 3D elevation wave: critical-path nodes float higher; outer hops descend toward floor
-      const elevWave =
-        (node.onCriticalPath ? -48 : 18) +
-        Math.sin(angle * 2 + hop) * 58 +
-        (frac - 0.35) * 70;
-      const radialJitter = 1 + (idx % 2 === 0 ? 0.08 : -0.07);
-      posMap.set(node.id, {
-        x: Math.cos(angle) * radius * radialJitter,
-        y: elevWave,
-        z: Math.sin(angle) * radius * radialJitter,
-      });
-    });
+    const r = 115 + frac * 175;
+    // Golden-angle spiral avoids symmetry overlap
+    const theta = i * 2.3999632 + hop * 0.6;
+    const ySpread = ((i % 5) - 2) * 34 + (n.onCriticalPath ? -24 : 16);
+    return {
+      x: Math.cos(theta) * r,
+      y: ySpread,
+      z: Math.sin(theta) * r,
+    };
+  });
+
+  const vel: Vec3[] = Array.from({ length: nCount }, () => ({ x: 0, y: 0, z: 0 }));
+
+  const edgePairs: Array<[number, number]> = [];
+  for (const e of graph.edges) {
+    const a = idxById.get(e.source);
+    const b = idxById.get(e.target);
+    if (a !== undefined && b !== undefined && a !== b) {
+      edgePairs.push([a, b]);
+    }
   }
 
-  // Fallback safeguard
-  if (!posMap.has(rootId) && graph.nodes[0]) {
-    posMap.set(graph.nodes[0].id, { x: 0, y: -42, z: 0 });
+  const rootIdx = idxById.get(rootId) ?? 0;
+  const kRepel = 46000;
+  const restLength = 148;
+  const kSpring = 0.042;
+  const kGravity = 0.008;
+  const damping = 0.82;
+
+  for (let iter = 0; iter < 180; iter++) {
+    const fx = new Float64Array(nCount);
+    const fy = new Float64Array(nCount);
+    const fz = new Float64Array(nCount);
+
+    // 1. Strong 3D pairwise node repulsion (prevents label & orb overlap)
+    for (let i = 0; i < nCount; i++) {
+      for (let j = i + 1; j < nCount; j++) {
+        let dx = pos[i].x - pos[j].x;
+        let dy = pos[i].y - pos[j].y;
+        let dz = pos[i].z - pos[j].z;
+        const distSq = dx * dx + dy * dy + dz * dz + 400;
+        const dist = Math.sqrt(distSq);
+        const force = kRepel / distSq;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const uz = dz / dist;
+        fx[i] += ux * force;
+        fy[i] += uy * force * 0.65; // Slightly flatter vertical aspect for crisp horizontal labels
+        fz[i] += uz * force;
+        fx[j] -= ux * force;
+        fy[j] -= uy * force * 0.65;
+        fz[j] -= uz * force;
+      }
+    }
+
+    // 2. Balanced edge springs
+    for (const [a, b] of edgePairs) {
+      const dx = pos[b].x - pos[a].x;
+      const dy = pos[b].y - pos[a].y;
+      const dz = pos[b].z - pos[a].z;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      const disp = (dist - restLength) * kSpring;
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const uz = dz / dist;
+      fx[a] += ux * disp;
+      fy[a] += uy * disp;
+      fz[a] += uz * disp;
+      fx[b] -= ux * disp;
+      fy[b] -= uy * disp;
+      fz[b] -= uz * disp;
+    }
+
+    // 3. Gentle centering gravity + soft hop-radius guidance
+    for (let i = 0; i < nCount; i++) {
+      if (i === rootIdx) continue;
+      fx[i] -= pos[i].x * kGravity;
+      fy[i] -= pos[i].y * (kGravity * 2.2);
+      fz[i] -= pos[i].z * kGravity;
+
+      vel[i].x = (vel[i].x + fx[i] * 0.14) * damping;
+      vel[i].y = (vel[i].y + fy[i] * 0.14) * damping;
+      vel[i].z = (vel[i].z + fz[i] * 0.14) * damping;
+
+      pos[i].x += Math.max(-18, Math.min(18, vel[i].x));
+      pos[i].y += Math.max(-12, Math.min(12, vel[i].y));
+      pos[i].z += Math.max(-18, Math.min(18, vel[i].z));
+
+      // Clamp gracefully within spacious 3D bounding volume
+      const horiz = Math.hypot(pos[i].x, pos[i].z);
+      if (horiz > 315) {
+        const s = 315 / horiz;
+        pos[i].x *= s;
+        pos[i].z *= s;
+      }
+      pos[i].y = Math.max(-125, Math.min(115, pos[i].y));
+    }
   }
-  return posMap;
+
+  // Center centroid cleanly around origin
+  let mx = 0,
+    my = 0,
+    mz = 0;
+  for (const p of pos) {
+    mx += p.x;
+    my += p.y;
+    mz += p.z;
+  }
+  mx /= Math.max(nCount, 1);
+  my /= Math.max(nCount, 1);
+  mz /= Math.max(nCount, 1);
+
+  const map = new Map<string, Vec3>();
+  graph.nodes.forEach((n, i) => {
+    map.set(n.id, {
+      x: pos[i].x - mx * 0.65,
+      y: pos[i].y - my * 0.65,
+      z: pos[i].z - mz * 0.65,
+    });
+  });
+  return map;
 }
 
 export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
@@ -122,6 +218,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
+  const [cursorStyle, setCursorStyle] = useState<"default" | "grab" | "grabbing">("grab");
 
   const reducedMotion = useMemo(
     () =>
@@ -130,33 +227,57 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
     []
   );
 
-  const camRef = useRef(createOrbitCamera(0.45, 0.38, 760, 740));
-  const dragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
+  // Single shared :Label -> color map (identical to GraphModelView & NodeInspector)
+  const labelColorMap = useMemo(
+    () => buildLabelColorMap(graph, industryColor),
+    [graph, industryColor]
+  );
+
+  const camRef = useRef(createOrbitCamera(0.45, 0.36, 860, 740));
+  const orbitDragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
+  const nodeDragRef = useRef<{
+    active: boolean;
+    nodeId: string | null;
+    moved: boolean;
+    lastX: number;
+    lastY: number;
+    scaleAtNode: number;
+  }>({ active: false, nodeId: null, moved: false, lastX: 0, lastY: 0, scaleAtNode: 1 });
+
   const hoveredIdRef = useRef<string | null>(null);
   const waveStartRef = useRef<number>(performance.now());
   const projectedRef = useRef<Array<{ node: GraphNode; proj: ProjectedPoint; radius: number }>>([]);
 
   const hopMap = useMemo(() => computeDynamicHops(graph, activeRootId), [graph, activeRootId]);
   const maxHop = useMemo(() => Math.max(...Array.from(hopMap.values()), 1), [hopMap]);
-  const pos3DMap = useMemo(
-    () => build3DNodePositions(graph, hopMap, activeRootId),
+  const baseLayout = useMemo(
+    () => computeForceLayout3D(graph, hopMap, activeRootId),
     [graph, hopMap, activeRootId]
   );
+
+  // Mutable live 3D positions so users can drag & reposition any individual node smoothly
+  const livePosRef = useRef<Map<string, Vec3>>(new Map());
+  useEffect(() => {
+    const fresh = new Map<string, Vec3>();
+    for (const [id, p] of baseLayout.entries()) {
+      fresh.set(id, { ...p });
+    }
+    livePosRef.current = fresh;
+  }, [baseLayout]);
+
   const nodeMap = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const whatIfSet = useMemo(() => new Set(graph.whatIf?.affectedNodeIds || []), [graph]);
   const explainSet = useMemo(() => new Set(graph.explainabilityPath || []), [graph]);
 
-  // Smooth 3D fly-in camera choreography whenever switching use cases or re-rooting
+  // Smooth 3D fly-in choreography on use case switch
   useEffect(() => {
     waveStartRef.current = performance.now();
     const cam = camRef.current;
-    // Start slightly zoomed out & higher pitch so camera smoothly swoops into the 3D graph
-    cam.distance = 980;
-    cam.targetDistance = 740;
-    cam.targetPitch = 0.36;
-    const rootPos = pos3DMap.get(activeRootId) || { x: 0, y: 0, z: 0 };
-    cam.targetCenter = { x: rootPos.x * 0.2, y: rootPos.y * 0.2, z: rootPos.z * 0.2 };
-  }, [graph.useCase.id, activeRootId, pos3DMap]);
+    cam.distance = 1040;
+    cam.targetDistance = 850;
+    cam.targetPitch = 0.34;
+    cam.targetCenter = { x: 0, y: 0, z: 0 };
+  }, [graph.useCase.id, activeRootId]);
 
   useEffect(() => {
     waveStartRef.current = performance.now();
@@ -192,12 +313,18 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
       const w = window.innerWidth;
       const h = window.innerHeight;
       const cx = w * 0.5;
-      const cy = h * 0.5 - 12;
+      const cy = h * 0.5 - 10;
       const cam = camRef.current;
       const isLight = theme === "boardroom";
+      const posMap = livePosRef.current;
 
-      if (autoOrbit && !dragRef.current.active && !reducedMotion) {
-        cam.targetYaw += dt * 0.16;
+      if (
+        autoOrbit &&
+        !orbitDragRef.current.active &&
+        !nodeDragRef.current.active &&
+        !reducedMotion
+      ) {
+        cam.targetYaw += dt * 0.12;
       }
       stepOrbitCamera(cam, 0.11);
 
@@ -208,11 +335,11 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
       ctx.clearRect(0, 0, w, h);
 
       // 1. 3D Perspective Holographic Floor Grid
-      const floorY = 185;
-      draw3DFloorGrid(ctx, cam, cx, cy, floorY, 380, 95, isLight);
+      const floorY = 190;
+      draw3DFloorGrid(ctx, cam, cx, cy, floorY, 390, 97.5, isLight);
 
-      // 2. 3D Concentric Hop-Horizon Rings + Expanding Geodesic Shockwave Sphere
-      const rootPos = pos3DMap.get(activeRootId) || { x: 0, y: -42, z: 0 };
+      // 2. Concentric 3D Hop Rings + Expanding Geodesic Shockwave
+      const rootPos = posMap.get(activeRootId) || { x: 0, y: 0, z: 0 };
       for (let r = 1; r <= maxHop; r++) {
         draw3DOrbitalRing(
           ctx,
@@ -220,23 +347,23 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           cx,
           cy,
           { x: 0, y: floorY - 1, z: 0 },
-          80 + r * 72,
+          85 + r * 72,
           0,
           0,
           isLight ? "#0284c7" : "#5dd8ff",
-          0.11,
+          0.09,
           1
         );
       }
 
       if (waveFront <= maxHop + 1.5 && !reducedMotion) {
-        const waveR = Math.max(12, waveFront * 88);
-        const alpha = Math.max(0, 0.5 * (1 - waveFront / (maxHop + 1.6)));
-        draw3DOrbitalRing(ctx, cam, cx, cy, rootPos, waveR, 0, 0, "#5dd8ff", alpha, 2.2);
-        draw3DOrbitalRing(ctx, cam, cx, cy, rootPos, waveR, Math.PI / 2, 0.35, "#4fe39a", alpha * 0.65, 1.4);
+        const waveR = Math.max(12, waveFront * 86);
+        const alpha = Math.max(0, 0.42 * (1 - waveFront / (maxHop + 1.6)));
+        draw3DOrbitalRing(ctx, cam, cx, cy, rootPos, waveR, 0, 0, "#5dd8ff", alpha, 1.8);
+        draw3DOrbitalRing(ctx, cam, cx, cy, rootPos, waveR, Math.PI / 2, 0.35, "#4fe39a", alpha * 0.55, 1.2);
       }
 
-      // Focus spotlight set
+      // Spotlight focus set
       const focusId = selectedNodeId || hoveredIdRef.current;
       const litSet = new Set<string>();
       if (focusId) {
@@ -247,33 +374,33 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         }
       }
 
-      // Pre-project all nodes
+      // Pre-project all nodes with refined, crisp ~45% smaller radii
       const projMap = new Map<string, ProjectedPoint>();
       const projectedList: Array<{ node: GraphNode; proj: ProjectedPoint; radius: number }> = [];
       for (const n of graph.nodes) {
-        const p3 = pos3DMap.get(n.id) || { x: 0, y: 0, z: 0 };
+        const p3 = posMap.get(n.id) || { x: 0, y: 0, z: 0 };
         const proj = project3D(p3, cam, cx, cy);
         projMap.set(n.id, proj);
         if (proj.visible) {
           const isRoot = n.id === activeRootId;
           const baseR =
-            (isRoot ? 19 : n.role === "alert" ? 15 : 12.5) +
-            (gdsActive ? n.centrality * 9 : 0);
+            (isRoot ? 11 : n.role === "alert" ? 9.5 : 8) +
+            (gdsActive ? n.centrality * 4.5 : 0);
           projectedList.push({
             node: n,
             proj,
-            radius: Math.max(5, baseR * proj.scale * 1.15),
+            radius: Math.max(4, baseR * proj.scale * 1.05),
           });
         }
       }
 
-      // 3. Draw Curved 3D Plasma Arcs & Traveling 3D Electric Wave Bolts
+      // 3. Draw Curved 3D Plasma Arcs & Traveling Electric Wave Bolts
       for (const e of graph.edges) {
         const src = nodeMap.get(e.source);
         const tgt = nodeMap.get(e.target);
         if (!src || !tgt) continue;
-        const p3S = pos3DMap.get(src.id);
-        const p3T = pos3DMap.get(tgt.id);
+        const p3S = posMap.get(src.id);
+        const p3T = posMap.get(tgt.id);
         const prS = projMap.get(src.id);
         const prT = projMap.get(tgt.id);
         if (!p3S || !p3T || !prS?.visible || !prT?.visible) continue;
@@ -291,15 +418,15 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         const isWhatIfEdge = whatIfActive && whatIfSet.has(src.id) && whatIfSet.has(tgt.id);
         const isSpotlight = !focusId || (litSet.has(src.id) && litSet.has(tgt.id));
         const avgFog = (prS.fog + prT.fog) * 0.5;
-        const archH = isExplainEdge ? 46 : 24;
+        const archH = isExplainEdge ? 38 : 18;
 
         if (prunedEdge) {
           ctx.save();
-          ctx.strokeStyle = "rgba(255, 77, 94, 0.3)";
+          ctx.strokeStyle = "rgba(255, 77, 94, 0.28)";
           ctx.setLineDash([4, 6]);
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = 1.1;
           ctx.beginPath();
-          const mid = project3D(eval3DArc(from3, to3, 18, 0.5), cam, cx, cy);
+          const mid = project3D(eval3DArc(from3, to3, 14, 0.5), cam, cx, cy);
           ctx.moveTo(prS.sx, prS.sy);
           ctx.quadraticCurveTo(mid.sx, mid.sy, prT.sx, prT.sy);
           ctx.stroke();
@@ -307,11 +434,11 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           continue;
         }
 
-        // Base dim 3D arc
+        // Base subtle edge
         ctx.save();
-        ctx.globalAlpha = (xrayMode ? 0.85 : isSpotlight ? 0.32 : 0.08) * avgFog;
+        ctx.globalAlpha = (xrayMode ? 0.8 : isSpotlight ? 0.34 : 0.08) * avgFog;
         ctx.strokeStyle = isLight ? "#64748b" : "#7cb2e8";
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         const midBase = project3D(eval3DArc(from3, to3, archH, 0.5), cam, cx, cy);
         const pFrom = project3D(from3, cam, cx, cy);
@@ -321,7 +448,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         ctx.stroke();
         ctx.restore();
 
-        // Energized 3D Plasma Arc as Electric Wave travels through 3D space
+        // Energized 3D Plasma Arc
         if (edgeProg > 0) {
           const strokeColor = isWhatIfEdge
             ? "#ff4d5e"
@@ -332,9 +459,11 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           ctx.save();
           if (!isLight) ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha =
-            (isSpotlight ? (isExplainEdge || isWhatIfEdge ? 0.94 : 0.66) : 0.14) * avgFog;
+            (isSpotlight ? (isExplainEdge || isWhatIfEdge ? 0.92 : 0.6) : 0.14) * avgFog;
           ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = (isWhatIfEdge ? 3.2 : isExplainEdge ? 2.8 : 1.9) * Math.max(0.7, (prS.scale + prT.scale) * 0.5);
+          ctx.lineWidth =
+            (isWhatIfEdge ? 2.6 : isExplainEdge ? 2.3 : 1.5) *
+            Math.max(0.7, (prS.scale + prT.scale) * 0.5);
 
           const steps = 14;
           ctx.beginPath();
@@ -346,42 +475,39 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           }
           ctx.stroke();
 
-          // Leading 3D plasma bolt head
           if (edgeProg < 0.99) {
             const head = project3D(eval3DArc(from3, to3, archH, edgeProg), cam, cx, cy);
             if (head.visible) {
               ctx.fillStyle = "#ffffff";
               ctx.beginPath();
-              ctx.arc(head.sx, head.sy, Math.max(2.5, 4.2 * head.scale), 0, Math.PI * 2);
+              ctx.arc(head.sx, head.sy, Math.max(2, 3.2 * head.scale), 0, Math.PI * 2);
               ctx.fill();
             }
           }
 
-          // Continuous 3D energy pulse particles gliding along Explainability / What-If paths
           if (edgeProg >= 0.99 && (isExplainEdge || isWhatIfEdge) && !reducedMotion) {
             const p = (t * 0.6 + startHop * 0.23) % 1;
             const pp = project3D(eval3DArc(from3, to3, archH, p), cam, cx, cy);
             if (pp.visible) {
               ctx.fillStyle = isWhatIfEdge ? "#ffd5da" : "#e3fff1";
               ctx.beginPath();
-              ctx.arc(pp.sx, pp.sy, Math.max(2.2, 3.6 * pp.scale), 0, Math.PI * 2);
+              ctx.arc(pp.sx, pp.sy, Math.max(1.8, 2.8 * pp.scale), 0, Math.PI * 2);
               ctx.fill();
             }
           }
           ctx.restore();
         }
 
-        // X-Ray or Spotlight 3D relationship label at arc apex
         if (xrayMode || (focusId && isSpotlight && (src.id === focusId || tgt.id === focusId))) {
           const apex = project3D(eval3DArc(from3, to3, archH, 0.5), cam, cx, cy);
           if (apex.visible) {
             ctx.save();
             ctx.globalAlpha = apex.fog;
-            ctx.font = '600 9.5px "Fira Code", monospace';
+            ctx.font = '600 9px "Fira Code", monospace';
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.fillStyle = isLight ? "#0f172a" : "#a8dcff";
-            ctx.fillText(e.type, apex.sx, apex.sy - 6);
+            ctx.fillText(e.type, apex.sx, apex.sy - 5);
             ctx.restore();
           }
         }
@@ -393,38 +519,32 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
 
       for (const item of projectedList) {
         const { node: n, proj, radius } = item;
-        const p3 = pos3DMap.get(n.id) || { x: 0, y: 0, z: 0 };
+        const p3 = posMap.get(n.id) || { x: 0, y: 0, z: 0 };
         const hop = hopMap.get(n.id) ?? 0;
         const activated = waveFront >= hop;
         const justHit = waveFront >= hop && waveFront < hop + 0.85;
         const isRoot = n.id === activeRootId;
         const isSelected = n.id === selectedNodeId;
         const isHover = n.id === hoveredIdRef.current;
+        const isDragged = nodeDragRef.current.active && nodeDragRef.current.nodeId === n.id;
         const isSpotlight = !focusId || litSet.has(n.id);
         const isWhatIfHit = whatIfActive && whatIfSet.has(n.id);
         const isPruned = Boolean(n.prunedByRbac);
         const hasRedacted = Boolean(n.redactedFields && n.redactedFields.length > 0);
 
-        let nodeColor = industryColor;
-        if (gdsActive) {
-          nodeColor = COMMUNITY_PALETTE[n.community % COMMUNITY_PALETTE.length];
-        } else if (isWhatIfHit) {
-          nodeColor = "#ff4d5e";
-        } else if (isRoot) {
-          nodeColor = "#5dd8ff";
-        } else if (n.role === "alert") {
-          nodeColor = "#ff4d5e";
-        } else if (n.onCriticalPath) {
-          nodeColor = "#4fe39a";
-        }
+        // Unified :Label color from shared buildLabelColorMap (exact match with GraphModelView!)
+        const labelColor = labelColorMap.get(n.label) || industryColor;
+        const nodeColor = gdsActive
+          ? COMMUNITY_PALETTE[n.community % COMMUNITY_PALETTE.length]
+          : labelColor;
 
-        // Spatial 3D drop-line + floor shadow anchor (makes 3D elevation crystal clear)
-        if (!isPruned && (isRoot || n.onCriticalPath || n.role === "alert" || isSelected)) {
+        // Subtle vertical drop-line to 3D floor plane
+        if (!isPruned && (isRoot || n.onCriticalPath || isSelected || isDragged)) {
           const floorPt = project3D({ x: p3.x, y: floorY, z: p3.z }, cam, cx, cy);
           if (floorPt.visible) {
             ctx.save();
             ctx.strokeStyle = nodeColor;
-            ctx.globalAlpha = (isSpotlight ? 0.22 : 0.06) * proj.fog;
+            ctx.globalAlpha = (isSpotlight ? 0.2 : 0.05) * proj.fog;
             ctx.setLineDash([2, 4]);
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -432,13 +552,13 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
             ctx.lineTo(floorPt.sx, floorPt.sy);
             ctx.stroke();
             ctx.fillStyle = nodeColor;
-            ctx.globalAlpha = (isSpotlight ? 0.34 : 0.08) * floorPt.fog;
+            ctx.globalAlpha = (isSpotlight ? 0.3 : 0.07) * floorPt.fog;
             ctx.beginPath();
             ctx.ellipse(
               floorPt.sx,
               floorPt.sy,
-              Math.max(3, 7 * floorPt.scale),
-              Math.max(1.5, 3 * floorPt.scale),
+              Math.max(2.5, 5 * floorPt.scale),
+              Math.max(1.2, 2.2 * floorPt.scale),
               0,
               0,
               Math.PI * 2
@@ -448,27 +568,27 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           }
         }
 
-        // Pruned by Neo4j PBAC / ABAC -> 3D wireframe red cage + PRUNED tag
+        // Pruned by Neo4j PBAC / ABAC -> compact 3D red dashed wireframe cage
         if (isPruned) {
-          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 20, 0.4, t * 0.5, "#ff4d5e", 0.7 * proj.fog, 1.5, true);
-          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 20, -0.9, -t * 0.4, "#ff4d5e", 0.5 * proj.fog, 1.2, true);
+          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 13, 0.4, t * 0.5, "#ff4d5e", 0.72 * proj.fog, 1.3, true);
+          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 13, -0.9, -t * 0.4, "#ff4d5e", 0.52 * proj.fog, 1.1, true);
           ctx.save();
           ctx.globalAlpha = 0.85 * proj.fog;
-          ctx.font = '700 9.5px "Fira Code", monospace';
+          ctx.font = '700 8.5px "Fira Code", monospace';
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#ff4d5e";
           ctx.fillText("PRUNED", proj.sx, proj.sy);
-          ctx.font = '500 10px "Public Sans", sans-serif';
+          ctx.font = '500 9.5px "Public Sans", sans-serif';
           ctx.fillStyle = isLight ? "#991b1b" : "rgba(255, 165, 175, 0.82)";
-          ctx.fillText(`:${n.label}`, proj.sx, proj.sy + radius + 10);
+          ctx.fillText(`:${n.label}`, proj.sx, proj.sy + radius + 9);
           ctx.restore();
           continue;
         }
 
-        const nodeAlpha = (!activated ? 0.25 : isSpotlight ? 1 : 0.22) * proj.fog;
+        const nodeAlpha = (!activated ? 0.28 : isSpotlight ? 1 : 0.22) * proj.fog;
 
-        // 3D activation shockwave ring
+        // 3D wave activation shockwave ring
         if (justHit && !reducedMotion) {
           const frac = (waveFront - hop) / 0.85;
           draw3DOrbitalRing(
@@ -477,39 +597,39 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
             cx,
             cy,
             p3,
-            18 + frac * 44,
+            13 + frac * 34,
             0.35,
             0.2,
             nodeColor,
-            (1 - frac) * 0.8 * proj.fog,
-            2.2
+            (1 - frac) * 0.75 * proj.fog,
+            1.8
           );
         }
 
-        // What-If crimson 3D blast halo ring
-        if (isWhatIfHit) {
+        // Alert or What-If crimson outer indicator ring (keeps inner orb color faithful to :Label!)
+        if (isWhatIfHit || n.role === "alert") {
           draw3DOrbitalRing(
             ctx,
             cam,
             cx,
             cy,
             p3,
-            26 + Math.sin(t * 4) * 3,
+            isWhatIfHit ? 18 + Math.sin(t * 4) * 2 : 14,
             0.65,
-            t * 0.8,
+            t * 0.7,
             "#ff4d5e",
-            0.85 * proj.fog,
-            1.8,
+            (isWhatIfHit ? 0.9 : 0.55) * proj.fog,
+            isWhatIfHit ? 1.7 : 1.2,
             true
           );
         }
 
         // Root 3D gyroscopic ring
         if (isRoot) {
-          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 28, 0.55, t * 0.7, "#5dd8ff", 0.75 * proj.fog, 1.5);
+          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 18, 0.55, t * 0.7, "#5dd8ff", 0.75 * proj.fog, 1.3);
         }
 
-        // True 3D specular sphere orb
+        // Refined smaller 3D specular sphere orb
         draw3DSphere(
           ctx,
           proj.sx,
@@ -518,33 +638,33 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           nodeColor,
           nodeAlpha,
           isLight,
-          isRoot || isWhatIfHit || isSelected || isHover ? 1.3 : 1.0,
-          isSelected || isHover
+          isRoot || isWhatIfHit || isSelected || isHover || isDragged ? 1.2 : 0.95,
+          isSelected || isHover || isDragged
         );
 
-        // X-Ray hop badge or GDS centrality score inside orb
+        // X-Ray hop badge or GDS centrality score beside/above orb so small orbs stay clean
         if (xrayMode || gdsActive) {
           ctx.save();
           ctx.globalAlpha = Math.min(1, nodeAlpha + 0.15);
-          ctx.font = `700 ${Math.max(8, Math.round(9.5 * proj.scale))}px "Fira Code", monospace`;
+          ctx.font = '700 8.5px "Fira Code", monospace';
           ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = "#ffffff";
-          ctx.fillText(xrayMode ? `H${hop}` : n.centrality.toFixed(2), proj.sx, proj.sy);
+          ctx.textBaseline = "bottom";
+          ctx.fillStyle = nodeColor;
+          ctx.fillText(xrayMode ? `H${hop}` : n.centrality.toFixed(2), proj.sx, proj.sy - radius - 4);
           ctx.restore();
         }
 
         // RBAC Redacted Shield Indicator
         if (hasRedacted) {
-          const bx = proj.sx + radius * 0.78;
-          const by = proj.sy - radius * 0.78;
+          const bx = proj.sx + radius * 0.85;
+          const by = proj.sy - radius * 0.85;
           ctx.save();
           ctx.globalAlpha = proj.fog;
           ctx.fillStyle = "#ffa24d";
           ctx.beginPath();
-          ctx.arc(bx, by, Math.max(5, 6.5 * proj.scale), 0, Math.PI * 2);
+          ctx.arc(bx, by, Math.max(4.5, 5.5 * proj.scale), 0, Math.PI * 2);
           ctx.fill();
-          ctx.font = '800 8px "Fira Code", monospace';
+          ctx.font = '800 7.5px "Fira Code", monospace';
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#081024";
@@ -552,22 +672,25 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           ctx.restore();
         }
 
-        // Depth-scaled Node Title + :Label
+        // Crisp Depth-Scaled Node Title + color-matched :Label
         ctx.save();
-        ctx.globalAlpha = Math.min(1, (!activated ? 0.35 : isSpotlight ? proj.fog + 0.12 : 0.2));
-        const fontSize = Math.max(9.5, Math.round(11 * Math.min(1.16, Math.max(0.82, proj.scale * 1.08))));
+        ctx.globalAlpha = Math.min(1, !activated ? 0.35 : isSpotlight ? proj.fog + 0.15 : 0.2);
+        const fontSize = Math.max(
+          9.5,
+          Math.round(10.5 * Math.min(1.12, Math.max(0.84, proj.scale * 1.05)))
+        );
         ctx.font =
-          isRoot || isSelected || isHover
+          isRoot || isSelected || isHover || isDragged
             ? `700 ${fontSize}px "Public Sans", sans-serif`
             : `600 ${fontSize}px "Public Sans", sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillStyle = isLight ? "#0b162e" : activated ? "#f1f6ff" : "#7e95bc";
-        const displayTitle = n.title.length > 26 ? `${n.title.slice(0, 24)}…` : n.title;
+        const displayTitle = n.title.length > 24 ? `${n.title.slice(0, 22)}…` : n.title;
         ctx.fillText(displayTitle, proj.sx, proj.sy + radius + 5);
 
-        ctx.font = '500 9px "Fira Code", monospace';
-        ctx.fillStyle = isLight ? "#475569" : "#8aa6d4";
+        ctx.font = '600 8.5px "Fira Code", monospace';
+        ctx.fillStyle = labelColor;
         ctx.fillText(`:${n.label}`, proj.sx, proj.sy + radius + 5 + fontSize + 2);
         ctx.restore();
       }
@@ -584,6 +707,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
     graph,
     theme,
     industryColor,
+    labelColorMap,
     speedMode,
     xrayMode,
     whatIfActive,
@@ -592,7 +716,6 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
     selectedNodeId,
     hopMap,
     maxHop,
-    pos3DMap,
     nodeMap,
     whatIfSet,
     explainSet,
@@ -600,14 +723,17 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
     reducedMotion,
   ]);
 
-  const hitNode = (clientX: number, clientY: number): GraphNode | null => {
+  const hitNode = (
+    clientX: number,
+    clientY: number
+  ): { node: GraphNode; proj: ProjectedPoint; radius: number } | null => {
     const list = projectedRef.current;
     for (let i = list.length - 1; i >= 0; i--) {
-      const { node, proj, radius } = list[i];
-      const dx = clientX - proj.sx;
-      const dy = clientY - proj.sy;
-      const hitR = Math.max(radius + 9, 18);
-      if (dx * dx + dy * dy <= hitR * hitR) return node;
+      const item = list[i];
+      const dx = clientX - item.proj.sx;
+      const dy = clientY - item.proj.sy;
+      const hitR = Math.max(item.radius + 9, 15);
+      if (dx * dx + dy * dy <= hitR * hitR) return item;
     }
     return null;
   };
@@ -617,64 +743,126 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
       <canvas
         ref={canvasRef}
         onMouseMove={(e) => {
-          if (dragRef.current.active) {
-            const dx = e.clientX - dragRef.current.lastX;
-            const dy = e.clientY - dragRef.current.lastY;
-            if (Math.abs(dx) + Math.abs(dy) > 2) dragRef.current.moved = true;
+          // 1. Individual 3D Node Dragging
+          if (nodeDragRef.current.active && nodeDragRef.current.nodeId) {
+            const dx = e.clientX - nodeDragRef.current.lastX;
+            const dy = e.clientY - nodeDragRef.current.lastY;
+            if (Math.abs(dx) + Math.abs(dy) > 2) nodeDragRef.current.moved = true;
+            const delta3D = screenDeltaToWorld3D(
+              dx,
+              dy,
+              nodeDragRef.current.scaleAtNode,
+              camRef.current
+            );
+            const cur = livePosRef.current.get(nodeDragRef.current.nodeId);
+            if (cur) {
+              cur.x += delta3D.x;
+              cur.y += delta3D.y;
+              cur.z += delta3D.z;
+            }
+            nodeDragRef.current.lastX = e.clientX;
+            nodeDragRef.current.lastY = e.clientY;
+            return;
+          }
+
+          // 2. Empty Background 3D Camera Orbit
+          if (orbitDragRef.current.active) {
+            const dx = e.clientX - orbitDragRef.current.lastX;
+            const dy = e.clientY - orbitDragRef.current.lastY;
+            if (Math.abs(dx) + Math.abs(dy) > 2) orbitDragRef.current.moved = true;
             camRef.current.targetYaw += dx * 0.0068;
             camRef.current.targetPitch = Math.max(
               -1.05,
               Math.min(1.05, camRef.current.targetPitch + dy * 0.0055)
             );
-            dragRef.current.lastX = e.clientX;
-            dragRef.current.lastY = e.clientY;
+            orbitDragRef.current.lastX = e.clientX;
+            orbitDragRef.current.lastY = e.clientY;
             return;
           }
-          hoveredIdRef.current = hitNode(e.clientX, e.clientY)?.id ?? null;
+
+          // 3. Hover feedback
+          const hit = hitNode(e.clientX, e.clientY);
+          hoveredIdRef.current = hit?.node.id ?? null;
+          setCursorStyle(hit ? "grab" : "default");
         }}
         onMouseDown={(e) => {
-          dragRef.current = { active: true, moved: false, lastX: e.clientX, lastY: e.clientY };
+          const hit = hitNode(e.clientX, e.clientY);
           setAutoOrbit(false);
+          if (hit) {
+            nodeDragRef.current = {
+              active: true,
+              nodeId: hit.node.id,
+              moved: false,
+              lastX: e.clientX,
+              lastY: e.clientY,
+              scaleAtNode: hit.proj.scale,
+            };
+            setCursorStyle("grabbing");
+            return;
+          }
+          orbitDragRef.current = {
+            active: true,
+            moved: false,
+            lastX: e.clientX,
+            lastY: e.clientY,
+          };
+          setCursorStyle("grabbing");
         }}
         onMouseUp={(e) => {
-          const wasClick = dragRef.current.active && !dragRef.current.moved;
-          dragRef.current.active = false;
-          if (!wasClick) return;
-          const hit = hitNode(e.clientX, e.clientY);
-          onSelectNode(hit);
+          if (nodeDragRef.current.active) {
+            const wasClick = !nodeDragRef.current.moved;
+            const id = nodeDragRef.current.nodeId;
+            nodeDragRef.current.active = false;
+            nodeDragRef.current.nodeId = null;
+            setCursorStyle("grab");
+            if (wasClick && id) {
+              const found = nodeMap.get(id) || null;
+              onSelectNode(found);
+            }
+            return;
+          }
+          const wasBgClick = orbitDragRef.current.active && !orbitDragRef.current.moved;
+          orbitDragRef.current.active = false;
+          setCursorStyle(hitNode(e.clientX, e.clientY) ? "grab" : "default");
+          if (wasBgClick) {
+            onSelectNode(null);
+          }
         }}
         onDoubleClick={(e) => {
           const hit = hitNode(e.clientX, e.clientY);
-          if (hit && !hit.prunedByRbac) {
-            onRerootNode(hit.id);
+          if (hit && !hit.node.prunedByRbac) {
+            onRerootNode(hit.node.id);
           }
         }}
         onMouseLeave={() => {
-          dragRef.current.active = false;
+          nodeDragRef.current.active = false;
+          nodeDragRef.current.nodeId = null;
+          orbitDragRef.current.active = false;
+          setCursorStyle("default");
         }}
         onWheel={(e) => {
           const factor = e.deltaY > 0 ? 1.09 : 0.91;
           camRef.current.targetDistance = Math.max(
-            380,
-            Math.min(1350, camRef.current.targetDistance * factor)
+            420,
+            Math.min(1450, camRef.current.targetDistance * factor)
           );
         }}
-        style={{ display: "block", width: "100%", height: "100%", cursor: "grab" }}
+        style={{ display: "block", width: "100%", height: "100%", cursor: cursorStyle }}
       />
 
-      {/* Compact 3D Orbit Camera Control Pill */}
+      {/* Compact 3D Orbit & Layout Reset Pill */}
       <div
         className="glass-pill"
         style={{
           position: "fixed",
-          top: 68,
+          top: 114,
           left: 376,
           zIndex: 28,
           padding: "4px 8px",
           fontSize: 11,
         }}
       >
-        <span style={{ color: "var(--text-muted)" }}>3D Stage</span>
+        <span style={{ color: "var(--text-muted)" }}>Drag node / bg</span>
         <button
           className={`icon-btn ${autoOrbit ? "active" : ""}`}
           style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
@@ -687,9 +875,12 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
           style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
           onClick={() => {
             camRef.current.targetYaw = 0.45;
-            camRef.current.targetPitch = 0.38;
-            camRef.current.targetDistance = 740;
+            camRef.current.targetPitch = 0.34;
+            camRef.current.targetDistance = 850;
             camRef.current.targetCenter = { x: 0, y: 0, z: 0 };
+            const fresh = new Map<string, Vec3>();
+            for (const [id, p] of baseLayout.entries()) fresh.set(id, { ...p });
+            livePosRef.current = fresh;
           }}
         >
           Reset

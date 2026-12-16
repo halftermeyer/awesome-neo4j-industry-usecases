@@ -3,11 +3,17 @@ import type { GraphNode } from "../types/demo";
 
 interface NodeInspectorProps {
   node: GraphNode | null;
+  labelColor?: string;
   onClose: () => void;
   onReroot: (nodeId: string) => void;
 }
 
-export const NodeInspector: React.FC<NodeInspectorProps> = ({ node, onClose, onReroot }) => {
+export const NodeInspector: React.FC<NodeInspectorProps> = ({
+  node,
+  labelColor,
+  onClose,
+  onReroot,
+}) => {
   if (!node) return null;
 
   return (
@@ -18,10 +24,11 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({ node, onClose, onR
             style={{
               fontFamily: "var(--font-mono)",
               fontSize: 10.5,
-              color: "var(--accent-cyan)",
+              fontWeight: 700,
+              color: labelColor || "var(--accent-cyan)",
             }}
           >
-            :{node.label} · hop {node.hop}
+            ● :{node.label} · hop {node.hop}
           </span>
           <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 15 }}>
             {node.title}

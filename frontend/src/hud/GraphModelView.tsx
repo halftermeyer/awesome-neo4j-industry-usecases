@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { buildLabelColorMap } from "../lib/labelColors";
 import type { UseCaseGraphPayload } from "../types/demo";
 
 interface GraphModelViewProps {
@@ -7,17 +8,6 @@ interface GraphModelViewProps {
   expanded?: boolean;
   onCloseModal?: () => void;
 }
-
-const LABEL_COLORS = [
-  "#5dd8ff",
-  "#4fe39a",
-  "#ffd36b",
-  "#b9a6ff",
-  "#ffa24d",
-  "#ff6b81",
-  "#60a5fa",
-  "#34d399",
-];
 
 interface SchemaNode {
   label: string;
@@ -77,6 +67,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
       }
     }
 
+    const labelColorMap = buildLabelColorMap(graph, industryColor);
     const labels = Array.from(labelMap.keys());
     const cx = width * 0.5;
     const cy = height * 0.5;
@@ -90,7 +81,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
       const y = labels.length === 1 ? cy : cy + Math.sin(angle) * ry;
       return {
         label,
-        color: idx === 0 ? industryColor : LABEL_COLORS[idx % LABEL_COLORS.length],
+        color: labelColorMap.get(label) || industryColor,
         count: info.count,
         properties: Array.from(info.props).slice(0, 6),
         redactedKeys: Array.from(info.redacted),

@@ -212,7 +212,33 @@ export function eval3DArc(a: Vec3, b: Vec3, archHeight: number, t: number): Vec3
   };
 }
 
-/** Draw a true 3D specular-shaded crystal/plasma orb with Fresnel rim and volumetric halo. */
+/** Convert a 2D screen-space pointer delta (dx, dy) into a 3D world-space translation on the camera-facing plane. */
+export function screenDeltaToWorld3D(
+  dx: number,
+  dy: number,
+  scaleAtNode: number,
+  cam: OrbitCamera
+): Vec3 {
+  const invScale = 1 / Math.max(scaleAtNode, 0.15);
+  const sdx = dx * invScale;
+  const sdy = dy * invScale;
+
+  const cosY = Math.cos(cam.yaw);
+  const sinY = Math.sin(cam.yaw);
+  const cosP = Math.cos(cam.pitch);
+  const sinP = Math.sin(cam.pitch);
+
+  // Inverse of project3D's Y-yaw then X-pitch rotation for (sdx, sdy, 0)
+  // Camera right vector in world space: (cosY, 0, -sinY)
+  // Camera down vector in world space:  (sinY * sinP, cosP, cosY * sinP)
+  return {
+    x: sdx * cosY + sdy * sinY * sinP,
+    y: sdy * cosP,
+    z: -sdx * sinY + sdy * cosY * sinP,
+  };
+}
+
+/** Draw a true 3D specular-shaded crystal/plasma orb with Fresnel rim and refined volumetric halo. */
 export function draw3DSphere(
   ctx: CanvasRenderingContext2D,
   sx: number,
@@ -228,11 +254,11 @@ export function draw3DSphere(
   ctx.save();
   ctx.globalAlpha = alpha;
 
-  // Volumetric outer plasma bloom
-  const haloR = radius * (2.35 * glowBoost);
+  // Refined volumetric outer plasma bloom (compact so dense graphs stay crisp)
+  const haloR = radius * (1.78 * glowBoost);
   const halo = ctx.createRadialGradient(sx, sy, radius * 0.25, sx, sy, haloR);
   halo.addColorStop(0, color);
-  halo.addColorStop(0.45, `${color}55`);
+  halo.addColorStop(0.42, `${color}48`);
   halo.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = halo;
   ctx.beginPath();
