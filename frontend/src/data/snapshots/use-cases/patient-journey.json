@@ -510,7 +510,7 @@
       "target": "enc_4",
       "type": "HAS_ENCOUNTER",
       "properties": {},
-      "onCriticalPath": false,
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
@@ -519,7 +519,7 @@
       "target": "dx_t2d",
       "type": "DIAGNOSED",
       "properties": {},
-      "onCriticalPath": false,
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
@@ -528,7 +528,7 @@
       "target": "dx_ckd",
       "type": "DIAGNOSED",
       "properties": {},
-      "onCriticalPath": false,
+      "onCriticalPath": true,
       "weight": 1.0
     },
     {
@@ -595,10 +595,11 @@
   "explainabilityPath": [
     "pat_01",
     "enc_1",
-    "enc_2",
-    "enc_3"
+    "dx_t2d",
+    "enc_4",
+    "dx_ckd"
   ],
-  "explainabilitySummary": "Longitudinal encounter chaining reveals a 94-day escalation gap from uncontrolled T2D (HbA1c 8.9%) to CKD Stage 3a and preventable ED admission \u2014 matching Patient #P-4119 at 0.93 trajectory similarity for early SGLT2i intervention.",
+  "explainabilitySummary": "Comorbidity cohort traversal connects Patient #P-4082's Type 2 Diabetes encounter through shared-condition cohort encounters (Patient #P-4119) directly to CKD Stage 3a \u2014 surfacing high-risk progression for early SGLT2i intervention.",
   "telemetry": {
     "dbHits": 129,
     "rows": 14,
