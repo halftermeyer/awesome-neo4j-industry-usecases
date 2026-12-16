@@ -1,0 +1,613 @@
+{
+  "useCase": {
+    "id": "drug-safety",
+    "number": 20,
+    "title": "Drug Safety (FAERS)",
+    "industry": "life-sciences",
+    "subDomain": "Medical Care",
+    "database": "lifesci_cq",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "patient-journey",
+      "unified-quality-graph"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/medical-care/drug-safety/",
+    "labels": [
+      "Case",
+      "Drug",
+      "DrugCase",
+      "Manufacturer",
+      "MedDraTerm",
+      "Outcome"
+    ],
+    "relationships": [
+      "CONCOMITANT_DRUG",
+      "HAS_DRUG",
+      "HAS_OUTCOME",
+      "HAS_REACTION",
+      "PRIMARY_SUSPECT_DRUG",
+      "REPORTED_BY",
+      "SECONDARY_SUSPECT_DRUG"
+    ],
+    "narrative": {
+      "tagline": "Surface polypharmacy adverse-event signals across FDA FAERS reports.",
+      "hook": "Two individually safe drugs trigger severe adverse reactions whenever co-prescribed\u2014can pharmacovigilance teams see the interaction cluster immediately?",
+      "discoveryPrompt": "Detect Polypharmacy Signal",
+      "ahaMoment": "Multi-drug Case -> Reaction -> Outcome graph paths isolate co-administration risk signals hidden in flat adverse-event tables.",
+      "businessTakeaway": "Speeds up FDA pharmacovigilance safety reviews and patient warning interventions.",
+      "kpiValue": "3.4x",
+      "kpiLabel": "Co-Drug Signal Ratio"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What Drugs have the most side effects (MedDraTerm)?\nOPTIONAL MATCH (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH \n    d,\n    COLLECT(DISTINCT m.name) AS primaryReactions,\n    d.name AS drugName, \n    d.activeIngredient AS activeIngredient\nOPTIONAL MATCH (d)<--(:DrugCase)<-[:SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH \n    d, primaryReactions,\n    COLLECT(DISTINCT m.name) AS secondaryReactions,\n    drugName, \n    activeIngredient\nRETURN \n    drugName,\n    activeIngredient, \n    size(primaryReactions) + size(secondaryReactions) AS numReactions, \n    primaryReactions, \n    secondaryReactions\nORDER BY numReactions DESC\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 4900,
+      "sqlQuery": "SELECT d1.name, d2.name, r.term, COUNT(*) FROM cases c\nJOIN case_drugs cd1 ON c.id = cd1.case_id AND cd1.role = 'PS'\nJOIN case_drugs cd2 ON c.id = cd2.case_id AND cd2.role = 'C'\nJOIN case_reactions cr ON c.id = cr.case_id GROUP BY 1,2,3;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "pharmacovigilance_md",
+        "label": "Pharmacovigilance MD (Full)",
+        "neo4jRole": "pharmacovigilance_md",
+        "summary": "Full FAERS reporter identifiers and patient demographics visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO pharmacovigilance_md;"
+      },
+      {
+        "id": "regulatory_viewer",
+        "label": "Regulatory Viewer (HIPAA Masked)",
+        "neo4jRole": "regulatory_viewer",
+        "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO regulatory_viewer;\nDENY READ {reporterId, patientAge} ON GRAPH lifesci_cq NODES Case TO regulatory_viewer;"
+      }
+    ]
+  },
+  "rootId": "ds_case1",
+  "nodes": [
+    {
+      "id": "ds_case1",
+      "label": "Case",
+      "title": "FAERS #24910882",
+      "role": "root",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "patientAge": 68,
+        "sex": "F",
+        "reporterId": "MD-US-9914",
+        "reportDate": "2026-01-19"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_case2",
+      "label": "Case",
+      "title": "FAERS #24914210",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "patientAge": 71,
+        "sex": "M",
+        "reporterId": "MD-DE-4412",
+        "reportDate": "2026-01-24"
+      },
+      "hop": 2,
+      "x": 835.5,
+      "y": 197.4,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_case3",
+      "label": "Case",
+      "title": "FAERS #24918805",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.87,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "patientAge": 64,
+        "sex": "F",
+        "reporterId": "RN-UK-2091",
+        "reportDate": "2026-02-01"
+      },
+      "hop": 2,
+      "x": 781.3,
+      "y": 482.6,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_case4",
+      "label": "Case",
+      "title": "FAERS #24900112 (Solo)",
+      "role": "entity",
+      "risk": 0.28,
+      "community": 1,
+      "centrality": 0.36,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "patientAge": 52,
+        "sex": "M",
+        "reporterId": "PH-US-1180",
+        "reportDate": "2026-01-05"
+      },
+      "hop": 2,
+      "x": 284.5,
+      "y": 482.6,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_d1",
+      "label": "Drug",
+      "title": "Simvastatin 40mg",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "rxnorm": "36567",
+        "role": "Primary Suspect"
+      },
+      "hop": 1,
+      "x": 663.2,
+      "y": 206.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "ds_d2",
+      "label": "Drug",
+      "title": "Clarithromycin 500mg",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "rxnorm": "21212",
+        "role": "Concomitant CYP3A4 Inhibitor"
+      },
+      "hop": 1,
+      "x": 785.6,
+      "y": 326.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "ds_d3",
+      "label": "Drug",
+      "title": "Metformin 500mg",
+      "role": "entity",
+      "risk": 0.18,
+      "community": 1,
+      "centrality": 0.34,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "rxnorm": "6809",
+        "role": "Concomitant"
+      },
+      "hop": 3,
+      "x": 1023.4,
+      "y": 254.0,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "ds_med1",
+      "label": "MedDraTerm",
+      "title": "Rhabdomyolysis (PT 10039020)",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 0,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "prrSignal": 3.4,
+        "soc": "Musculoskeletal"
+      },
+      "hop": 1,
+      "x": 708.5,
+      "y": 458.4,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_med2",
+      "label": "MedDraTerm",
+      "title": "Acute Kidney Injury (PT 10069339)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "prrSignal": 2.9,
+        "soc": "Renal"
+      },
+      "hop": 3,
+      "x": 467.9,
+      "y": 586.3,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_med3",
+      "label": "MedDraTerm",
+      "title": "Mild Myalgia (PT 10028411)",
+      "role": "entity",
+      "risk": 0.24,
+      "community": 1,
+      "centrality": 0.32,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "prrSignal": 1.1,
+        "soc": "Musculoskeletal"
+      },
+      "hop": 3,
+      "x": 199.4,
+      "y": 151.2,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_out1",
+      "label": "Outcome",
+      "title": "Hospitalization (HO)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "seriousness": "Serious"
+      },
+      "hop": 1,
+      "x": 467.5,
+      "y": 459.6,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_mfg1",
+      "label": "Manufacturer",
+      "title": "CardioGen Pharma",
+      "role": "entity",
+      "risk": 0.64,
+      "community": 0,
+      "centrality": 0.62,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "fdaFei": "3004129981"
+      },
+      "hop": 1,
+      "x": 308.2,
+      "y": 355.1,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "ds_dc1",
+      "label": "DrugCase",
+      "title": "DrugCase #DC-2491-1",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "roleCode": "PS"
+      },
+      "hop": 1,
+      "x": 426.9,
+      "y": 233.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "ds_dc2",
+      "label": "DrugCase",
+      "title": "DrugCase #DC-2491-2",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "roleCode": "SS"
+      },
+      "hop": 2,
+      "x": 338.7,
+      "y": 197.4,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ds1",
+      "source": "ds_case1",
+      "target": "ds_d1",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ds1b",
+      "source": "ds_case1",
+      "target": "ds_dc1",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds1c",
+      "source": "ds_dc1",
+      "target": "ds_d1",
+      "type": "HAS_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds1d",
+      "source": "ds_case2",
+      "target": "ds_dc2",
+      "type": "SECONDARY_SUSPECT_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds1e",
+      "source": "ds_dc2",
+      "target": "ds_d2",
+      "type": "HAS_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds2",
+      "source": "ds_case1",
+      "target": "ds_d2",
+      "type": "CONCOMITANT_DRUG",
+      "properties": {
+        "cypInteraction": "CYP3A4"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ds3",
+      "source": "ds_case2",
+      "target": "ds_d1",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ds4",
+      "source": "ds_case2",
+      "target": "ds_d2",
+      "type": "CONCOMITANT_DRUG",
+      "properties": {
+        "cypInteraction": "CYP3A4"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ds5",
+      "source": "ds_case2",
+      "target": "ds_med1",
+      "type": "HAS_REACTION",
+      "properties": {
+        "prr": 3.4
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ds6",
+      "source": "ds_case2",
+      "target": "ds_out1",
+      "type": "HAS_OUTCOME",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ds7",
+      "source": "ds_case1",
+      "target": "ds_med1",
+      "type": "HAS_REACTION",
+      "properties": {
+        "prr": 3.4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds8",
+      "source": "ds_case1",
+      "target": "ds_out1",
+      "type": "HAS_OUTCOME",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds9",
+      "source": "ds_case3",
+      "target": "ds_d1",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds10",
+      "source": "ds_case3",
+      "target": "ds_d2",
+      "type": "CONCOMITANT_DRUG",
+      "properties": {
+        "cypInteraction": "CYP3A4"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds11",
+      "source": "ds_case3",
+      "target": "ds_med2",
+      "type": "HAS_REACTION",
+      "properties": {
+        "prr": 2.9
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds12",
+      "source": "ds_case1",
+      "target": "ds_mfg1",
+      "type": "REPORTED_BY",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds13",
+      "source": "ds_case4",
+      "target": "ds_d1",
+      "type": "PRIMARY_SUSPECT_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds14",
+      "source": "ds_case4",
+      "target": "ds_d3",
+      "type": "CONCOMITANT_DRUG",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ds15",
+      "source": "ds_case4",
+      "target": "ds_med3",
+      "type": "HAS_REACTION",
+      "properties": {
+        "prr": 1.1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "ds_d1",
+    "ds_case1",
+    "ds_d2",
+    "ds_case2",
+    "ds_med1"
+  ],
+  "explainabilitySummary": "Co-prescription graph traversal detects a 3.4x Proportional Reporting Ratio (PRR) spike for Rhabdomyolysis hospitalization when Simvastatin is co-administered with CYP3A4 inhibitor Clarithromycin.",
+  "telemetry": {
+    "dbHits": 115,
+    "rows": 12,
+    "elapsedMs": 3.0,
+    "sqlJoins": 6,
+    "sqlMs": 2760,
+    "sqlDbHits": 780000
+  },
+  "personas": {
+    "pharmacovigilance_md": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full FAERS reporter identifiers and patient demographics visible."
+    },
+    "regulatory_viewer": {
+      "redactedProperties": {
+        "Case": [
+          "reporterId",
+          "patientAge"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Issue Contraindication Label Update for Simvastatin + Clarithromycin",
+    "description": "Quantify serious hospitalization cases preventable by automated e-prescribing DDI block (0 DB writes).",
+    "affectedNodeIds": [
+      "ds_d1",
+      "ds_d2",
+      "ds_med1",
+      "ds_med2",
+      "ds_out1"
+    ],
+    "metricDelta": "3.4x DDI signal isolated; 100% of co-drug Rhabdomyolysis cases flagged"
+  },
+  "gds": {
+    "algorithm": "Bipartite Co-Occurrence + Node Similarity (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "Simvastatin + Clarithromycin co-occurs in 3 serious hospitalization cases (PRR 3.4x)",
+      "Simvastatin + Metformin baseline shows only mild myalgia (PRR 1.1x)"
+    ]
+  }
+}

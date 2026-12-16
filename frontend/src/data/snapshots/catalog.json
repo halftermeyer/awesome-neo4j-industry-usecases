@@ -1,0 +1,3954 @@
+{
+  "version": "1.0",
+  "totalUseCases": 37,
+  "databases": [
+    {
+      "name": "catalog",
+      "purpose": "Atlas Meta-Graph powering the interactive Sitemap Navigator"
+    },
+    {
+      "name": "finserv_tx",
+      "purpose": "Retail Banking Transactions, Fraud Rings, ATO, Synthetic ID, Churn, Mules, AFR"
+    },
+    {
+      "name": "finserv_corp",
+      "purpose": "Investment Banking, UBO Ownership, Mutual Funds, Regulatory & Portfolio Contagion"
+    },
+    {
+      "name": "insurance",
+      "purpose": "Insurance Claims Fraud & Quote Fraud"
+    },
+    {
+      "name": "lifesci_rd",
+      "purpose": "Competitive Intelligence (Pipeline/Pubs/Patents) & Single/Multi-omics R&D"
+    },
+    {
+      "name": "lifesci_cq",
+      "purpose": "Clinical Patient Journey, Drug Safety (FAERS), Unified GMP Quality Graph"
+    },
+    {
+      "name": "manufacturing",
+      "purpose": "EV Route Planning, Configurable BOM, Engineering Traceability, Process CPA"
+    },
+    {
+      "name": "cybersecurity",
+      "purpose": "Unified Security Knowledge Graph (VPEM + Attack Path Analysis + SBOM)"
+    },
+    {
+      "name": "agnostic_ent",
+      "purpose": "Entity Resolution, IT Service Graph, IAM Effective Access Analysis"
+    }
+  ],
+  "industries": [
+    {
+      "id": "finserv",
+      "name": "Financial Services",
+      "shortName": "FinServ",
+      "color": "#ffd36b",
+      "sectorAngle": 210,
+      "description": "Investment banking, retail fraud, AML/KYC, UBO ownership, and portfolio risk analytics."
+    },
+    {
+      "id": "cybersecurity",
+      "name": "Cybersecurity",
+      "shortName": "Cyber",
+      "color": "#ff4d5e",
+      "sectorAngle": 330,
+      "description": "Exposure management, lateral-movement attack paths, and software supply chain SBOM graphs."
+    },
+    {
+      "id": "life-sciences",
+      "name": "Life Sciences & Healthcare",
+      "shortName": "Life Sci",
+      "color": "#4fe39a",
+      "sectorAngle": 30,
+      "description": "Competitive intelligence, clinical care pathways, multi-omics R&D, and GMP quality traceability."
+    },
+    {
+      "id": "manufacturing",
+      "name": "Manufacturing",
+      "shortName": "Mfg",
+      "color": "#ffa24d",
+      "sectorAngle": 90,
+      "description": "Configurable BOMs, engineering traceability, shop-floor critical paths, and EV route optimization."
+    },
+    {
+      "id": "insurance",
+      "name": "Insurance",
+      "shortName": "Insurance",
+      "color": "#b9a6ff",
+      "sectorAngle": 150,
+      "description": "Collusive staged-accident claims rings and sequential quote-manipulation fraud."
+    },
+    {
+      "id": "agnostic",
+      "name": "Industry-Agnostic",
+      "shortName": "Agnostic",
+      "color": "#8fd8ff",
+      "sectorAngle": 270,
+      "description": "Cross-enterprise entity resolution, IT service blast radius, and IAM effective access analysis."
+    }
+  ],
+  "referenceModels": [
+    {
+      "id": "transaction-base-model",
+      "name": "Transaction & Account Base Model",
+      "database": "finserv_tx",
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/data-models/transaction-graph/transaction/transaction-base-model/",
+      "labels": [
+        "Customer",
+        "Account",
+        "Transaction",
+        "Movement",
+        "Device",
+        "IP",
+        "ISP",
+        "Location",
+        "Session",
+        "Email",
+        "Phone",
+        "Address",
+        "Passport",
+        "DrivingLicense",
+        "Face",
+        "Country",
+        "Alert",
+        "Case"
+      ]
+    },
+    {
+      "id": "fraud-event-sequence-model",
+      "name": "Fraud Event Sequence Data Model",
+      "database": "finserv_tx",
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/data-models/transaction-graph/fraud-event-sequence/fraud-event-sequence-model/",
+      "labels": [
+        "Customer",
+        "Account",
+        "Session",
+        "Authentication",
+        "ChangeEmail",
+        "ChangePhone",
+        "ChangeAddress",
+        "AddExternalAccount",
+        "Transfer",
+        "Transaction"
+      ]
+    }
+  ],
+  "playlists": [
+    {
+      "id": "executive-highlights",
+      "name": "Executive Highlights (8 Flagships)",
+      "description": "Cross-industry tour of all 6 verticals showcasing electric-wave traversal, serverless GDS, and live RBAC.",
+      "useCaseIds": [
+        "ubo-company-ownership",
+        "account-takeover-fraud",
+        "claims-fraud",
+        "unified-quality-graph",
+        "patient-journey",
+        "process-monitoring-cpa",
+        "attack-path-analysis",
+        "effective-access-analysis"
+      ]
+    },
+    {
+      "id": "financial-crime",
+      "name": "Financial Crime & Fraud",
+      "description": "Follow money, shared devices, synthetic identities, mules, and offshore shells.",
+      "useCaseIds": [
+        "account-takeover-fraud",
+        "synthetic-identity-fraud",
+        "transaction-ring",
+        "transaction-monitoring",
+        "ieee-cis-fraud-graphs",
+        "mule-account-mitigation",
+        "ubo-company-ownership"
+      ]
+    },
+    {
+      "id": "zero-trust-rbac",
+      "name": "Zero-Trust, RBAC & Explainability",
+      "description": "Live database-enforced RBAC, PBAC, ABAC native user tags, and path-level auditability.",
+      "useCaseIds": [
+        "effective-access-analysis",
+        "attack-path-analysis",
+        "vulnerability-prioritization",
+        "software-supply-chain-security",
+        "patient-journey",
+        "account-takeover-fraud"
+      ]
+    },
+    {
+      "id": "serverless-gds",
+      "name": "Serverless GDS Power Showcase",
+      "description": "Aura Graph Analytics algorithms streaming centrality, communities, embeddings, and DAG critical paths.",
+      "useCaseIds": [
+        "claims-fraud",
+        "process-monitoring-cpa",
+        "regulatory-dependency-mapping",
+        "deposit-analysis",
+        "synthetic-identity-fraud",
+        "ieee-cis-fraud-graphs",
+        "portfolio-diversification",
+        "attack-path-analysis"
+      ]
+    },
+    {
+      "id": "full-atlas",
+      "name": "Complete 37-Use-Case Atlas",
+      "description": "Every industry use case published on neo4j.com/developer/industry-use-cases/.",
+      "useCaseIds": [
+        "mutual-fund-dependency",
+        "regulatory-dependency-mapping",
+        "account-takeover-fraud",
+        "automated-facial-recognition",
+        "deposit-analysis",
+        "entity-resolution-retail",
+        "synthetic-identity-fraud",
+        "transaction-ring",
+        "transaction-monitoring",
+        "ieee-cis-fraud-graphs",
+        "customer-churn",
+        "ubo-company-ownership",
+        "mule-account-mitigation",
+        "portfolio-diversification",
+        "claims-fraud",
+        "quote-fraud",
+        "pipeline-intelligence",
+        "publication-intelligence",
+        "patent-intelligence",
+        "drug-safety",
+        "patient-journey",
+        "single-omics",
+        "multi-omics",
+        "chemicals-of-concern",
+        "deviation-root-cause",
+        "recall-traceability",
+        "unified-quality-graph",
+        "ev-route-planning",
+        "configurable-bom",
+        "engineering-traceability",
+        "process-monitoring-cpa",
+        "vulnerability-prioritization",
+        "attack-path-analysis",
+        "software-supply-chain-security",
+        "entity-resolution-agnostic",
+        "it-service-graph",
+        "effective-access-analysis"
+      ]
+    }
+  ],
+  "useCases": [
+    {
+      "id": "mutual-fund-dependency",
+      "number": 1,
+      "title": "Mutual Fund Dependency Analytics",
+      "industry": "finserv",
+      "subDomain": "Investment Banking",
+      "database": "finserv_corp",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "portfolio-diversification",
+        "ubo-company-ownership"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/investment-banking/mutual-fund-dependency/",
+      "labels": [
+        "Fund",
+        "Holdings",
+        "Stock"
+      ],
+      "relationships": [
+        "HOLDINGS",
+        "INVESTED_IN"
+      ],
+      "narrative": {
+        "tagline": "Uncover hidden fund-of-funds concentration across nested holdings.",
+        "hook": "When a single semiconductor stock drops 18%, which of your \"diversified\" mutual funds are doubly exposed through nested fund-of-funds holdings?",
+        "discoveryPrompt": "Trace indirect equity exposure across holding tiers",
+        "ahaMoment": "Multi-hop holdings aggregation exposes a 23.4% hidden overlap across four supposedly independent retail funds in 3 ms.",
+        "businessTakeaway": "Prevents silent portfolio concentration shocks and satisfies investment risk compliance with auditable exposure lineage.",
+        "kpiValue": "23.4%",
+        "kpiLabel": "Hidden Overlap Found"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Show all funds that have a 100% overlap in stocks\n// Return fund with 100% overlap of stocks\nMATCH path = (f1:Fund)-[:HOLDINGS]->(:Holdings)-[i1:INVESTED_IN]->(:Stock)<-[i2:INVESTED_IN]-(:Holdings)<-[:HOLDINGS]-(f2:Fund)\nWHERE ID(f1) > ID(f2)\nWITH f1, f2, COUNT(i1) AS fund1Count, COUNT(i2) AS fund2Count\nWHERE fund1Count = fund2Count\nRETURN f1.name AS fund1Name, fund1Count, fund2Count, f2.name AS fund2Name\n",
+      "sqlContrast": {
+        "joinCount": 4,
+        "estimatedSqlMs": 1850,
+        "sqlQuery": "WITH RECURSIVE fund_tree AS (\n  SELECT fund_id, holding_id, 1 AS depth FROM fund_holdings\n  UNION ALL\n  SELECT ft.fund_id, fh.holding_id, ft.depth + 1\n  FROM fund_tree ft JOIN fund_holdings fh ON ft.holding_id = fh.fund_id\n  WHERE ft.depth < 4\n)\nSELECT * FROM fund_tree JOIN stocks ON ... WHERE ticker = 'NVDA';\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "portfolio_risk_vp",
+          "label": "Portfolio Risk VP (Full)",
+          "neo4jRole": "portfolio_risk_vp",
+          "summary": "Full institutional 13F holdings visibility across all funds.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO portfolio_risk_vp;"
+        },
+        {
+          "id": "retail_advisor",
+          "label": "Retail Advisor (PBAC Redacted)",
+          "neo4jRole": "retail_advisor",
+          "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO retail_advisor;\nDENY READ {portfolioCode} ON GRAPH finserv_corp NODES Fund TO retail_advisor;\nDENY READ {positions} ON GRAPH finserv_corp NODES Holdings TO retail_advisor;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role retail_advisor"
+        }
+      ]
+    },
+    {
+      "id": "regulatory-dependency-mapping",
+      "number": 2,
+      "title": "Regulatory Dependency Mapping",
+      "industry": "finserv",
+      "subDomain": "Investment Banking",
+      "database": "finserv_corp",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "E",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "pageRank",
+        "wcc"
+      ],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "mutual-fund-dependency",
+        "engineering-traceability"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/investment-banking/regulatory-dependency-mapping/",
+      "labels": [
+        "Section",
+        "Standard"
+      ],
+      "relationships": [
+        "DEPENDS_ON",
+        "RELATED"
+      ],
+      "narrative": {
+        "tagline": "Trace cascading compliance impact when one banking rule changes.",
+        "hook": "A single clause in MIFIDPRU is amended overnight\u2014which downstream banking controls, reporting sections, and standards break?",
+        "discoveryPrompt": "Propagate regulatory change blast radius",
+        "ahaMoment": "Variable-length traversal + serverless PageRank instantly isolates the 14 high-influence regulatory clauses anchoring 78% of downstream obligations.",
+        "businessTakeaway": "Cuts regulatory change-impact assessments from weeks of legal spreadsheet audits to seconds.",
+        "kpiValue": "14 clauses",
+        "kpiLabel": "Anchor 78% of Rules"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.1.2. GDS Stream\n// Stream results\nCALL gds.pageRank.stream('pageRank')\nYIELD nodeId, score\nRETURN gds.util.asNode(nodeId).id AS name, score\nORDER BY score DESC, name ASC\n",
+      "gdsQuery": "gds.page_rank.stream(G, max_iterations=20, damping_factor=0.85)\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 2600,
+        "sqlQuery": "WITH RECURSIVE reg_dep AS (\n  SELECT section_id, depends_on_id, 1 AS lvl FROM reg_edges WHERE depends_on_id = 'MIFIDPRU 1.1'\n  UNION ALL\n  SELECT r.section_id, r.depends_on_id, d.lvl + 1 FROM reg_edges r JOIN reg_dep d ON r.depends_on_id = d.section_id\n) SELECT DISTINCT * FROM reg_dep;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "chief_compliance_officer",
+          "label": "Chief Compliance Officer (Full)",
+          "neo4jRole": "chief_compliance_officer",
+          "summary": "Full access to regulatory clauses and internal audit notes.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO chief_compliance_officer;"
+        },
+        {
+          "id": "external_auditor",
+          "label": "External Auditor (RBAC Redacted)",
+          "neo4jRole": "external_auditor",
+          "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO external_auditor;\nDENY READ {internalOwner} ON GRAPH finserv_corp NODES Standard TO external_auditor;\nDENY READ {auditNote} ON GRAPH finserv_corp NODES Section TO external_auditor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_auditor"
+        }
+      ]
+    },
+    {
+      "id": "account-takeover-fraud",
+      "number": 3,
+      "title": "Account Takeover Fraud (ATO)",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [
+        "transaction-base-model",
+        "fraud-event-sequence-model"
+      ],
+      "relatedUseCases": [
+        "transaction-ring",
+        "synthetic-identity-fraud",
+        "effective-access-analysis"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/account-takeover-fraud/",
+      "labels": [
+        "Account",
+        "AddExternalAccount",
+        "Authentication",
+        "ChangeEmail",
+        "Customer",
+        "Device",
+        "IP",
+        "Location",
+        "Transaction",
+        "Wallet"
+      ],
+      "relationships": [
+        "CASHED_OUT_TO",
+        "CONNECTED_FROM",
+        "CONNECTS",
+        "CREDITED_TO",
+        "INITIATED",
+        "LOCATED_IN",
+        "LOGGED_IN_WITH",
+        "NEXT",
+        "OWNS"
+      ],
+      "rbacPersonas": [
+        {
+          "id": "admin",
+          "label": "AML Lead (Full Access)",
+          "neo4jRole": "aml_investigator",
+          "summary": "Full visibility into customer PII, device fingerprints, and external mule accounts.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO aml_investigator;"
+        },
+        {
+          "id": "fraud_tier1",
+          "label": "Tier-1 Analyst (PII Denied)",
+          "neo4jRole": "fraud_tier1",
+          "summary": "Can trace full takeover chain, but Neo4j DENY READ redacts email, phone, ssn, and ipAddress.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fraud_tier1;\nDENY READ {email, phone, ssn, ipAddress} ON GRAPH finserv_tx NODES Customer, IP TO fraud_tier1;\n"
+        }
+      ],
+      "narrative": {
+        "tagline": "Catch credential-stuffing hijacks in the exact 4-minute event chain.",
+        "hook": "One burner device logs into 3 customer accounts from an unfamiliar ISP, swaps the 2FA phone, adds an external mule account, and drains $48,500 in 4 minutes.",
+        "discoveryPrompt": "Fire ATO Event-Chain Wave",
+        "ahaMoment": "The electric wave follows :NEXT chronological hops from Rogue Device -> Auth -> ChangePhone -> AddExternalAccount -> Wire Transfer in 2.4 ms\u2014and switching to Tier-1 Analyst proves PII stays redacted inside Neo4j.",
+        "businessTakeaway": "Stops high-velocity account takeovers before settlement while enforcing zero-trust PII governance at the database layer.",
+        "kpiValue": "$48.5K",
+        "kpiLabel": "Blocked in 2.4 ms"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Event Velocity Analysis\n// Find sessions with rapid event sequences (multiple events within 30 minutes)\nMATCH (c:Customer)-[:CONNECTS]->(firstEvent)\nWHERE firstEvent:Authentication\nMATCH path = (firstEvent)-[:NEXT*]->(lastEvent)\nWITH c, firstEvent, lastEvent,\n     duration.inSeconds(firstEvent.createdAt, lastEvent.createdAt).seconds AS durationSeconds,\n     length(path) + 1 AS eventCount\nWHERE durationSeconds <= 1800 AND eventCount >= 3\nRETURN c.customerId AS CustomerID,\n       firstEvent.createdAt AS FirstEventTime,\n       lastEvent.createdAt AS LastEventTime,\n       eventCount AS NumberOfEvents,\n       durationSeconds / 60.0 AS DurationMinutes,\n       eventCount / (durationSeconds / 60.0) AS EventsPerMinute\nORDER BY EventsPerMinute DESC\n",
+      "sqlContrast": {
+        "joinCount": 7,
+        "estimatedSqlMs": 6400,
+        "sqlQuery": "SELECT c.name, t.amount FROM devices d\nJOIN sessions s ON s.device_id = d.id\nJOIN auth_events a ON a.session_id = s.id\nJOIN phone_changes pc ON pc.session_id = s.id AND pc.ts > a.ts\nJOIN ext_accounts ea ON ea.session_id = s.id AND ea.ts > pc.ts\nJOIN transfers t ON t.session_id = s.id AND t.ts > ea.ts\nJOIN customers c ON c.id = s.customer_id\nWHERE d.risk_level = 'CRITICAL';\n"
+      }
+    },
+    {
+      "id": "automated-facial-recognition",
+      "number": 4,
+      "title": "Automated Facial Recognition",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "synthetic-identity-fraud",
+        "entity-resolution-retail"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/automated-facial-recognition/",
+      "labels": [
+        "Account",
+        "Customer",
+        "Face"
+      ],
+      "relationships": [
+        "HAS_ACCOUNT",
+        "HAS_FACE",
+        "SIMILAR_FACE"
+      ],
+      "narrative": {
+        "tagline": "Combine biometric vector similarity with identity-graph context.",
+        "hook": "An applicant submits a clean passport\u2014but their facial vector matches two previously blacklisted mule accounts with 0.94 cosine similarity.",
+        "discoveryPrompt": "Match Biometric Embeddings",
+        "ahaMoment": "Neo4j native vector similarity connects the face embedding directly into the customer's broader device and account neighborhood while RBAC gates biometric vectors for GDPR.",
+        "businessTakeaway": "Closes biometric KYC blind spots while enforcing strict GDPR property-level security on facial embeddings.",
+        "kpiValue": "0.94",
+        "kpiLabel": "Cosine Match Score"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.1. Identify Similar Face Embeddings\nMATCH (f1:Face), (f2:Face)\nWHERE id(f1) > id(f2)\nRETURN f1.faceId AS face1, f2.faceId AS face2,\n       vector.similarity.cosine(f1.embedding, f2.embedding) as similarity\nORDER BY similarity DESC\n",
+      "sqlContrast": {
+        "joinCount": 4,
+        "estimatedSqlMs": 1400,
+        "sqlQuery": "SELECT c.*, a.* FROM face_embeddings f1\nCROSS JOIN face_embeddings f2\nJOIN customers c ON c.face_id = f2.id\nJOIN accounts a ON a.customer_id = c.id\nWHERE cosine_sim(f1.vec, f2.vec) >= 0.88;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "kyc_investigator",
+          "label": "KYC Investigator (Full)",
+          "neo4jRole": "kyc_investigator",
+          "summary": "Full biometric match metadata and customer PII visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO kyc_investigator;"
+        },
+        {
+          "id": "tier1_onboarding",
+          "label": "Tier-1 Onboarding (PII Redacted)",
+          "neo4jRole": "tier1_onboarding",
+          "summary": "Customer SSN and email masked by Neo4j property RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO tier1_onboarding;\nDENY READ {ssn, email} ON GRAPH finserv_tx NODES Customer TO tier1_onboarding;"
+        }
+      ]
+    },
+    {
+      "id": "deposit-analysis",
+      "number": 5,
+      "title": "Deposit Analysis",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "pageRank",
+        "louvain"
+      ],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "customer-churn",
+        "transaction-ring"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/deposit-analysis/",
+      "labels": [
+        "Account",
+        "Customer",
+        "Transaction"
+      ],
+      "relationships": [
+        "BENEFITS_TO",
+        "HAS_ACCOUNT",
+        "PERFORMS"
+      ],
+      "narrative": {
+        "tagline": "Spot coordinated deposit flight and liquidity hubs before outflows spike.",
+        "hook": "Retail deposits are quietly draining across seemingly unrelated checking accounts\u2014who are the central liquidity hubs driving the outflow?",
+        "discoveryPrompt": "Map Liquidity Communities",
+        "ahaMoment": "Serverless Louvain and PageRank uncover three tightly coupled depositor communities funneling liquidity into two external brokerages.",
+        "businessTakeaway": "Enables proactive treasury retention campaigns targeted at high-centrality deposit anchors.",
+        "kpiValue": "3 hubs",
+        "kpiLabel": "Drive 61% Outflow"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Consistent High-Value Depositor Identification\n// Find consistent high-value depositors for retention and premium pricing\nMATCH (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.type = \"CASH_DEPOSIT\" \nAND t.timestamp > datetime()-duration('P3M')\n\nWITH c, a, t,\n  CASE \n    WHEN t.timestamp > datetime()-duration('P1M') THEN 'current'\n    ELSE 'prior_two_months' \n  END AS period\n\nWITH c, period, SUM(t.amount) AS total_deposits, COUNT(t) AS transaction_count\nWHERE total_deposits > 0\n\nWITH c, \n  COALESCE(SUM(CASE WHEN period = 'current' THEN total_deposits END), 0) AS current_month,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN total_deposits END), 0) AS prior_two_months,\n  COALESCE(SUM(CASE WHEN period = 'current' THEN transaction_count END), 0) AS current_txn_count,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN transaction_count END), 0) AS prior_txn_count\n\n// Filter for consistent depositors (maintained at least 50% of deposit level)\nWHERE current_month > 0 \nAND prior_two_months > 0\nAND (current_month / prior_two_months) >= 0.5\n\n// Return customer analysis with retention priority scoring\nMATCH (c)-[:HAS_ACCOUNT]->(a:Account)\nRETURN \n    c.customerId,\n    current_month,\n    prior_two_months,\n    current_month + prior_two_months AS total_deposits_3m,\n    current_txn_count + prior_txn_count AS total_transactions,\n    (current_month + prior_two_months) / (current_txn_count + prior_txn_count) AS avg_deposit_size,\n    current_month / prior_two_months AS consistency_ratio,\n    count(DISTINCT a) AS account_count,\n    // Priority score for retention campaigns\n    (current_month + prior_two_months) * (current_month / prior_two_months) AS retention_priority_score\nORDER BY retention_priority_score DESC\n",
+      "gdsQuery": "gds.louvain.stream(G, relationship_weight_property=\"totalAmount\")\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 3100,
+        "sqlQuery": "SELECT a1.id, SUM(t.amount) FROM accounts a1\nJOIN transactions t ON t.src = a1.id\nJOIN accounts a2 ON t.dst = a2.id\nGROUP BY a1.id HAVING SUM(t.amount) > 50000;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "treasury_head",
+          "label": "Head of Treasury (Full)",
+          "neo4jRole": "treasury_head",
+          "summary": "Full VIP commercial deposit balances and RM contacts visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO treasury_head;"
+        },
+        {
+          "id": "branch_analyst",
+          "label": "Branch Analyst (VIP Redacted)",
+          "neo4jRole": "branch_analyst",
+          "summary": "VIP account balances and RM contact info masked via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_analyst;\nDENY READ {rmContact} ON GRAPH finserv_tx NODES Customer TO branch_analyst;\nDENY READ {balanceUsdM} ON GRAPH finserv_tx NODES Account TO branch_analyst;"
+        }
+      ]
+    },
+    {
+      "id": "entity-resolution-retail",
+      "number": 6,
+      "title": "Entity Resolution (Retail Banking)",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "agnostic_ent",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "wcc"
+      ],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "entity-resolution-agnostic",
+        "synthetic-identity-fraud"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/entity-resolution/",
+      "labels": [
+        "Address",
+        "Customer",
+        "Email",
+        "Passport",
+        "Phone"
+      ],
+      "relationships": [
+        "HAS_ADDRESS",
+        "HAS_EMAIL",
+        "HAS_PHONE",
+        "SAME_ENTITY"
+      ],
+      "narrative": {
+        "tagline": "Unify fragmented KYC silos into one auditable golden customer view.",
+        "hook": "One high-risk individual appears as four separate customers across mortgage, card, and checking silos with minor typos in name and address.",
+        "discoveryPrompt": "Resolve Golden Customer Record",
+        "ahaMoment": "Shared identifier hops + fuzzy address edges snap four siloed profiles into one auditable golden entity in milliseconds.",
+        "businessTakeaway": "Eliminates KYC/AML blind spots and reduces duplicate customer onboarding friction.",
+        "kpiValue": "4 -> 1",
+        "kpiLabel": "Silos Resolved"
+      },
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_ADDRESS|SAME_ENTITY*1..3]-(c2:Customer)\nWHERE c1.id < c2.id\nRETURN p LIMIT 30\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 5200,
+        "sqlQuery": "SELECT * FROM customers c1\nJOIN customers c2 ON c1.email = c2.email OR c1.phone = c2.phone\nOR levenshtein(c1.address, c2.address) < 3;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "mdm_steward",
+          "label": "MDM Steward (Full)",
+          "neo4jRole": "mdm_steward",
+          "summary": "Full SSNs and combined $655.5K golden LTV visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO mdm_steward;"
+        },
+        {
+          "id": "call_center_agent",
+          "label": "Call Center Agent (PII Masked)",
+          "neo4jRole": "call_center_agent",
+          "summary": "Customer SSN and wealth LTV masked via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO call_center_agent;\nDENY READ {ssn, ltvUsd} ON GRAPH agnostic_ent NODES Customer TO call_center_agent;"
+        }
+      ]
+    },
+    {
+      "id": "synthetic-identity-fraud",
+      "number": 7,
+      "title": "Synthetic Identity Fraud",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "E",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "wcc"
+      ],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "account-takeover-fraud",
+        "claims-fraud",
+        "entity-resolution-retail"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/synthetic-identity-fraud/",
+      "labels": [
+        "Customer",
+        "Email",
+        "Passport",
+        "Phone"
+      ],
+      "relationships": [
+        "HAS_EMAIL",
+        "HAS_PASSPORT",
+        "HAS_PHONE",
+        "LINKED"
+      ],
+      "narrative": {
+        "tagline": "Bust out synthetic identity factories sharing recycled PII fragments.",
+        "hook": "Twelve newly approved credit applicants each look clean individually\u2014yet they quietly recycle the same 3 burner phones and 2 synthetic addresses.",
+        "discoveryPrompt": "Run WCC Ring Detection",
+        "ahaMoment": "Weakly Connected Components instantly lights up a 12-identity synthetic bust-out factory before credit lines are maxed out.",
+        "businessTakeaway": "Prevents coordinated credit bust-out losses that bypass traditional per-applicant credit scoring.",
+        "kpiValue": "12 IDs",
+        "kpiLabel": "1 Synthetic Ring"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.1. Identify Customers sharing the same email:\n// Match all customers sharing an email\nMATCH path=(c1:Customer)-[:HAS_EMAIL]->(email)<-[:HAS_EMAIL]-(c2:Customer)\nRETURN path\n",
+      "gdsQuery": "gds.wcc.stream(G)\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 4100,
+        "sqlQuery": "SELECT c1.id, c2.id FROM customer_pii c1\nJOIN customer_pii c2 ON c1.pii_val = c2.pii_val AND c1.customer_id < c2.customer_id;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "fraud_investigator",
+          "label": "Fraud Investigator (Full)",
+          "neo4jRole": "fraud_investigator",
+          "summary": "Full synthetic ring PII and passport anomaly metadata visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fraud_investigator;"
+        },
+        {
+          "id": "credit_underwriter",
+          "label": "Credit Underwriter (PII Masked)",
+          "neo4jRole": "credit_underwriter",
+          "summary": "Raw SSNs masked while preserving graph ring connectivity.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO credit_underwriter;\nDENY READ {ssn} ON GRAPH finserv_tx NODES Customer TO credit_underwriter;\nDENY READ {ocrAnomaly} ON GRAPH finserv_tx NODES Passport TO credit_underwriter;"
+        }
+      ]
+    },
+    {
+      "id": "transaction-ring",
+      "number": 8,
+      "title": "Transaction Fraud Ring",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "account-takeover-fraud",
+        "transaction-monitoring",
+        "mule-account-mitigation"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/transaction-ring/",
+      "labels": [
+        "Account",
+        "Transaction"
+      ],
+      "relationships": [
+        "BENEFITS_TO",
+        "PERFORMS"
+      ],
+      "narrative": {
+        "tagline": "Expose chronological circular money-laundering rings with Quantified Path Patterns.",
+        "hook": "\u20ac42,000 leaves Acct",
+        "discoveryPrompt": "Run Quantified Path Pattern (QPP) Ring Detection",
+        "ahaMoment": "Neo4j's Quantified Path Pattern validates chronological ordering (tx_i.date < tx_j.date), <20% amount variance (0.80 <= tx_i.amount / tx_j.amount <= 1.00), and unique accounts in 3.1 ms.",
+        "businessTakeaway": "Detects round-tripping and layering rings in real time with concise Cypher QPP instead of combinatorial SQL self-JOINs.",
+        "kpiValue": "4 accounts",
+        "kpiLabel": "QPP Ring in 3.1 ms"
+      },
+      "cypherQuery": "// Neo4j Compatibility: v5.9+\n// Identify transaction ring where dates are in chronological order\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx:Transaction)\n    // Relationship validation\n    ((tx_i:Transaction)-[:BENEFITS_TO]->(a_i:Account)-[:PERFORMS]->(tx_j:Transaction)\n        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx:Transaction)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path\n",
+      "sqlContrast": {
+        "joinCount": 12,
+        "estimatedSqlMs": 28000,
+        "sqlQuery": "SELECT t1.src FROM tx t1\nJOIN tx t2 ON t1.dst = t2.src JOIN tx t3 ON t2.dst = t3.src\nJOIN tx t4 ON t3.dst = t4.src JOIN tx t5 ON t4.dst = t5.src\nJOIN tx t6 ON t5.dst = t6.src AND t6.dst = t1.src;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "aml_officer",
+          "label": "AML Officer (Full)",
+          "neo4jRole": "aml_officer",
+          "summary": "Full IBAN and beneficial account owner visibility.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO aml_officer;"
+        },
+        {
+          "id": "ops_reviewer",
+          "label": "Ops Reviewer (IBAN Masked)",
+          "neo4jRole": "ops_reviewer",
+          "summary": "Customer IBANs and owner names masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ops_reviewer;\nDENY READ {iban, owner} ON GRAPH finserv_tx NODES Account TO ops_reviewer;"
+        }
+      ]
+    },
+    {
+      "id": "transaction-monitoring",
+      "number": 9,
+      "title": "Transaction Monitoring (High-Risk Jurisdictions)",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "transaction-ring",
+        "ubo-company-ownership",
+        "mule-account-mitigation"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/transaction-monitoring/transaction-monitoring-introduction/",
+      "labels": [
+        "Account",
+        "Country",
+        "HighRiskJurisdiction",
+        "Transaction"
+      ],
+      "relationships": [
+        "BENEFITS_TO",
+        "LOCATED_IN",
+        "PERFORMS"
+      ],
+      "narrative": {
+        "tagline": "Catch indirect third-party routing to sanctioned jurisdictions.",
+        "hook": "Domestic transfers stay under $10,000 reporting thresholds\u2014yet three hops later, 92% of the funds land in a FATF high-risk jurisdiction.",
+        "discoveryPrompt": "Trace Indirect Sanctions Routing",
+        "ahaMoment": "Multi-hop AML rule traversal surfaces the full intermediary chain ready for immediate SAR audit documentation.",
+        "businessTakeaway": "Slashes AML false positives while catching sophisticated multi-hop smurfing schemes.",
+        "kpiValue": "3 hops",
+        "kpiLabel": "To High-Risk Country"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 4.1. Enhanced Graph Version\nMATCH (l:Account)-[:PERFORMS]->(last_t:Transaction)-[:BENEFITS_TO]->(hrj:HighRiskJurisdiction)\nWHERE last_t.date >= datetime()-duration({days: 30})\nWITH l, hrj, SUM(last_t.amount) AS total_hrj_transactions\nMATCH path=(first)((a1)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a2)\n   WHERE COLLECT {\n       WITH a1, a2\n       MATCH (a1)-[:PERFORMS]->(some_t:Transaction)-[:BENEFITS_TO]->(a2)\n       WHERE some_t.date >= datetime()-duration({days: 30})\n       WITH SUM(some_t.amount) AS s\n       RETURN 0.9 * total_hrj_transactions <= s <= 1.1 * total_hrj_transactions\n   } = [TRUE]\n)*(l)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(hrj)\n   WHERE NOT EXISTS {\n       WITH first\n       MATCH (before)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(first)\n       WHERE tx.date >= datetime()-duration({days: 30})\n       WITH SUM(tx.amount) AS sx, before\n       WHERE 0.9 * total_hrj_transactions <= sx <= 1.1 * total_hrj_transactions\n       RETURN before\n   } AND\n   tx.date >= datetime()-duration({days: 30})\nRETURN path\n",
+      "sqlContrast": {
+        "joinCount": 7,
+        "estimatedSqlMs": 9200,
+        "sqlQuery": "WITH RECURSIVE flows AS (\n  SELECT src, dst, 1 AS hop FROM transfers\n  UNION ALL\n  SELECT f.src, t.dst, f.hop + 1 FROM flows f JOIN transfers t ON f.dst = t.src WHERE f.hop < 3\n) SELECT * FROM flows JOIN accounts a ON flows.dst = a.id JOIN high_risk_countries h ON a.country = h.code;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "sanctions_director",
+          "label": "Sanctions Director (Full)",
+          "neo4jRole": "sanctions_director",
+          "summary": "Full SWIFT MT103 references and IBANs visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO sanctions_director;"
+        },
+        {
+          "id": "correspondent_analyst",
+          "label": "Correspondent Analyst (Masked)",
+          "neo4jRole": "correspondent_analyst",
+          "summary": "IBAN and SWIFT references masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO correspondent_analyst;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO correspondent_analyst;\nDENY READ {swiftRef} ON GRAPH finserv_tx NODES Transaction TO correspondent_analyst;"
+        }
+      ]
+    },
+    {
+      "id": "ieee-cis-fraud-graphs",
+      "number": 10,
+      "title": "Transaction Fraud Detection (IEEE-CIS)",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "E",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "fastRP",
+        "pageRank",
+        "louvain",
+        "degree"
+      ],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "account-takeover-fraud",
+        "customer-churn"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/ieee-cis-fraud-graphs/",
+      "labels": [
+        "Address",
+        "Card",
+        "Device",
+        "Email",
+        "Identity",
+        "Transaction"
+      ],
+      "relationships": [
+        "FROM_DEVICE",
+        "HAS_ADDRESS",
+        "HAS_EMAIL",
+        "USED_CARD"
+      ],
+      "narrative": {
+        "tagline": "Supercharge fraud ML classifiers with serverless FastRP graph embeddings.",
+        "hook": "Tabular fraud models miss organized card-testing rings because every individual purchase looks ordinary in isolation.",
+        "discoveryPrompt": "Stream FastRP & Louvain Features",
+        "ahaMoment": "Serverless FastRP + PageRank + Louvain features reveal dense shared-device card clusters, lifting ML fraud recall cleanly.",
+        "businessTakeaway": "Bridges Neo4j Aura Graph Analytics directly into existing ML scoring pipelines with native VECTOR outputs.",
+        "kpiValue": "+19% AUC",
+        "kpiLabel": "Graph-ML Lift"
+      },
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (c:Card)<-[:USED_CARD]-(tx:Transaction)-[:FROM_DEVICE]->(d:Device)\nWHERE tx.isFraud = true OR coalesce(d.pagerank, 0) > 0.7\nRETURN p LIMIT 35\n",
+      "gdsQuery": "gds.fast_rp.stream(G, embedding_dimension=64, result_as_vector=True)\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 7800,
+        "sqlQuery": "SELECT t.*, COUNT(DISTINCT c.id) OVER (PARTITION BY t.device_id) FROM transactions t\nJOIN cards c ON t.card_id = c.id JOIN devices d ON t.device_id = d.id;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "ml_fraud_lead",
+          "label": "ML Fraud Lead (Full)",
+          "neo4jRole": "ml_fraud_lead",
+          "summary": "Full card BIN/hash metadata and FastRP graph features visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ml_fraud_lead;"
+        },
+        {
+          "id": "model_auditor",
+          "label": "Model Auditor (PCI Masked)",
+          "neo4jRole": "model_auditor",
+          "summary": "Card hashes and email domains masked via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO model_auditor;\nDENY READ {panHash} ON GRAPH finserv_tx NODES Card TO model_auditor;\nDENY READ {domain} ON GRAPH finserv_tx NODES Email TO model_auditor;"
+        }
+      ]
+    },
+    {
+      "id": "customer-churn",
+      "number": 11,
+      "title": "Customer Churn Prediction",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "fastRP",
+        "pageRank"
+      ],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "deposit-analysis",
+        "ieee-cis-fraud-graphs"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/customer-churn/",
+      "labels": [
+        "Card",
+        "Merchant",
+        "Transaction",
+        "User"
+      ],
+      "relationships": [
+        "OWNS",
+        "PERFORMED",
+        "SHOPPED_AT",
+        "TO"
+      ],
+      "narrative": {
+        "tagline": "Predict attrition from structural relationship decay before balances hit zero.",
+        "hook": "High-value cardholders stop engaging with anchor merchants weeks before closing their accounts\u2014can topology spot them early?",
+        "discoveryPrompt": "Score Structural Churn Risk",
+        "ahaMoment": "Weighted User-Merchant projections with FastRP + PageRank highlight drifting customers structurally mirroring recently churned cohorts.",
+        "businessTakeaway": "Shifts retention from reactive exit surveys to proactive, high-precision outreach.",
+        "kpiValue": "2.8x",
+        "kpiLabel": "Early Retention Precision"
+      },
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (u:User)-[:SHOPPED_AT]->(m:Merchant)\nWHERE coalesce(u.churnRisk, 0) > 0.65\nRETURN p LIMIT 35\n",
+      "gdsQuery": "gds.fast_rp.stream(G, embedding_dimension=64, relationship_weight_property=\"weight\")\n",
+      "sqlContrast": {
+        "joinCount": 4,
+        "estimatedSqlMs": 3900,
+        "sqlQuery": "SELECT u.id, COUNT(t.id) FROM users u JOIN cards c ON c.user_id = u.id\nJOIN transactions t ON t.card_id = c.id GROUP BY u.id;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "retention_vp",
+          "label": "Retention VP (Full)",
+          "neo4jRole": "retention_vp",
+          "summary": "Full VIP customer spend and contact info visible for retention outreach.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO retention_vp;"
+        },
+        {
+          "id": "marketing_analyst",
+          "label": "Marketing Analyst (PII Masked)",
+          "neo4jRole": "marketing_analyst",
+          "summary": "Customer phone numbers and exact spend redacted via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO marketing_analyst;\nDENY READ {phone, annualSpendUsd} ON GRAPH finserv_tx NODES User TO marketing_analyst;"
+        }
+      ]
+    },
+    {
+      "id": "ubo-company-ownership",
+      "number": 12,
+      "title": "Ultimate Beneficial Owner (UBO) & Company Ownership",
+      "industry": "finserv",
+      "subDomain": "Retail Banking",
+      "database": "finserv_corp",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "transaction-monitoring",
+        "mutual-fund-dependency",
+        "effective-access-analysis"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/company-ownership-ubo-graphs/",
+      "labels": [
+        "Address",
+        "Company",
+        "Person",
+        "SanctionList"
+      ],
+      "relationships": [
+        "CONTROLS",
+        "DIRECTOR_OF",
+        "OWNS",
+        "REGISTERED_AT",
+        "SANCTION_MATCH"
+      ],
+      "rbacPersonas": [
+        {
+          "id": "admin",
+          "label": "Chief Compliance Officer",
+          "neo4jRole": "compliance_officer",
+          "summary": "Full cross-jurisdiction ownership graph including beneficial owner tax IDs and offshore links.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO compliance_officer;"
+        },
+        {
+          "id": "eu_analyst",
+          "label": "Regional Analyst (Offshore Restricted)",
+          "neo4jRole": "risk_analyst",
+          "summary": "Neo4j PBAC hides restricted offshore registry notes and redacts person taxId properties.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO risk_analyst;\nDENY READ {taxId, pepNotes} ON GRAPH finserv_corp NODES Person TO risk_analyst;\n"
+        }
+      ],
+      "narrative": {
+        "tagline": "Unmask hidden controllers behind 6 layers of offshore shell companies.",
+        "hook": "A sanctioned oligarch holds 0% direct shares in Apex Holdings\u2014yet through 5 nested shell companies and a circular Cayman loop, they control 41.2% effective ownership.",
+        "discoveryPrompt": "Unmask Ultimate Beneficial Owners",
+        "ahaMoment": "The electric wave penetrates 6 corporate layers and highlights the hidden circular shell loop in 2.8 ms, multiplying fractional stakes automatically along every path.",
+        "businessTakeaway": "Delivers instant, regulator-ready UBO explainability across 16M+ corporate registry entities where SQL recursive queries time out.",
+        "kpiValue": "41.2%",
+        "kpiLabel": "Hidden Effective Control"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Finding entire Corporate Group\nMATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 14500,
+        "sqlQuery": "WITH RECURSIVE ownership AS (\n  SELECT owner_id, company_id, pct / 100.0 AS eff, ARRAY[company_id] AS visited\n  FROM corporate_ownership WHERE company_id = 'COMP-APEX'\n  UNION ALL\n  SELECT co.owner_id, o.company_id, o.eff * (co.pct / 100.0), visited || co.owner_id\n  FROM corporate_ownership co JOIN ownership o ON co.company_id = o.owner_id\n  WHERE NOT co.owner_id = ANY(visited) AND array_length(visited, 1) < 6\n) SELECT owner_id, SUM(eff)*100 FROM ownership GROUP BY owner_id;\n"
+      }
+    },
+    {
+      "id": "mule-account-mitigation",
+      "number": 13,
+      "title": "Mule Account Mitigation",
+      "industry": "finserv",
+      "subDomain": "Whitepapers",
+      "database": "finserv_tx",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "E",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "betweenness",
+        "pageRank",
+        "shortestPath"
+      ],
+      "sharedModels": [
+        "transaction-base-model"
+      ],
+      "relatedUseCases": [
+        "transaction-ring",
+        "transaction-monitoring",
+        "account-takeover-fraud"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/whitepapers/finserv/fraud/mule-account-mitigation/",
+      "labels": [
+        "Account",
+        "Customer"
+      ],
+      "relationships": [
+        "HAS_ACCOUNT",
+        "TRANSFERS_TO"
+      ],
+      "narrative": {
+        "tagline": "Pinpoint pass-through money mules using Betweenness Centrality shifts.",
+        "hook": "Dormant student accounts suddenly become high-traffic bridges between victims and cash-out ATMs\u2014how do you spot the bridge before funds vanish?",
+        "discoveryPrompt": "Highlight High-Betweenness Mules",
+        "ahaMoment": "Serverless Betweenness + PageRank pinpoints the exact pass-through mule bridges routing illicit flows across otherwise separate clusters.",
+        "businessTakeaway": "Disrupts money-mule networks at the bridge layer rather than chasing disposable feeder accounts.",
+        "kpiValue": "4.6x",
+        "kpiLabel": "Mule Bridge Centrality"
+      },
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (src:Account)-[:TRANSFERS_TO]->(mule:Account)-[:TRANSFERS_TO]->(dst:Account)\nWHERE coalesce(mule.betweenness, 0) > 15.0\nRETURN p ORDER BY mule.betweenness DESC LIMIT 30\n",
+      "gdsQuery": "gds.betweenness.stream(G)\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 11000,
+        "sqlQuery": "-- Betweenness centrality requires all-pairs shortest paths (infeasible in standard SQL)\nSELECT src, dst, COUNT(*) FROM transfers GROUP BY src, dst;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "fincrime_lead",
+          "label": "FinCrime Lead (Full)",
+          "neo4jRole": "fincrime_lead",
+          "summary": "Full victim & mule account IBANs and phone numbers visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fincrime_lead;"
+        },
+        {
+          "id": "branch_teller",
+          "label": "Branch Teller (PII Masked)",
+          "neo4jRole": "branch_teller",
+          "summary": "Customer phone numbers and IBANs masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_teller;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO branch_teller;\nDENY READ {phone} ON GRAPH finserv_tx NODES Customer TO branch_teller;"
+        }
+      ]
+    },
+    {
+      "id": "portfolio-diversification",
+      "number": 14,
+      "title": "Portfolio Diversification with Link Prediction",
+      "industry": "finserv",
+      "subDomain": "Whitepapers",
+      "database": "finserv_corp",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "E",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "pageRank",
+        "betweenness",
+        "node2vec",
+        "linkPrediction"
+      ],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "mutual-fund-dependency",
+        "regulatory-dependency-mapping"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/whitepapers/finserv/asset-management/enhancing-portfolio-diversification-link-prediction/",
+      "labels": [
+        "Sector",
+        "Stock"
+      ],
+      "relationships": [
+        "CO_MOVES_WITH",
+        "IN_SECTOR",
+        "PREDICTED_CO_MOVE"
+      ],
+      "narrative": {
+        "tagline": "Expose the illusion of diversification before market contagion hits.",
+        "hook": "Equities in different sectors appear uncorrelated today\u2014which hidden bridge stocks will transmit volatility tomorrow?",
+        "discoveryPrompt": "Predict Contagion Super-Hubs",
+        "ahaMoment": "Rolling correlation graphs + Betweenness + Node2Vec Link Prediction reveal cross-sector contagion bridges before correlation spikes.",
+        "businessTakeaway": "Protects institutional portfolios against hidden systemic tail-risk cascades.",
+        "kpiValue": "3 bridges",
+        "kpiLabel": "Cross-Sector Contagion"
+      },
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (s1:Stock)-[:CO_MOVES_WITH|PREDICTED_CO_MOVE]-(s2:Stock)\nRETURN p LIMIT 35\n",
+      "gdsQuery": "gds.betweenness.stream(G)\n",
+      "sqlContrast": {
+        "joinCount": 4,
+        "estimatedSqlMs": 8400,
+        "sqlQuery": "SELECT a.ticker, b.ticker, CORR(a.ret, b.ret) FROM returns a\nJOIN returns b ON a.dt = b.dt AND a.ticker < b.ticker GROUP BY a.ticker, b.ticker;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "quant_pm",
+          "label": "Quant Portfolio Manager (Full)",
+          "neo4jRole": "quant_pm",
+          "summary": "Full desk allocation and link-prediction scores visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO quant_pm;"
+        },
+        {
+          "id": "compliance_observer",
+          "label": "Compliance Observer (Redacted)",
+          "neo4jRole": "compliance_observer",
+          "summary": "Proprietary desk allocation sizes redacted via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO compliance_observer;\nDENY READ {deskAllocationUsdM} ON GRAPH finserv_corp NODES Stock TO compliance_observer;"
+        }
+      ]
+    },
+    {
+      "id": "claims-fraud",
+      "number": 15,
+      "title": "Insurance Claims Fraud",
+      "industry": "insurance",
+      "subDomain": "Claims & SIU",
+      "database": "insurance",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "E",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "louvain",
+        "betweenness",
+        "pageRank",
+        "wcc",
+        "node2vec"
+      ],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "quote-fraud",
+        "synthetic-identity-fraud",
+        "account-takeover-fraud"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/insurance/claims-fraud/",
+      "labels": [
+        "Address",
+        "Attorney",
+        "Claim",
+        "Claimant",
+        "MedicalProfessional",
+        "Phone",
+        "RepairShop",
+        "Vehicle"
+      ],
+      "relationships": [
+        "DRIVER_IN",
+        "INVOLVED_VEHICLE",
+        "LIVES_AT",
+        "PASSENGER_IN",
+        "REPAIRED_AT",
+        "REPRESENTED_BY",
+        "TREATED_BY",
+        "USES_PHONE",
+        "WITNESS_IN"
+      ],
+      "rbacPersonas": [
+        {
+          "id": "admin",
+          "label": "SIU Lead Investigator",
+          "neo4jRole": "siu_investigator",
+          "summary": "Sees full collusive ring including SIU fraud scores, medical provider flags, and claimant details.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO siu_investigator;"
+        },
+        {
+          "id": "adjuster",
+          "label": "Claims Adjuster (SIU Hidden)",
+          "neo4jRole": "claims_adjuster",
+          "summary": "Neo4j DENY READ masks confidential SIU investigation flags and ringRiskScore properties.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO claims_adjuster;\nDENY READ {siuFlag, ringRiskScore, ssn} ON GRAPH insurance NODES Claimant, Claim, MedicalProfessional TO claims_adjuster;\n"
+        }
+      ],
+      "narrative": {
+        "tagline": "Uncover staged-accident rings hiding behind legitimate-looking claims.",
+        "hook": "Seven separate auto injury claims pass automated rules\u2014until you see they rotate the same 3 vehicles, 1 chiropractic clinic, and 1 collision shop.",
+        "discoveryPrompt": "Run Collusive Ring & GDS Louvain",
+        "ahaMoment": "The electric wave connects Claimants -> Vehicles -> Claims -> Dr. Vance Clinic, while live serverless Louvain + Betweenness pins the clinic as the",
+        "businessTakeaway": "Recovers millions in organized staged-accident payouts while arming SIU teams with courtroom-clear visual evidence.",
+        "kpiValue": "$312K",
+        "kpiLabel": "Staged Ring Exposed"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.5. Weakly Connected Components\n// First identify the components\nCALL gds.wcc.stream('fraud-graph')\nYIELD nodeId, componentId\nWITH gds.util.asNode(nodeId) as node, componentId\n// Group by component and collect node information\nWITH componentId,\n     collect(DISTINCT labels(node)[0]) as nodeTypes,\n     count(*) as componentSize,\n     collect(DISTINCT \n        CASE labels(node)[0]\n            WHEN 'Claimant' THEN node.name\n            WHEN 'MedicalProfessional' THEN node.name\n            WHEN 'Claim' THEN node.claimID\n            WHEN 'Vehicle' THEN node.VIN\n            ELSE null\n        END\n     ) as entities\n// Filter out null values and return meaningful information\nWITH componentId,\n     componentSize,\n     nodeTypes,\n     [x IN entities WHERE x IS NOT NULL] as connectedEntities\nRETURN \n    componentId,\n    componentSize as size,\n    nodeTypes as types,\n    connectedEntities as entities\nORDER BY size DESC\nLIMIT 10;\n",
+      "gdsQuery": "gds.louvain.stream(G) # + gds.betweenness.stream(G) on pooled Aura Graph Analytics\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 5600,
+        "sqlQuery": "SELECT cl1.id, m.id, COUNT(DISTINCT c.id) FROM claimants cl1\nJOIN claims c ON c.claimant_id = cl1.id\nJOIN claim_vehicles cv ON cv.claim_id = c.id\nJOIN vehicles v ON v.id = cv.vehicle_id\nJOIN treatments tr ON tr.claimant_id = cl1.id\nJOIN medical_pros m ON m.id = tr.provider_id\nGROUP BY cl1.id, m.id HAVING COUNT(DISTINCT c.id) > 2;\n"
+      }
+    },
+    {
+      "id": "quote-fraud",
+      "number": 16,
+      "title": "Insurance Quote Fraud",
+      "industry": "insurance",
+      "subDomain": "Underwriting",
+      "database": "insurance",
+      "isFlagship": true,
+      "writeMode": "acid_rollback_tx",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "claims-fraud",
+        "entity-resolution-agnostic"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/insurance/quote-fraud/",
+      "labels": [
+        "Quote"
+      ],
+      "relationships": [
+        "NEXT_QUOTE",
+        "SIMILARITY"
+      ],
+      "narrative": {
+        "tagline": "Catch real-time quote farming via ACID rollback scoring.",
+        "hook": "An applicant submits 6 quotes in 18 minutes, subtly shifting postcode and annual mileage to game underwriting pricing\u2014score a live incoming quote safely!",
+        "discoveryPrompt": "Insert & Score Live Quote (Rollback Tx)",
+        "ahaMoment": "Inside an isolated ACID rollback transaction, Neo4j inserts the live quote, traverses :NEXT_QUOTE + :SIMILARITY hops in 3 ms, flags quote manipulation, and rolls back cleanly with zero DB drift.",
+        "businessTakeaway": "Stops premium leakage at quote time without adding latency or corrupting shared underwriting tables.",
+        "kpiValue": "6 quotes",
+        "kpiLabel": "In 18 min \u00b7 0 DB Drift"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.5. Static Scoring\n// Calculate static Fraud Score\nMATCH path=(a)-[r:SIMILARITY]->(b)\nWHERE a.created_date > datetime() - Duration({days: 1000})\nRETURN sum(r.similarity_score)/COUNT(relationships(path)) AS Similarity,\nCASE\n    WHEN COUNT(relationships(p)) = 0 THEN 'Additional Quote Needs Adding'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) > 70 THEN 'LOW'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) < 70 AND toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) > 50 THEN 'MEDIUM'\n    WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) < 50 THEN 'HIGH'\nEND AS Fraud_Level\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 3200,
+        "sqlQuery": "SELECT q1.id, q2.id FROM quotes q1\nJOIN quotes q2 ON q1.session_id = q2.session_id AND q2.created_at > q1.created_at\nWHERE levenshtein(q1.postcode, q2.postcode) <= 2;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "underwriting_siu",
+          "label": "Underwriting SIU (Full)",
+          "neo4jRole": "underwriting_siu",
+          "summary": "Full applicant IP, garaging ZIP, and quote mutation history visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO underwriting_siu;"
+        },
+        {
+          "id": "sales_agent",
+          "label": "Sales Agent (SIU Pruned)",
+          "neo4jRole": "sales_agent",
+          "summary": "Applicant IP masked and SIU alias replay quotes pruned via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO sales_agent;\nDENY READ {applicantIp} ON GRAPH insurance NODES Quote TO sales_agent;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role sales_agent"
+        }
+      ]
+    },
+    {
+      "id": "pipeline-intelligence",
+      "number": 17,
+      "title": "Pipeline Intelligence",
+      "industry": "life-sciences",
+      "subDomain": "Competitive Intelligence",
+      "database": "lifesci_rd",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "publication-intelligence",
+        "patent-intelligence",
+        "multi-omics"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/pipeline-intelligence/",
+      "labels": [
+        "ClinicalTrial",
+        "Company",
+        "Disease",
+        "Drug",
+        "Gene",
+        "Phase",
+        "Protein"
+      ],
+      "relationships": [
+        "ASSOCIATED_WITH",
+        "CODES_FOR",
+        "HAS_PHASE",
+        "INVESTIGATED_IN",
+        "IN_PIPELINE",
+        "TARGETS",
+        "TREATS"
+      ],
+      "narrative": {
+        "tagline": "Spot competitor clinical-trial crowding and therapeutic white space.",
+        "hook": "Which rival biopharma pipelines target the same kinase protein in Phase III\u2014and where are uncontested repurposing opportunities?",
+        "discoveryPrompt": "Map Competitor Target Landscape",
+        "ahaMoment": "Multi-hop traversal connects Company -> Drug -> Protein <- Gene -> Disease to expose crowded vs. white-space clinical targets in seconds.",
+        "businessTakeaway": "Guides billion-dollar R&D portfolio allocation with connected competitive foresight.",
+        "kpiValue": "4 trials",
+        "kpiLabel": "Shared Target Overlap"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Disease Pipeline Intensity Analysis\nWITH \"Alzheimer's Disease\" AS targetDisease\nMATCH \n  (:Disease {name: targetDisease})<-[:TREATS]-(drug:Drug),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase)\nWITH \n  company, \n  count(DISTINCT drug) AS PipelineAssets,\n  collect(DISTINCT phase.name) AS Phases,\n  max(phase.number) AS HighestPhase\nMATCH (phase:Phase {number: HighestPhase})\nRETURN \n  company.name AS Company,\n  PipelineAssets,\n  Phases AS DevelopmentPhases,\n  phase.name AS MostAdvancedPhase\nORDER BY HighestPhase DESC, PipelineAssets DESC;\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 4300,
+        "sqlQuery": "SELECT co.name, d.name, dis.name FROM companies co\nJOIN drugs d ON d.company_id = co.id JOIN drug_targets dt ON dt.drug_id = d.id\nJOIN proteins pr ON pr.id = dt.protein_id JOIN genes g ON g.protein_id = pr.id\nJOIN gene_disease gd ON gd.gene_id = g.id JOIN diseases dis ON dis.id = gd.disease_id;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "bd_strategy_vp",
+          "label": "BD Strategy VP (Full)",
+          "neo4jRole": "bd_strategy_vp",
+          "summary": "Full M&A deal budgets and rival Phase III target overlap visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bd_strategy_vp;"
+        },
+        {
+          "id": "external_partner",
+          "label": "External Partner (PBAC Pruned)",
+          "neo4jRole": "external_partner",
+          "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_partner;\nDENY READ {dealBudgetUsdM} ON GRAPH lifesci_rd NODES Company TO external_partner;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role external_partner"
+        }
+      ]
+    },
+    {
+      "id": "publication-intelligence",
+      "number": 18,
+      "title": "Publication Intelligence",
+      "industry": "life-sciences",
+      "subDomain": "Competitive Intelligence",
+      "database": "lifesci_rd",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "pageRank"
+      ],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "pipeline-intelligence",
+        "patent-intelligence",
+        "single-omics"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/publication-intelligence/",
+      "labels": [
+        "Author",
+        "Disease",
+        "Gene",
+        "Institution",
+        "Publication",
+        "SNP"
+      ],
+      "relationships": [
+        "AFFILIATED_WITH",
+        "CITES",
+        "HAS_AUTHOR",
+        "MENTIONS",
+        "MENTIONS_VARIANT"
+      ],
+      "narrative": {
+        "tagline": "Detect emerging research breakthroughs years before clinical trials start.",
+        "hook": "Which Key Opinion Leaders and academic labs are quietly converging on a novel SNP variant linked to autoimmune resistance?",
+        "discoveryPrompt": "Traverse Citation & KOL Network",
+        "ahaMoment": "Citation + co-authorship + ClinVar SNP hops surface rising KOL clusters years before patent filings become public.",
+        "businessTakeaway": "Gives medical affairs and BD teams an early-mover advantage in KOL engagement and licensing.",
+        "kpiValue": "18 mos",
+        "kpiLabel": "Earlier Signal Lead"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Which institutions collaborate most frequently on publications for a target and disease?\nWITH \n  \"TREM2\" AS targetGene, \n  \"Alzheimer's Disease\" AS targetDisease\nMATCH \n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(a1:Author)-[:AFFILIATED_WITH]->(inst1:Institution),\n  (pub)-[:HAS_AUTHOR]->(a2:Author)-[:AFFILIATED_WITH]->(inst2:Institution)\nWHERE inst1.name < inst2.name\nRETURN \n  inst1.name AS Institution1,\n  inst2.name AS Institution2,\n  count(DISTINCT pub) AS SharedPublications,\n  collect(DISTINCT pub.pmid) AS PMIDs\nORDER BY SharedPublications DESC, Institution1, Institution2\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 3600,
+        "sqlQuery": "SELECT a.name, p.title FROM authors a JOIN pub_authors pa ON a.id = pa.author_id\nJOIN publications p ON p.id = pa.pub_id JOIN pub_mentions pm ON pm.pub_id = p.id;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "medical_affairs",
+          "label": "Medical Affairs (Full)",
+          "neo4jRole": "medical_affairs",
+          "summary": "Full KOL contact details and internal scientific ratings visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO medical_affairs;"
+        },
+        {
+          "id": "external_agency",
+          "label": "External Agency (Redacted)",
+          "neo4jRole": "external_agency",
+          "summary": "KOL emails and internal advisory ratings masked via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_agency;\nDENY READ {email} ON GRAPH lifesci_rd NODES Author TO external_agency;\nDENY READ {internalRating} ON GRAPH lifesci_rd NODES Publication TO external_agency;"
+        }
+      ]
+    },
+    {
+      "id": "patent-intelligence",
+      "number": 19,
+      "title": "Patent Intelligence",
+      "industry": "life-sciences",
+      "subDomain": "Competitive Intelligence",
+      "database": "lifesci_rd",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "pipeline-intelligence",
+        "publication-intelligence"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/patent-intelligence/",
+      "labels": [
+        "Claim",
+        "Disease",
+        "Family",
+        "Mechanism",
+        "Owner",
+        "Patent",
+        "Target"
+      ],
+      "relationships": [
+        "BELONGS_TO",
+        "CITES",
+        "HAS_CLAIM",
+        "HAS_OWNER",
+        "HAS_SUBCLAIM",
+        "MENTIONS_TARGET",
+        "TREATS"
+      ],
+      "narrative": {
+        "tagline": "Navigate recursive patent claim trees and freedom-to-operate citations.",
+        "hook": "Does a competitor's nested dependent claim tree block our new mRNA delivery mechanism?",
+        "discoveryPrompt": "Trace Claim & Citation Lineage",
+        "ahaMoment": "Recursive :HAS_SUBCLAIM and :CITES traversals untangle complex freedom-to-operate blockers visually in milliseconds.",
+        "businessTakeaway": "Accelerates IP due diligence and reduces late-stage litigation surprises.",
+        "kpiValue": "5 tiers",
+        "kpiLabel": "Claim Tree Resolved"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What diseases is a company working on based on their patents?\nWITH \"Pfizer Inc.\" AS companyName\nMATCH (company:Owner {name: companyName})<-[:HAS_OWNER]-(patent:Patent)-[:TREATS]->(disease:Disease)\nRETURN company.name, collect(DISTINCT disease.name) AS diseases\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 3400,
+        "sqlQuery": "WITH RECURSIVE claim_tree AS (\n  SELECT id, parent_id FROM claims WHERE parent_id IS NULL\n  UNION ALL SELECT c.id, c.parent_id FROM claims c JOIN claim_tree ct ON c.parent_id = ct.id\n) SELECT * FROM claim_tree;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "ip_counsel",
+          "label": "IP Counsel (Full)",
+          "neo4jRole": "ip_counsel",
+          "summary": "Full attorney-client FTO notes and claim trees visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO ip_counsel;"
+        },
+        {
+          "id": "rd_scientist",
+          "label": "R&D Scientist (Legal Redacted)",
+          "neo4jRole": "rd_scientist",
+          "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO rd_scientist;\nDENY READ {legalCounselNote} ON GRAPH lifesci_rd NODES Patent TO rd_scientist;"
+        }
+      ]
+    },
+    {
+      "id": "drug-safety",
+      "number": 20,
+      "title": "Drug Safety (FAERS)",
+      "industry": "life-sciences",
+      "subDomain": "Medical Care",
+      "database": "lifesci_cq",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "patient-journey",
+        "unified-quality-graph"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/medical-care/drug-safety/",
+      "labels": [
+        "Case",
+        "Drug",
+        "DrugCase",
+        "Manufacturer",
+        "MedDraTerm",
+        "Outcome"
+      ],
+      "relationships": [
+        "CONCOMITANT_DRUG",
+        "HAS_DRUG",
+        "HAS_OUTCOME",
+        "HAS_REACTION",
+        "PRIMARY_SUSPECT_DRUG",
+        "REPORTED_BY",
+        "SECONDARY_SUSPECT_DRUG"
+      ],
+      "narrative": {
+        "tagline": "Surface polypharmacy adverse-event signals across FDA FAERS reports.",
+        "hook": "Two individually safe drugs trigger severe adverse reactions whenever co-prescribed\u2014can pharmacovigilance teams see the interaction cluster immediately?",
+        "discoveryPrompt": "Detect Polypharmacy Signal",
+        "ahaMoment": "Multi-drug Case -> Reaction -> Outcome graph paths isolate co-administration risk signals hidden in flat adverse-event tables.",
+        "businessTakeaway": "Speeds up FDA pharmacovigilance safety reviews and patient warning interventions.",
+        "kpiValue": "3.4x",
+        "kpiLabel": "Co-Drug Signal Ratio"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What Drugs have the most side effects (MedDraTerm)?\nOPTIONAL MATCH (d:Drug)<--(:DrugCase)<-[:PRIMARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH \n    d,\n    COLLECT(DISTINCT m.name) AS primaryReactions,\n    d.name AS drugName, \n    d.activeIngredient AS activeIngredient\nOPTIONAL MATCH (d)<--(:DrugCase)<-[:SECONDARY_SUSPECT_DRUG]-(:Case)-[:HAS_REACTION]->(m:MedDraTerm)\nWITH \n    d, primaryReactions,\n    COLLECT(DISTINCT m.name) AS secondaryReactions,\n    drugName, \n    activeIngredient\nRETURN \n    drugName,\n    activeIngredient, \n    size(primaryReactions) + size(secondaryReactions) AS numReactions, \n    primaryReactions, \n    secondaryReactions\nORDER BY numReactions DESC\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 4900,
+        "sqlQuery": "SELECT d1.name, d2.name, r.term, COUNT(*) FROM cases c\nJOIN case_drugs cd1 ON c.id = cd1.case_id AND cd1.role = 'PS'\nJOIN case_drugs cd2 ON c.id = cd2.case_id AND cd2.role = 'C'\nJOIN case_reactions cr ON c.id = cr.case_id GROUP BY 1,2,3;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "pharmacovigilance_md",
+          "label": "Pharmacovigilance MD (Full)",
+          "neo4jRole": "pharmacovigilance_md",
+          "summary": "Full FAERS reporter identifiers and patient demographics visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO pharmacovigilance_md;"
+        },
+        {
+          "id": "regulatory_viewer",
+          "label": "Regulatory Viewer (HIPAA Masked)",
+          "neo4jRole": "regulatory_viewer",
+          "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO regulatory_viewer;\nDENY READ {reporterId, patientAge} ON GRAPH lifesci_cq NODES Case TO regulatory_viewer;"
+        }
+      ]
+    },
+    {
+      "id": "patient-journey",
+      "number": 21,
+      "title": "Patient Journey",
+      "industry": "life-sciences",
+      "subDomain": "Medical Care",
+      "database": "lifesci_cq",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "pageRank",
+        "degree",
+        "louvain"
+      ],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "drug-safety",
+        "unified-quality-graph",
+        "effective-access-analysis"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/medical-care/patient-journey/",
+      "labels": [
+        "ClinicalTrial",
+        "Condition",
+        "Encounter",
+        "LabResult",
+        "Medication",
+        "Patient",
+        "Provider",
+        "SDOH"
+      ],
+      "relationships": [
+        "ATTENDED_BY",
+        "DIAGNOSED",
+        "ELIGIBLE_FOR",
+        "HAS_BARRIER",
+        "HAS_ENCOUNTER",
+        "NEXT_ENCOUNTER",
+        "PRESCRIBED",
+        "PRODUCED_LAB",
+        "SIMILAR_TRAJECTORY"
+      ],
+      "rbacPersonas": [
+        {
+          "id": "admin",
+          "label": "Attending Clinician (Full PHI)",
+          "neo4jRole": "clinician_phi",
+          "summary": "Authorized clinical view with full patient name, DOB, MRN, and longitudinal encounter history.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO clinician_phi;"
+        },
+        {
+          "id": "researcher",
+          "label": "Clinical Researcher (HIPAA De-ID)",
+          "neo4jRole": "researcher_deid",
+          "summary": "Identical care-pathway query, but Neo4j DENY READ strips fullName, mrn, dob, and address for HIPAA Safe Harbor!",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO researcher_deid;\nDENY READ {fullName, mrn, dob, address} ON GRAPH lifesci_cq NODES Patient TO researcher_deid;\n"
+        }
+      ],
+      "narrative": {
+        "tagline": "Optimize longitudinal care pathways with HIPAA-enforced graph security.",
+        "hook": "Why are 30-day heart-failure readmissions spiking after outpatient Cardiology handoffs\u2014and how do researchers analyze the pathway without ever seeing patient PHI?",
+        "discoveryPrompt": "Trace Care Trajectory & HIPAA RBAC",
+        "ahaMoment": "The electric wave follows Encounter -[:NEXT]-> Encounter across ER, Lab, Cardiology, and Readmission in 2.6 ms\u2014and switching to Clinical Researcher strips all PHI inside Aura Business Critical.",
+        "businessTakeaway": "Reduces avoidable readmissions while proving zero-leak HIPAA governance directly in the database engine.",
+        "kpiValue": "-28%",
+        "kpiLabel": "Readmission Gap Found"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Given a Patient and their Condition - what are the comorbidities of other Patients with the same Condition?\nMATCH \n    (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c:Condition),\n    (c)<-[:DIAGNOSED]-(:Encounter)<-[:HAS_ENCOUNTER]-(other:Patient)-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c2:Condition)\nWHERE c <> c2\nRETURN c2.code AS Code, c2.description AS Description, count(DISTINCT other) AS PatientCount\nORDER BY PatientCount DESC;\n",
+      "gdsQuery": "gds.page_rank.stream(G) # Referral hub centrality on pooled AGA\n",
+      "sqlContrast": {
+        "joinCount": 7,
+        "estimatedSqlMs": 6800,
+        "sqlQuery": "WITH RECURSIVE journey AS (\n  SELECT id, patient_id, next_enc_id, 1 AS step FROM encounters WHERE patient_id = 'PAT-402'\n  UNION ALL SELECT e.id, e.patient_id, e.next_enc_id, j.step + 1\n  FROM encounters e JOIN journey j ON e.id = j.next_enc_id\n) SELECT * FROM journey JOIN diagnoses d ON ... JOIN prescriptions rx ON ...;\n"
+      }
+    },
+    {
+      "id": "single-omics",
+      "number": 22,
+      "title": "Single-omics Data Integration",
+      "industry": "life-sciences",
+      "subDomain": "Research & Development",
+      "database": "lifesci_rd",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "multi-omics",
+        "publication-intelligence"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/research-development/single-omics/",
+      "labels": [
+        "Comparison",
+        "Disease",
+        "Experiment",
+        "GO",
+        "Gene",
+        "Project",
+        "Protein",
+        "Sample",
+        "Tissue"
+      ],
+      "relationships": [
+        "CODES",
+        "FOUND_DIFFERENTIAL",
+        "HAS_EXPERIMENT",
+        "HAS_SAMPLE",
+        "INTERACTS_WITH",
+        "STUDIES_DISEASE"
+      ],
+      "narrative": {
+        "tagline": "Connect RNA-seq differential genes directly into protein interaction networks.",
+        "hook": "RNA-seq flags 400 differentially expressed genes\u2014which ones actually converge on a druggable protein-protein interaction hub?",
+        "discoveryPrompt": "Bridge RNA-seq to PPI Hub",
+        "ahaMoment": "Traversing Experiment -> Gene -> Protein -[:INTERACTS_WITH]-> Protein isolates the core disease module without brittle ETL joins.",
+        "businessTakeaway": "Accelerates early target hypothesis generation for computational biologists.",
+        "kpiValue": "400 -> 6",
+        "kpiLabel": "Druggable PPI Hubs"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Find all genes that are overexpressed in multiple comparisons\nWITH \n  0.05 AS adjPValueThreshold,\n  \"up\" AS regulationDirection\nMATCH (gene:Gene)<-[r:FOUND_DIFFERENTIAL]-(comp:Comparison)\nWHERE r.regulated = regulationDirection AND r.adjPValue < adjPValueThreshold\nWITH gene, count(DISTINCT comp) AS compCount, collect(comp.name) AS comparisons\nWHERE compCount >= 2\nRETURN \n  gene.symbol AS Gene,\n  compCount AS TimesOverexpressed,\n  comparisons AS OverexpressedInComparisons\nORDER BY compCount DESC;\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 4400,
+        "sqlQuery": "SELECT g.symbol, p2.uniprot FROM diff_expr de JOIN genes g ON de.gene_id = g.id\nJOIN proteins p1 ON p1.gene_id = g.id JOIN ppi ON ppi.src = p1.id JOIN proteins p2 ON ppi.dst = p2.id;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "bioinformatics_lead",
+          "label": "Bioinformatics Lead (Full)",
+          "neo4jRole": "bioinformatics_lead",
+          "summary": "Full donor biopsy codes and project budgets visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bioinformatics_lead;"
+        },
+        {
+          "id": "academic_collaborator",
+          "label": "Academic Collaborator (Masked)",
+          "neo4jRole": "academic_collaborator",
+          "summary": "Donor identifiers and internal budgets redacted via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO academic_collaborator;\nDENY READ {donorCode} ON GRAPH lifesci_rd NODES Sample TO academic_collaborator;\nDENY READ {budgetUsdK} ON GRAPH lifesci_rd NODES Project TO academic_collaborator;"
+        }
+      ]
+    },
+    {
+      "id": "multi-omics",
+      "number": 23,
+      "title": "Multi-omics Data Integration",
+      "industry": "life-sciences",
+      "subDomain": "Research & Development",
+      "database": "lifesci_rd",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "single-omics",
+        "pipeline-intelligence"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/research-development/multi-omics/",
+      "labels": [
+        "Disease",
+        "Drug",
+        "GO",
+        "Gene",
+        "Pathway",
+        "Protein",
+        "Tissue"
+      ],
+      "relationships": [
+        "ASSOCIATED_WITH",
+        "CODES",
+        "INTERACTS_WITH",
+        "INVOLVES_PATHWAY",
+        "RELATED_TO",
+        "TARGETS"
+      ],
+      "narrative": {
+        "tagline": "Triangulate genomics, proteomics, and pathways for target validation.",
+        "hook": "Can we prove mechanistic convergence across genomics, proteomics, and metabolic pathways before committing $50M to preclinical trials?",
+        "discoveryPrompt": "Triangulate Multi-Omics Evidence",
+        "ahaMoment": "Cross-layer mechanistic paths unite Gene -> Protein -> Pathway -> Disease <- Drug into one transparent evidence graph.",
+        "businessTakeaway": "De-risks drug discovery by validating biological targets across orthogonal omics evidence layers.",
+        "kpiValue": "4 layers",
+        "kpiLabel": "Mechanistic Proof"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Among candidate targets for a disease, which have the strongest support from multiple evidence types (genetics, expression, pathway involvement, literature, etc.)?\n// Find novel candidate genes for Type 2 Diabetes through shared GO pathways\n// with known disease-associated genes\nWITH \"Type 2 Diabetes\" AS diseaseName\nMATCH \n  (disease:Disease {name: diseaseName})<-[:RELATED_TO]-(known:Gene)-[:CODES]->(kp:Protein)-[:ASSOCIATED_WITH]->(go:GO),\n  (go)<-[:ASSOCIATED_WITH]-(cp:Protein)<-[:CODES]-(candidate:Gene)\nWHERE \n  NOT (candidate)-[:RELATED_TO]->(disease)\n  AND candidate <> known\nWITH \n  candidate, disease, count(DISTINCT go) AS sharedPathways, collect(DISTINCT go.name) AS pathways\nWHERE sharedPathways >= 1  // Reduced from 2 to 1 due to smaller demo dataset\nRETURN \n  candidate.symbol AS `Novel Candidate`,\n  candidate.name AS `Candidate Name`,\n  sharedPathways AS `Shared Pathway Count`,\n  pathways AS `Shared Pathways`\nORDER BY `Shared Pathways Count` DESC\nLIMIT 10;\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 6100,
+        "sqlQuery": "SELECT g.symbol, pw.name, dr.name FROM genes g JOIN proteins pr ON ...\nJOIN pathway_proteins pp ON ... JOIN pathways pw ON ... JOIN drug_disease dd ON ...;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "translational_vp",
+          "label": "Translational VP (Full)",
+          "neo4jRole": "translational_vp",
+          "summary": "Full UK Biobank cohort IDs and plasma proteomics values visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO translational_vp;"
+        },
+        {
+          "id": "external_consortium",
+          "label": "External Consortium (Masked)",
+          "neo4jRole": "external_consortium",
+          "summary": "Cohort identifiers masked via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_consortium;\nDENY READ {patientCohort} ON GRAPH lifesci_rd NODES Disease TO external_consortium;"
+        }
+      ]
+    },
+    {
+      "id": "chemicals-of-concern",
+      "number": 24,
+      "title": "Finding Chemicals of Concern",
+      "industry": "life-sciences",
+      "subDomain": "Quality",
+      "database": "lifesci_cq",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "unified-quality-graph",
+        "recall-traceability",
+        "configurable-bom"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/chemicals-of-concern/",
+      "labels": [
+        "Chemical",
+        "Material",
+        "Product",
+        "Site",
+        "Synonym"
+      ],
+      "relationships": [
+        "ALIAS_OF",
+        "COMPONENT_OF",
+        "CONTAINED_IN",
+        "MADE_AT",
+        "USED_IN"
+      ],
+      "narrative": {
+        "tagline": "Find every SKU containing a newly banned PFAS substance under any alias.",
+        "hook": "A regulator restricts a chemical at 9 AM\u2014which finished products across 4 supplier tiers contain it under a trade synonym?",
+        "discoveryPrompt": "Explode Chemical-to-SKU Lineage",
+        "ahaMoment": "Synonym resolution + recursive :COMPONENT_OF* explosion pinpoints every impacted product and plant in 2 ms.",
+        "businessTakeaway": "Turns multi-week regulatory compliance scrambles into instant, defensible ingredient traceability.",
+        "kpiValue": "4 tiers",
+        "kpiLabel": "Exploded in 2.1 ms"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 One query, any depth\n// Every product a chemical reaches, at any depth in the formulation\nWITH 'Erythrosine' AS chemicalName\nMATCH \n      (c:Chemical {name: chemicalName})-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)\nRETURN \n      c.name AS Chemical, \n      collect(DISTINCT p.name) AS `Products Containing Chemical`;\n",
+      "sqlContrast": {
+        "joinCount": 7,
+        "estimatedSqlMs": 9500,
+        "sqlQuery": "WITH RECURSIVE bom AS (\n  SELECT mat_id, parent_mat_id FROM mat_bom\n  UNION ALL SELECT b.mat_id, m.parent_mat_id FROM bom b JOIN mat_bom m ON b.parent_mat_id = m.mat_id\n) SELECT * FROM synonyms JOIN chemicals ON ... JOIN bom ON ... JOIN products ON ...;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "ehs_compliance_vp",
+          "label": "EHS Compliance VP (Full)",
+          "neo4jRole": "ehs_compliance_vp",
+          "summary": "Full supplier codes and EU revenue exposure visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO ehs_compliance_vp;"
+        },
+        {
+          "id": "supplier_auditor",
+          "label": "Supplier Auditor (Redacted)",
+          "neo4jRole": "supplier_auditor",
+          "summary": "Commercial revenue and rival supplier codes masked via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO supplier_auditor;\nDENY READ {euRevenueUsdM} ON GRAPH lifesci_cq NODES Product TO supplier_auditor;\nDENY READ {supplierCode} ON GRAPH lifesci_cq NODES Material TO supplier_auditor;"
+        }
+      ]
+    },
+    {
+      "id": "deviation-root-cause",
+      "number": 25,
+      "title": "Deviation Root Cause & CAPA",
+      "industry": "life-sciences",
+      "subDomain": "Quality",
+      "database": "lifesci_cq",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "unified-quality-graph",
+        "recall-traceability"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/deviation-root-cause/",
+      "labels": [
+        "Batch",
+        "CAPA",
+        "Deviation",
+        "Equipment",
+        "RootCause"
+      ],
+      "relationships": [
+        "AFFECTS",
+        "CAUSED_BY",
+        "ON",
+        "RESOLVED_BY"
+      ],
+      "narrative": {
+        "tagline": "Prove whether a CAPA actually stopped recurring plant deviations.",
+        "hook": "Three deviations across two plants look unrelated in LIMS tickets\u2014yet all trace to the same sterilizer valve model and a failed CAPA.",
+        "discoveryPrompt": "Trace Systemic CAPA Pattern",
+        "ahaMoment": "Shared equipment and root-cause traversal reveals systemic recurrence patterns hidden across isolated quality tickets.",
+        "businessTakeaway": "Cuts FDA deviation investigation cycles and prevents repeat GMP audit findings.",
+        "kpiValue": "3 plants",
+        "kpiLabel": "1 Shared Root Cause"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Trace a failure to its full context\n// Full context of an end-of-line failure\nWITH 'DEV-02' AS deviationId\nMATCH (d:Deviation {id: deviationId})\nOPTIONAL MATCH (d)-[:AFFECTS]->(b:Batch)\nOPTIONAL MATCH (d)-[:ON]->(e:Equipment)\nOPTIONAL MATCH (d)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nRETURN \n    d.description AS Deviation, \n    b.id AS Batch, \n    e.name AS Equipment,\n    rc.description AS `Root Cause``, \n    c.description AS CAPA, \n    c.effective AS `CAPA Effective``;\n",
+      "sqlContrast": {
+        "joinCount": 5,
+        "estimatedSqlMs": 3100,
+        "sqlQuery": "SELECT d1.id, d2.id, rc.name FROM deviations d1 JOIN deviations d2 ON d1.equip_id = d2.equip_id\nJOIN root_causes rc ON d1.rc_id = rc.id JOIN capas c ON c.rc_id = rc.id;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "global_qa_vp",
+          "label": "Global QA VP (Full)",
+          "neo4jRole": "global_qa_vp",
+          "summary": "Full cross-plant QA leads and CAPA savings visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO global_qa_vp;"
+        },
+        {
+          "id": "fda_inspector",
+          "label": "FDA Inspector (Cost Redacted)",
+          "neo4jRole": "fda_inspector",
+          "summary": "Internal cost metrics and individual QA names redacted via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO fda_inspector;\nDENY READ {qaLead} ON GRAPH lifesci_cq NODES Deviation TO fda_inspector;\nDENY READ {costSavingsUsdK} ON GRAPH lifesci_cq NODES CAPA TO fda_inspector;"
+        }
+      ]
+    },
+    {
+      "id": "recall-traceability",
+      "number": 26,
+      "title": "Recall Scoping & Traceability",
+      "industry": "life-sciences",
+      "subDomain": "Quality",
+      "database": "lifesci_cq",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "unified-quality-graph",
+        "chemicals-of-concern",
+        "engineering-traceability"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/recall-traceability/",
+      "labels": [
+        "Batch",
+        "Distributor",
+        "Material",
+        "Product",
+        "Site",
+        "Supplier"
+      ],
+      "relationships": [
+        "COMPONENT_OF",
+        "MADE_AT",
+        "PRODUCES",
+        "SHIPPED_TO",
+        "SUPPLIES",
+        "USED_IN"
+      ],
+      "narrative": {
+        "tagline": "Scope a product recall to the exact contaminated batches\u2014no more, no less.",
+        "hook": "A supplier flags one contaminated excipient lot\u2014do you recall 500,000 units nationwide or isolate the exact 3 batches and 2 distributors?",
+        "discoveryPrompt": "Compute Surgical Recall Scope",
+        "ahaMoment": "Forward genealogy traversal traces the exact lot to 3 batches and 2 distributors in 2.3 ms, saving 94% of healthy inventory.",
+        "businessTakeaway": "Protects patient safety while avoiding tens of millions in unnecessary broad recalls.",
+        "kpiValue": "94% saved",
+        "kpiLabel": "Surgical Recall Scope"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Recall scope for an implicated Material\n// Recall scope for an implicated material\nWITH 'MAT-API-01' AS materialId\nMATCH (m:Material {id: materialId})-[:USED_IN]->(b:Batch)\nOPTIONAL MATCH (b)-[:PRODUCES]->(p:Product)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN \n      b.id AS Batch,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors\nORDER BY Batch;\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 7200,
+        "sqlQuery": "WITH RECURSIVE lot_trace AS (...) SELECT * FROM lot_trace JOIN batches ON ... JOIN shipments ON ...;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "recall_director",
+          "label": "Recall Director (Full)",
+          "neo4jRole": "recall_director",
+          "summary": "Full supplier contract values and DEA distributor licenses visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO recall_director;"
+        },
+        {
+          "id": "distributor_portal",
+          "label": "Distributor Portal (PBAC Pruned)",
+          "neo4jRole": "distributor_portal",
+          "summary": "Rival distributors pruned and contract financials redacted via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO distributor_portal;\nDENY READ {contractValueUsdM} ON GRAPH lifesci_cq NODES Supplier TO distributor_portal;\nDENY READ {deaLicense} ON GRAPH lifesci_cq NODES Distributor TO distributor_portal;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role distributor_portal"
+        }
+      ]
+    },
+    {
+      "id": "unified-quality-graph",
+      "number": 27,
+      "title": "The Unified Quality Graph",
+      "industry": "life-sciences",
+      "subDomain": "Quality",
+      "database": "lifesci_cq",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "recall-traceability",
+        "chemicals-of-concern",
+        "deviation-root-cause",
+        "patient-journey"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/unified-quality-graph/",
+      "labels": [
+        "Batch",
+        "CAPA",
+        "Complaint",
+        "Deviation",
+        "Distributor",
+        "Document",
+        "Equipment",
+        "Material",
+        "RootCause",
+        "Supplier"
+      ],
+      "relationships": [
+        "ABOUT",
+        "CAUSED_BY",
+        "COMPONENT_OF",
+        "LINKED_TO",
+        "PRODUCED_ON",
+        "RESOLVED_BY",
+        "REVISES_DOC",
+        "SHIPPED_TO",
+        "SUPPLIES",
+        "USED_IN"
+      ],
+      "rbacPersonas": [
+        {
+          "id": "admin",
+          "label": "VP Quality & FDA Auditor",
+          "neo4jRole": "qa_auditor",
+          "summary": "Complete closed-loop GMP visibility from customer complaint to supplier lot, CAPA, and distributor shipments.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO qa_auditor;"
+        },
+        {
+          "id": "supplier_view",
+          "label": "External Supplier Portal (PBAC)",
+          "neo4jRole": "supplier_portal",
+          "summary": "Sub-graph PBAC restricts external partners to their own materials and batches\u2014hiding internal CAPA & complaint records.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq NODES Supplier, Material, Batch TO supplier_portal;\nDENY MATCH {*} ON GRAPH lifesci_cq NODES Complaint, CAPA, Deviation TO supplier_portal;\n"
+        }
+      ],
+      "narrative": {
+        "tagline": "One unified GMP graph from customer complaint to supplier raw material.",
+        "hook": "One adverse customer complaint arrives on Batch B-204. In one single traversal, uncover the faulty sterilizer, an open CAPA, a restricted chemical alias, and the 2 distributors needing immediate quarantine.",
+        "discoveryPrompt": "Launch Closed-Loop GMP Wave",
+        "ahaMoment": "A single 6-hop electric wave bridges Complaint -> Batch -> Deviation -> CAPA AND backward to Supplier Lot + forward to Distributors in 3.0 ms\u2014uniting 4 siloed quality systems.",
+        "businessTakeaway": "Replaces days of cross-system ERP/LIMS/QMS reconciliation with instant FDA-auditable root-cause and surgical recall scoping.",
+        "kpiValue": "6 hops",
+        "kpiLabel": "4 Silos Unified in 3 ms"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What else does this Complaint touch?\n// Full blast radius of a complaint\nWITH 'CMP-01' AS complaintId\nMATCH (cmp:Complaint {id: complaintId})-[:ABOUT]->(b:Batch)\nOPTIONAL MATCH (cmp)-[:LINKED_TO]->(d:Deviation)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nOPTIONAL MATCH (m:Material)-[:USED_IN]->(b)\nOPTIONAL MATCH (s:Supplier)-[:SUPPLIES]->()-[:COMPONENT_OF*0..]->(m)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN \n      cmp.description AS Complaint, b.id AS Batch, d.id AS Deviation,\n      rc.description AS RootCause, c.id AS CAPA, c.effective AS CAPAEffective,\n      collect(DISTINCT m.name) AS Materials,\n      collect(DISTINCT s.name) AS Suppliers,\n      collect(DISTINCT dist.name) AS Distributors;\n",
+      "sqlContrast": {
+        "joinCount": 9,
+        "estimatedSqlMs": 16200,
+        "sqlQuery": "SELECT * FROM complaints cmp\nJOIN batches b ON cmp.batch_id = b.id\nJOIN deviations dev ON dev.batch_id = b.id\nJOIN root_causes rc ON dev.rc_id = rc.id\nJOIN capas ca ON ca.rc_id = rc.id\nJOIN batch_materials bm ON bm.batch_id = b.id\nJOIN materials m ON bm.mat_id = m.id\nJOIN suppliers s ON m.supplier_id = s.id\nJOIN shipments sh ON sh.batch_id = b.id\nJOIN distributors d ON sh.dist_id = d.id;\n"
+      }
+    },
+    {
+      "id": "ev-route-planning",
+      "number": 28,
+      "title": "Electric Vehicle (EV) Route Planning",
+      "industry": "manufacturing",
+      "subDomain": "Supply Chain Management",
+      "database": "manufacturing",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "process-monitoring-cpa",
+        "configurable-bom"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/supply-chain-management/ev-route-planning/",
+      "labels": [
+        "Car",
+        "ChargingStation",
+        "City",
+        "Geo"
+      ],
+      "relationships": [
+        "CHARGE",
+        "ROAD"
+      ],
+      "narrative": {
+        "tagline": "Optimize range-constrained EV charging routes with Quantified Path Patterns.",
+        "hook": "How does a 320 km range EV travel from Le Havre to Nice minimizing total drive + fast-charge time?",
+        "discoveryPrompt": "Solve Range-Constrained QPP Route",
+        "ahaMoment": "Cypher Quantified Path Patterns enforce battery-range constraints at every hop and illuminate optimal fast-charger hops across France.",
+        "businessTakeaway": "Enables real-time fleet routing and charging-network gap optimization directly in Cypher.",
+        "kpiValue": "2 stops",
+        "kpiLabel": "Optimal Fast-Charge Path"
+      },
+      "cypherQuery": "MATCH p = SHORTEST 1 (start:City {name: 'Le Havre'})\n          ((a:City)-[r:ROAD WHERE r.distance <= 320]->(b:City))+\n          (end:City {name: 'Nice'})\nRETURN p\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 11800,
+        "sqlQuery": "WITH RECURSIVE routes AS (\n  SELECT src, dst, dist, dist AS leg FROM roads WHERE src = 'Le Havre' AND dist <= 320\n  UNION ALL SELECT r.src, rd.dst, r.dist + rd.dist, rd.dist FROM routes r JOIN roads rd ON r.dst = rd.src WHERE rd.dist <= 320\n) SELECT * FROM routes WHERE dst = 'Nice' ORDER BY dist LIMIT 1;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "fleet_dispatcher",
+          "label": "Fleet Dispatcher (Full)",
+          "neo4jRole": "fleet_dispatcher",
+          "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO fleet_dispatcher;"
+        },
+        {
+          "id": "driver_app",
+          "label": "Driver App (VIN Redacted)",
+          "neo4jRole": "driver_app",
+          "summary": "Vehicle VIN redacted for consumer navigation view via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO driver_app;\nDENY READ {vin} ON GRAPH manufacturing NODES Car TO driver_app;"
+        }
+      ]
+    },
+    {
+      "id": "configurable-bom",
+      "number": 29,
+      "title": "Configurable Bill of Materials (CBOM / 150% BOM)",
+      "industry": "manufacturing",
+      "subDomain": "Product Design & Engineering",
+      "database": "manufacturing",
+      "isFlagship": true,
+      "writeMode": "acid_rollback_tx",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "engineering-traceability",
+        "chemicals-of-concern"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/product-design-and-engineering/configurable-bom/",
+      "labels": [
+        "Assembly",
+        "ConfigGroup",
+        "Part",
+        "Product"
+      ],
+      "relationships": [
+        "REQUIRES",
+        "RESOLVED_LINK"
+      ],
+      "narrative": {
+        "tagline": "Resolve valid, ambiguous, or conflicting 150% BOM product variants live.",
+        "hook": "A customer selects Carbon Frame + 12-Speed Drivetrain + 29\" Tubeless Wheels\u2014is this bike configuration well-defined, under-specified, or over-constrained?",
+        "discoveryPrompt": "Resolve 150% BOM Variant",
+        "ahaMoment": "Cypher 25 constraint pruning resolves the valid sub-BOM tree in milliseconds and flags conflicting option groups immediately.",
+        "businessTakeaway": "Replaces brittle ERP configurator tables with instant, explainable variant validation.",
+        "kpiValue": "150% -> 100%",
+        "kpiLabel": "Variant Resolved Live"
+      },
+      "cypherQuery": "CYPHER 25\n// Official Neo4j Industry Use Case Query \u2014 5.3. Resolve Undecided Branches\n\n// Converge before 10 iterations unless height of ConfigGroups tree is > 10\nUNWIND range(1, 10) AS _\nCALL (_) {\n\n// Find unresolved ConfigGroups with no unresolved ConfigGroups underneath\nMATCH (cf:ConfigGroup)\nWHERE count{(cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\nAND NOT EXISTS {\n  (cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->+(cf_below:ConfigGroup)\n  WHERE count{(cf_below)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\n}\nRETURN cf\n\nNEXT\n\n// Compute costs and weight for all options of a given ConfigGroup\nMATCH path = (leaf)<-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(opt)\n    <-[opt_link:RESOLVED_LINK {id_variant: $id_variant}]-(cf)\nWHERE NOT EXISTS {(leaf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()}\nWITH cf, opt_link, opt, leaf, reduce(acc=1,r IN rs | acc * coalesce(r.qty, 1)) AS times\nWITH cf, opt_link, opt, leaf, {cost: leaf.cost * times, weight: leaf.weight * times} AS vals\nWITH cf, opt_link, opt, collect(vals) AS vals_list\nWITH cf, opt_link, opt, reduce (acc= {cost: 0.0, weight:0.0}, vals In vals_list|\n    {cost: acc.cost + vals.cost, weight: acc.weight + vals.weight}) AS vals\n\n// Apply scoring strategy set as parameter to select the best option\nUNWIND $scoring AS field_factor\nWITH cf, opt_link, opt, vals[field_factor.field] * field_factor.factor AS score\nWITH cf, opt_link, opt, sum (score) AS score\nORDER BY cf, score DESC\n\n// Detach unselected branch\nWITH cf, collect(opt_link) AS opt_links\nUNWIND opt_links[1..] AS del_opt_link\nDELETE del_opt_link\n\n}\n",
+      "sqlContrast": {
+        "joinCount": 6,
+        "estimatedSqlMs": 8900,
+        "sqlQuery": "WITH RECURSIVE bom_explode AS (\n  SELECT parent_id, child_id, rule_expr FROM bom_rules WHERE parent_id = 'MB1'\n  UNION ALL SELECT b.parent_id, r.child_id, r.rule_expr FROM bom_explode b JOIN bom_rules r ON b.child_id = r.parent_id\n) SELECT * FROM bom_explode;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "plm_architect",
+          "label": "PLM Architect (Full)",
+          "neo4jRole": "plm_architect",
+          "summary": "Full unit costs, supplier margins, and 150% variant rules visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plm_architect;"
+        },
+        {
+          "id": "tier2_supplier",
+          "label": "Tier-2 Supplier (PBAC Pruned)",
+          "neo4jRole": "tier2_supplier",
+          "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tier2_supplier;\nDENY READ {unitMarginUsd} ON GRAPH manufacturing NODES Product TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Assembly TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Part TO tier2_supplier;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role tier2_supplier"
+        }
+      ]
+    },
+    {
+      "id": "engineering-traceability",
+      "number": 30,
+      "title": "Engineering Traceability",
+      "industry": "manufacturing",
+      "subDomain": "Product Design & Engineering",
+      "database": "manufacturing",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "configurable-bom",
+        "process-monitoring-cpa",
+        "recall-traceability"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/product-design-and-engineering/engineering-traceability/",
+      "labels": [
+        "CustomerRequest",
+        "Design",
+        "Requirement",
+        "TestCase"
+      ],
+      "relationships": [
+        "DEPENDS_ON",
+        "IMPLEMENTED_BY",
+        "SATISFIES",
+        "TESTED_BY"
+      ],
+      "narrative": {
+        "tagline": "Audit end-to-end 5G router traceability from customer request to test pass.",
+        "hook": "A telecom customer changes a thermal spec\u2014which nested requirements, PCB designs, and compliance test cases are impacted or left uncovered?",
+        "discoveryPrompt": "Trace Requirement Blast Radius",
+        "ahaMoment": "Multi-hop traversal illuminates every affected requirement, design spec, and missing test case across a 20-hop dependency chain in 2 ms.",
+        "businessTakeaway": "Eliminates certification delays and costly late-stage engineering rework.",
+        "kpiValue": "100%",
+        "kpiLabel": "Audit Coverage Verified"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.3. Upstream Dependencies from Customer Request\nMATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\nOPTIONAL MATCH opt1_path=(y)\n  (()-[:IMPLEMENTED_BY|DEPENDS_ON]->(d:Design))*\n  ()-[:TESTED_BY]->{0,1}(t)\nRETURN path, opt1_path\n",
+      "sqlContrast": {
+        "joinCount": 7,
+        "estimatedSqlMs": 7400,
+        "sqlQuery": "WITH RECURSIVE req_chain AS (...) SELECT * FROM customer_requests cr\nJOIN req_chain rc ON ... JOIN designs d ON ... JOIN test_cases tc ON ...;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "chief_safety_eng",
+          "label": "Chief Safety Eng (Full)",
+          "neo4jRole": "chief_safety_eng",
+          "summary": "Full OEM contract penalties and ASIL-D HIL audit trail visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO chief_safety_eng;"
+        },
+        {
+          "id": "tuv_auditor",
+          "label": "T\u00dcV Auditor (Commercial Masked)",
+          "neo4jRole": "tuv_auditor",
+          "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tuv_auditor;\nDENY READ {contractPenaltyUsdK} ON GRAPH manufacturing NODES CustomerRequest TO tuv_auditor;"
+        }
+      ]
+    },
+    {
+      "id": "process-monitoring-cpa",
+      "number": 31,
+      "title": "Process Monitoring & Critical Path Analysis (CPA)",
+      "industry": "manufacturing",
+      "subDomain": "Production Planning & Optimization",
+      "database": "manufacturing",
+      "isFlagship": true,
+      "writeMode": "what_if_parameterized",
+      "pillars": [
+        "V",
+        "E",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "dagLongestPath"
+      ],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "engineering-traceability",
+        "it-service-graph",
+        "ev-route-planning"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/production-planning-and-optimization/process-monitoring-and-cpa/",
+      "labels": [
+        "IoTSensor",
+        "Job",
+        "Operation",
+        "Order",
+        "Process",
+        "Supplier"
+      ],
+      "relationships": [
+        "DEPENDS_ON",
+        "FULFILLS",
+        "IS_INSTANCE_OF",
+        "MAINTAINS",
+        "MONITORS",
+        "PRECEDES",
+        "SUPPLIES",
+        "WAITS"
+      ],
+      "whatIfScenario": {
+        "id": "machine-delay",
+        "label": "What-If: CNC Mill M2 Slips +4h",
+        "description": "Injects a parameterized +4h delay on Machine M2 without mutating AuraDB\u2014recalculating the shifted Critical Path live.",
+        "paramKey": "delayJobId",
+        "paramValue": "JOB-MILL-02"
+      },
+      "narrative": {
+        "tagline": "Pinpoint shop-floor bottlenecks live with serverless DAG Longest Path.",
+        "hook": "Twenty parallel machining and assembly jobs feed one final turbine delivery\u2014which exact chain has zero slack, and what happens if CNC Mill M2 slips by 4 hours?",
+        "discoveryPrompt": "Ignite Critical Path (DAG Longest Path)",
+        "ahaMoment": "Serverless gds.dag.longestPath lights up the zero-slack Critical Path in solar gold\u2014and toggling the +4h Machine Delay what-if shifts the bottleneck live with zero DB writes!",
+        "businessTakeaway": "Focuses plant floor intervention exclusively on true critical-path bottlenecks instead of non-critical slack jobs.",
+        "kpiValue": "42.5 hrs",
+        "kpiLabel": "Critical Path (0 Slack)"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.5. Critical Path Analysis of a Process\nMATCH (n:Process {process_id:\"Prod3\"})<-[i:IS_INSTANCE_OF]-(j:Job WHERE j.status <> \"Completed\")\nOPTIONAL MATCH path = (j)(()-[:DEPENDS_ON|WAITS]->(jobs))*(x WHERE x.status <> \"Completed\")\n// the *duration* property in this context means *expected_duration* because tasks are not completed yet\nWITH n, i, path, reduce(duration=0, job IN [j]+jobs |\n    duration + job.duration * (1.0-job.completion_progress)) AS total_duration\nORDER BY total_duration DESC LIMIT 1\nRETURN n, i, path, total_duration\n",
+      "gdsQuery": "CALL gds.dag.longestPath.stream('process-monitoring-cpa-proj', { relationshipWeightProperty: 'weight' })\n",
+      "sqlContrast": {
+        "joinCount": 8,
+        "estimatedSqlMs": 12400,
+        "sqlQuery": "WITH RECURSIVE dag_paths AS (\n  SELECT job_id, duration, duration AS total_dur FROM jobs WHERE is_start = true\n  UNION ALL SELECT e.to_job, j.duration, d.total_dur + j.duration\n  FROM dag_paths d JOIN job_deps e ON d.job_id = e.from_job JOIN jobs j ON j.id = e.to_job\n) SELECT * FROM dag_paths ORDER BY total_dur DESC LIMIT 1;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "plant_director",
+          "label": "Plant Director (Full)",
+          "neo4jRole": "plant_director",
+          "summary": "Plant Director view: full SLA penalty ($85k/day), OEE, and live IoT telemetry.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plant_director;"
+        },
+        {
+          "id": "line_supervisor",
+          "label": "Line Supervisor (SLA Redacted)",
+          "neo4jRole": "line_supervisor",
+          "summary": "Line Supervisor view: commercial SLA penalties redacted while critical-path slack and IoT warnings stay live.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO line_supervisor;\nDENY READ {penaltyPerDay} ON GRAPH manufacturing NODES ord_oem TO line_supervisor;"
+        }
+      ]
+    },
+    {
+      "id": "vulnerability-prioritization",
+      "number": 32,
+      "title": "Vulnerability Prioritization & Exposure Management (VPEM)",
+      "industry": "cybersecurity",
+      "subDomain": "Exposure Management",
+      "database": "cybersecurity",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "attack-path-analysis",
+        "software-supply-chain-security",
+        "effective-access-analysis"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/vulnerability-prioritization-exposure-management/",
+      "labels": [
+        "Application",
+        "CISA_KEV",
+        "CVE",
+        "CloudService",
+        "IAMPolicy",
+        "Identity",
+        "Library"
+      ],
+      "relationships": [
+        "AFFECTS",
+        "ASSUMES",
+        "AUTHENTICATES_VIA",
+        "HAS_ACCESS_TO",
+        "LISTED_IN"
+      ],
+      "narrative": {
+        "tagline": "Crush CVSS alert fatigue by isolating internet-reachable crown-jewel CVEs.",
+        "hook": "Scanners flag 1,240 \"Critical\" CVEs\u2014which 3 are actually in CISA KEV, internet-facing, and connected to your production payment vault?",
+        "discoveryPrompt": "Filter to Reachable Exposures",
+        "ahaMoment": "Reachability traversal cuts 1,240 alerts down to 3 truly exploitable exposures touching P0 cloud data stores.",
+        "businessTakeaway": "Focuses SecOps patching velocity on the 0.3% of vulnerabilities that represent real breach risk.",
+        "kpiValue": "1,240 -> 3",
+        "kpiLabel": "Actionable P0 CVEs"
+      },
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (kev:CISA_KEV)<-[:LISTED_IN]-(cve:CVE)-[:AFFECTS]->(app:Application {publicFacing: true})\n          -[:AUTHENTICATES_VIA]->(:Identity)-[:ASSUMES]->(:IAMPolicy)-[:HAS_ACCESS_TO]->(cs:CloudService {tier: 'P0'})\nRETURN p\n",
+      "sqlContrast": {
+        "joinCount": 7,
+        "estimatedSqlMs": 8100,
+        "sqlQuery": "SELECT cve.id, cs.name FROM cves cve JOIN cisa_kev k ON k.cve_id = cve.id\nJOIN app_cves ac ON ac.cve_id = cve.id JOIN apps a ON a.id = ac.app_id AND a.public_facing = true\nJOIN identities i ON i.app_id = a.id JOIN iam_policies p ON ... JOIN cloud_services cs ON ...;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "ciso_secops",
+          "label": "CISO / SecOps (Full)",
+          "neo4jRole": "ciso_secops",
+          "summary": "Full AWS IAM ARNs and crown-jewel record counts visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO ciso_secops;"
+        },
+        {
+          "id": "app_dev_team",
+          "label": "App Dev Team (ABAC Pruned)",
+          "neo4jRole": "app_dev_team",
+          "summary": "IAM ARNs & PCI volume masked; unrelated HR services pruned via ABAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO app_dev_team;\nDENY READ {arn} ON GRAPH cybersecurity NODES Identity TO app_dev_team;\nDENY READ {recordsM} ON GRAPH cybersecurity NODES CloudService TO app_dev_team;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role app_dev_team"
+        }
+      ]
+    },
+    {
+      "id": "attack-path-analysis",
+      "number": 33,
+      "title": "Attack Path Analysis (APA)",
+      "industry": "cybersecurity",
+      "subDomain": "Threat & Lateral Movement",
+      "database": "cybersecurity",
+      "isFlagship": true,
+      "writeMode": "what_if_parameterized",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "betweenness",
+        "shortestPath"
+      ],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "vulnerability-prioritization",
+        "software-supply-chain-security",
+        "effective-access-analysis"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/attack-path-analysis/",
+      "labels": [
+        "CVE",
+        "CloudService",
+        "ComputeInstance",
+        "Endpoint",
+        "IAMPolicy",
+        "Identity"
+      ],
+      "relationships": [
+        "ALLOWS_ASSUME",
+        "CAN_DECRYPT",
+        "HAS_POLICY",
+        "READS_FROM",
+        "ROUTES_TO",
+        "RUNS_AS",
+        "TRUSTS_ROLE",
+        "VULNERABLE_TO",
+        "WRITES_TO"
+      ],
+      "whatIfScenario": {
+        "id": "patch-chokepoint",
+        "label": "What-If: Patch Choke-Point Bastion",
+        "description": "Removes the high-betweenness Jump Host (SRV-BASTION-01) via read-only $excludedNodeIds parameter\u2014severing 92% of lateral paths instantly!",
+        "paramKey": "excludedNodeId",
+        "paramValue": "SRV-BASTION-01"
+      },
+      "rbacPersonas": [
+        {
+          "id": "admin",
+          "label": "CISO (Full Enterprise Estate)",
+          "neo4jRole": "ciso_full",
+          "summary": "Complete visibility across all cloud accounts, endpoints, choke points, and P0 crown-jewel datastores.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO ciso_full;"
+        },
+        {
+          "id": "team_alpha",
+          "label": "Team-Alpha Owner (ABAC Tag)",
+          "neo4jRole": "app_owner_abac",
+          "summary": "Neo4j 2026.10 Native User Tag ABAC (`ownerTeam IN abac.native.user_tags()`) scopes visibility strictly to Team-Alpha assets.",
+          "privilegeCypher": "CREATE USER demo_team_alpha SET TAGS ['team-alpha'];\nGRANT READ {*} ON GRAPH cybersecurity FOR (n:ComputeInstance) WHERE n.ownerTeam IN abac.native.user_tags() TO app_owner_abac;\n"
+        }
+      ],
+      "narrative": {
+        "tagline": "Think in paths to sever lateral movement at a single choke point.",
+        "hook": "An attacker lands on an unpatched public API gateway\u2014watch them pivot laterally through 5 hops straight into your P0 Customer Payment Lake.",
+        "discoveryPrompt": "Simulate Lateral Attack Wave",
+        "ahaMoment": "Crimson plasma waves trace 6 distinct kill chains converging on one high-betweenness bastion host\u2014toggling \"Patch Choke Point\" severs 92% of attack paths with 1 remediation!",
+        "businessTakeaway": "Shifts security from endless perimeter patching to surgical choke-point disruption proven by graph centrality.",
+        "kpiValue": "92% Cut",
+        "kpiLabel": "1 Choke Point Patched"
+      },
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = SHORTEST 5 (ep:Endpoint {internetFacing: true})\n          -[:ROUTES_TO|VULNERABLE_TO|RUNS_AS|TRUSTS_ROLE|HAS_POLICY|ALLOWS_ASSUME|READS_FROM|CAN_DECRYPT*1..6]->(cj:CloudService {tier: 'P0'})\nWHERE NONE(n IN nodes(p) WHERE n.id IN $excludedNodeIds)\nRETURN p\n",
+      "gdsQuery": "gds.betweenness.stream(G) # Choke-point disruption ranking on AGA\n",
+      "sqlContrast": {
+        "joinCount": 8,
+        "estimatedSqlMs": 19500,
+        "sqlQuery": "WITH RECURSIVE lateral AS (\n  SELECT src, dst, 1 AS hop FROM net_reach WHERE src IN (SELECT id FROM public_endpoints)\n  UNION ALL SELECT l.src, n.dst, l.hop + 1 FROM lateral l JOIN net_reach n ON l.dst = n.src WHERE l.hop < 6\n) SELECT * FROM lateral JOIN iam_grants g ON ... WHERE g.service_tier = 'P0';\n"
+      }
+    },
+    {
+      "id": "software-supply-chain-security",
+      "number": 34,
+      "title": "Software Supply Chain Security (SBOM Graphs)",
+      "industry": "cybersecurity",
+      "subDomain": "Supply Chain & AppSec",
+      "database": "cybersecurity",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "vulnerability-prioritization",
+        "attack-path-analysis",
+        "chemicals-of-concern"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/software-supply-chain-security/",
+      "labels": [
+        "Artifact",
+        "CVE",
+        "ComputeInstance",
+        "Library",
+        "Repository"
+      ],
+      "relationships": [
+        "AFFECTS",
+        "BUILT_FROM",
+        "DEPENDENCY_OF",
+        "RUNNING_AS"
+      ],
+      "narrative": {
+        "tagline": "Trace zero-day transitive libraries from code repo to live cloud containers.",
+        "hook": "A zero-day hits a logging library buried 5 transitive dependencies deep\u2014which production containers are live-exposed right now?",
+        "discoveryPrompt": "Explode Transitive SBOM Graph",
+        "ahaMoment": "Recursive :DEPENDENCY_OF* traversal pinpoints one internal shared base library whose upgrade patches 48 downstream microservices at once.",
+        "businessTakeaway": "Delivers Log4j-ready code-to-cloud SBOM blast-radius answers in milliseconds.",
+        "kpiValue": "1 lib -> 48",
+        "kpiLabel": "Services Patched Together"
+      },
+      "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (cve:CVE {id: 'CVE-2026-0042'})-[:AFFECTS]->(:Library)-[:DEPENDENCY_OF*1..5]->(art:Artifact)-[:RUNNING_AS]->(ci:ComputeInstance)\nRETURN p LIMIT 30\n",
+      "sqlContrast": {
+        "joinCount": 7,
+        "estimatedSqlMs": 13200,
+        "sqlQuery": "WITH RECURSIVE sbom AS (\n  SELECT lib_id, parent_id FROM sbom_deps WHERE lib_id = 'log-core'\n  UNION ALL SELECT s.lib_id, d.parent_id FROM sbom s JOIN sbom_deps d ON s.parent_id = d.lib_id\n) SELECT * FROM sbom JOIN runtime_containers rc ON sbom.parent_id = rc.artifact_id;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "appsec_lead",
+          "label": "AppSec Lead (Full)",
+          "neo4jRole": "appsec_lead",
+          "summary": "Full cluster internal IPs, OCI digests, and maintainer groups visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO appsec_lead;"
+        },
+        {
+          "id": "external_vendor",
+          "label": "External Vendor (PBAC Pruned)",
+          "neo4jRole": "external_vendor",
+          "summary": "Production cluster IPs & digests masked via Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO external_vendor;\nDENY READ {internalIp} ON GRAPH cybersecurity NODES ComputeInstance TO external_vendor;\nDENY READ {sha256} ON GRAPH cybersecurity NODES Artifact TO external_vendor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_vendor"
+        }
+      ]
+    },
+    {
+      "id": "entity-resolution-agnostic",
+      "number": 35,
+      "title": "Entity Resolution (Spatial & Fuzzy Matching)",
+      "industry": "agnostic",
+      "subDomain": "Master Data & MDM",
+      "database": "agnostic_ent",
+      "isFlagship": true,
+      "writeMode": "seed_enriched_gds_stream",
+      "pillars": [
+        "V",
+        "E",
+        "M",
+        "G"
+      ],
+      "gdsAlgorithms": [
+        "wcc"
+      ],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "entity-resolution-retail",
+        "synthetic-identity-fraud"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/entity-resolution/",
+      "labels": [
+        "Address",
+        "Entity"
+      ],
+      "relationships": [
+        "LOCATED_AT",
+        "SIMILAR_ADDRESS"
+      ],
+      "narrative": {
+        "tagline": "Link noisy real-world addresses with geospatial + fuzzy text evidence.",
+        "hook": "Two corporate filings list slightly scrambled street lines for the exact same Aberdeen office\u2014how do you resolve duplicates transparently?",
+        "discoveryPrompt": "Inspect Fuzzy & Spatial Linkages",
+        "ahaMoment": "Combining point.distance() + Levenshtein similarity surfaces auditable :SIMILAR_ADDRESS edges grouped into clean WCC entity clusters.",
+        "businessTakeaway": "Creates explainable master-data linkage with zero black-box matching logic.",
+        "kpiValue": "98.6%",
+        "kpiLabel": "Resolution Precision"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 4.2. Similarity Score Address Nodes\n// Parallel Similarity Scoring Version\nMATCH (a:Address)\nWITH COLLECT(DISTINCT(left(a.RegAddressPostCode, 3))) AS postcodes\nCALL apoc.cypher.mapParallel2(\"\n    MATCH (a:Address), (b:Address)\n        WHERE id(a) > id(b) AND a.RegAddressPostCode STARTS WITH _ AND b.RegAddressPostCode STARTS WITH _\n        // Pass Variables\n        WITH a, b,\n        // Build similarity scores\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine1, b.RegAddressAddressLine1) AS line_1_sim,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine2, b.RegAddressAddressLine2) AS line_2_sim,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine1, b.RegAddressAddressLine2) AS a_b_line_1,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine2, b.RegAddressAddressLine1) AS b_a_line_1,\n        apoc.text.levenshteinSimilarity(a.RegAddressPostCode, b.RegAddressPostCode) AS post_sim,\n        apoc.text.levenshteinSimilarity(a.FullAddress, b.FullAddress) AS full_address_sim\n        WITH a, b, line_1_sim, line_2_sim, a_b_line_1, b_a_line_1, post_sim, full_address_sim, ((line_1_sim + line_2_sim) / 2) as add_1_2_calculation\n\n        // Selection logic //\n\n        // Limit the similarity of the full address\n        WHERE full_address_sim > 0.6\n\n        // Postcodes can not be too far apart\n            AND post_sim > 0.7\n            // Looks at addresses that have prefixes, e.g. 37 ALBYN PLACE vs COMPANY NAME 37 ALBYN PLACE\n            // This addition pushes the address into Line 2\n            AND ((line_1_sim = 1 OR a_b_line_1 = 1 OR b_a_line_1 = 1) AND post_sim > 0.85)\n            AND NOT (add_1_2_calculation > 0.6 AND full_address_sim > 0.91 AND post_sim > 0.9)\n\n        RETURN id(a) as a_id, a.FullAddress as a_FullAddress,id(b) as b_id, b.FullAddress as b_FullAddress, full_address_sim;\n    \",\n    {parallel:True, batchSize:1000, concurrency:6}, postcodes, 6) YIELD value\nRETURN value.a_id AS a_id, value.a_FullAddress AS a_full_address, value.b_id AS b_id, value.b_FullAddress AS b_full_address, value.full_address_sim AS full_address_similarity;\n",
+      "gdsQuery": "gds.wcc.stream(G)\n",
+      "sqlContrast": {
+        "joinCount": 3,
+        "estimatedSqlMs": 4700,
+        "sqlQuery": "SELECT a1.id, a2.id FROM addresses a1 CROSS JOIN addresses a2\nWHERE ST_Distance(a1.geom, a2.geom) < 50 AND levenshtein(a1.line1, a2.line1) < 4;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "data_governance_lead",
+          "label": "Data Governance Lead (Full)",
+          "neo4jRole": "data_governance_lead",
+          "summary": "Full vendor EIN tax IDs and spatial coordinates visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO data_governance_lead;"
+        },
+        {
+          "id": "procurement_viewer",
+          "label": "Procurement Viewer (EIN Masked)",
+          "neo4jRole": "procurement_viewer",
+          "summary": "Vendor EIN tax IDs masked by Neo4j RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO procurement_viewer;\nDENY READ {taxId} ON GRAPH agnostic_ent NODES Entity TO procurement_viewer;"
+        }
+      ]
+    },
+    {
+      "id": "it-service-graph",
+      "number": 36,
+      "title": "IT Service Graph",
+      "industry": "agnostic",
+      "subDomain": "Infrastructure & AIOps",
+      "database": "agnostic_ent",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "attack-path-analysis",
+        "process-monitoring-cpa"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/it-service-graph/it-service-graph/",
+      "labels": [
+        "Customer",
+        "Datacenter",
+        "Rack",
+        "Section",
+        "Server",
+        "Service",
+        "Software"
+      ],
+      "relationships": [
+        "DELIVERS",
+        "INSTALLED_ON",
+        "IN_RACK",
+        "IN_SECTION",
+        "LOCATED_IN",
+        "USED_BY"
+      ],
+      "narrative": {
+        "tagline": "Predict enterprise customer SLA impact when one datacenter rack fails.",
+        "hook": "Rack R-04 loses redundant power in Frankfurt\u2014which downstream software stacks, APIs, and Tier-1 enterprise customers go dark?",
+        "discoveryPrompt": "Simulate Rack Failure Cascade",
+        "ahaMoment": "Electric wave climbs 6 infrastructure layers (Rack -> Server -> Software -> Service -> Dependent Service -> Customer) in 2.1 ms.",
+        "businessTakeaway": "Accelerates incident root-cause triage and proactive single-point-of-failure elimination.",
+        "kpiValue": "6 layers",
+        "kpiLabel": "SLA Impact in 2.1 ms"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Identify a complete service chain of a particular software\n// Match a complete service chain\nMATCH path=(:Rack)<-[:IN_RACK]-(:Section)<-[:IN_SECTION]-(:Datacenter)<-[:LOCATED_IN]-(:Server)<-[:INSTALLED_ON]-(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;\n",
+      "sqlContrast": {
+        "joinCount": 8,
+        "estimatedSqlMs": 9600,
+        "sqlQuery": "SELECT c.name FROM racks r JOIN servers s ON ... JOIN installs i ON ...\nJOIN software sw ON ... JOIN services sv ON ... JOIN service_deps sd ON ... JOIN customers c ON ...;\n"
+      },
+      "rbacPersonas": [
+        {
+          "id": "sre_incident_cmd",
+          "label": "SRE Incident Commander (Full)",
+          "neo4jRole": "sre_incident_cmd",
+          "summary": "Full server IPs, SLA penalty rates, and customer ARR visible.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO sre_incident_cmd;"
+        },
+        {
+          "id": "dc_technician",
+          "label": "DC Technician (ARR Masked)",
+          "neo4jRole": "dc_technician",
+          "summary": "Customer ARR and financial SLA penalties masked via RBAC.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO dc_technician;\nDENY READ {arrUsdM} ON GRAPH agnostic_ent NODES Customer TO dc_technician;\nDENY READ {penaltyPerMinUsd} ON GRAPH agnostic_ent NODES Service TO dc_technician;"
+        }
+      ]
+    },
+    {
+      "id": "effective-access-analysis",
+      "number": 37,
+      "title": "IAM \u2014 Effective Access Analysis",
+      "industry": "agnostic",
+      "subDomain": "Identity & Access Management",
+      "database": "agnostic_ent",
+      "isFlagship": true,
+      "writeMode": "read_only",
+      "pillars": [
+        "V",
+        "E",
+        "S",
+        "M"
+      ],
+      "gdsAlgorithms": [],
+      "sharedModels": [],
+      "relatedUseCases": [
+        "attack-path-analysis",
+        "vulnerability-prioritization",
+        "ubo-company-ownership"
+      ],
+      "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/iam/access-and-authorization/effective-access-analysis/",
+      "labels": [
+        "Entitlement",
+        "Group",
+        "Identity",
+        "Resource",
+        "Role"
+      ],
+      "relationships": [
+        "APPLIES_TO",
+        "GRANTS_ROLE",
+        "HAS_ROLE",
+        "INCLUDES",
+        "MEMBER_OF",
+        "NESTED_IN"
+      ],
+      "rbacPersonas": [
+        {
+          "id": "admin",
+          "label": "IAM Security Auditor (Full)",
+          "neo4jRole": "iam_auditor",
+          "summary": "Full visibility into all nested contractor groups, shadow-admin paths, and confidential M&A folders.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO iam_auditor;"
+        },
+        {
+          "id": "contractor_mgr",
+          "label": "External Auditor (Confidential Pruned)",
+          "neo4jRole": "contractor_restricted",
+          "summary": "Neo4j Sub-Graph PBAC (`WHERE n.classification = 'public'`) completely hides Restricted M&A resources and redacts identity clearanceLevel.",
+          "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent NODES Identity, Group, Role, Entitlement TO contractor_restricted;\nGRANT MATCH {*} ON GRAPH agnostic_ent FOR (r:Resource) WHERE r.classification = 'public' TO contractor_restricted;\nDENY READ {clearanceLevel, employeeEmail} ON GRAPH agnostic_ent NODES Identity TO contractor_restricted;\n"
+        }
+      ],
+      "narrative": {
+        "tagline": "Answer \"who can access what, and why?\" with 1-click path explainability.",
+        "hook": "External contractor Bob shouldn't touch Confidential Vendor Contracts\u2014yet 4 nested AD groups silently inherit an Edit entitlement. Why does Bob have access?",
+        "discoveryPrompt": "Explain Effective Access Path",
+        "ahaMoment": "SHORTEST 1 traces Bob -> Contractors -> EU-Procurement -> LegacyAdmins -> Edit -> VendorContracts in 1.9 ms, while switching to External Auditor proves live Neo4j sub-graph PBAC pruning!",
+        "businessTakeaway": "Turns opaque IAM group sprawl into instant, audit-ready zero-trust explainability and shadow-admin elimination.",
+        "kpiValue": "1.9 ms",
+        "kpiLabel": "5-Hop Access Proof"
+      },
+      "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Shortest explanation path\nMATCH path = SHORTEST 1 (i:Identity {id:\"bob\"})-->{1,}(e:Entitlement {action:\"edit\"})-[:APPLIES_TO]->(r:Resource {id:\"doc-vendor-contracts\"})\nRETURN path\n",
+      "sqlContrast": {
+        "joinCount": 7,
+        "estimatedSqlMs": 11200,
+        "sqlQuery": "WITH RECURSIVE group_inherit AS (\n  SELECT user_id, group_id FROM group_members WHERE user_id = 'bob'\n  UNION ALL SELECT gi.user_id, gm.parent_group_id FROM group_inherit gi JOIN group_hierarchy gm ON gi.group_id = gm.child_group_id\n) SELECT * FROM group_inherit JOIN group_roles gr ON ... JOIN role_entitlements re ON ...\n  JOIN resources res ON re.resource_id = res.id WHERE res.id = 'doc-vendor-contracts';\n"
+      }
+    }
+  ],
+  "atlas": {
+    "nodes": [
+      {
+        "id": "hub_neo4j",
+        "kind": "core",
+        "title": "Neo4j",
+        "subtitle": "37 Industry Use Cases \u00b7 9 DBs",
+        "x": 0.0,
+        "y": 0.0,
+        "color": "#5dd8ff",
+        "radius": 28
+      },
+      {
+        "id": "ind_finserv",
+        "kind": "industry",
+        "industryId": "finserv",
+        "title": "Financial Services",
+        "subtitle": "FinServ (14)",
+        "x": -168.9,
+        "y": -77.5,
+        "color": "#ffd36b",
+        "radius": 18
+      },
+      {
+        "id": "mutual-fund-dependency",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Mutual Fund Dependency Analytics",
+        "subtitle": "Uncover hidden fund-of-funds concentration across nested holdings.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "finserv_corp",
+        "writeMode": "read_only",
+        "x": -384.3,
+        "y": 0.4,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "regulatory-dependency-mapping",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Regulatory Dependency Mapping",
+        "subtitle": "Trace cascading compliance impact when one banking rule changes.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M",
+          "G"
+        ],
+        "database": "finserv_corp",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -448.8,
+        "y": -26.9,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "account-takeover-fraud",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Account Takeover Fraud (ATO)",
+        "subtitle": "Catch credential-stuffing hijacks in the exact 4-minute event chain.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "read_only",
+        "x": -379.4,
+        "y": -46.2,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "automated-facial-recognition",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Automated Facial Recognition",
+        "subtitle": "Combine biometric vector similarity with identity-graph context.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "read_only",
+        "x": -437.2,
+        "y": -81.0,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "deposit-analysis",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Deposit Analysis",
+        "subtitle": "Spot coordinated deposit flight and liquidity hubs before outflows spike.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "M",
+          "G"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -364.6,
+        "y": -91.6,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "entity-resolution-retail",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Entity Resolution (Retail Banking)",
+        "subtitle": "Unify fragmented KYC silos into one auditable golden customer view.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M",
+          "G"
+        ],
+        "database": "agnostic_ent",
+        "writeMode": "read_only",
+        "x": -414.2,
+        "y": -133.0,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "synthetic-identity-fraud",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Synthetic Identity Fraud",
+        "subtitle": "Bust out synthetic identity factories sharing recycled PII fragments.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M",
+          "G"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -340.3,
+        "y": -134.6,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "transaction-ring",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Transaction Fraud Ring",
+        "subtitle": "Expose chronological circular money-laundering rings with Quantified Path Patterns.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "read_only",
+        "x": -380.5,
+        "y": -181.5,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "transaction-monitoring",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Transaction Monitoring (High-Risk Jurisdictions)",
+        "subtitle": "Catch indirect third-party routing to sanctioned jurisdictions.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "read_only",
+        "x": -307.2,
+        "y": -174.2,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "ieee-cis-fraud-graphs",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Transaction Fraud Detection (IEEE-CIS)",
+        "subtitle": "Supercharge fraud ML classifiers with serverless FastRP graph embeddings.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M",
+          "G"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -336.8,
+        "y": -225.3,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "customer-churn",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Customer Churn Prediction",
+        "subtitle": "Predict attrition from structural relationship decay before balances hit zero.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "G"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -266.0,
+        "y": -209.2,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "ubo-company-ownership",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Ultimate Beneficial Owner (UBO) & Company Ownership",
+        "subtitle": "Unmask hidden controllers behind 6 layers of offshore shell companies.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M"
+        ],
+        "database": "finserv_corp",
+        "writeMode": "read_only",
+        "x": -284.4,
+        "y": -263.2,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "mule-account-mitigation",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Mule Account Mitigation",
+        "subtitle": "Pinpoint pass-through money mules using Betweenness Centrality shifts.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M",
+          "G"
+        ],
+        "database": "finserv_tx",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -217.9,
+        "y": -238.7,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "portfolio-diversification",
+        "kind": "use_case",
+        "industryId": "finserv",
+        "title": "Portfolio Diversification with Link Prediction",
+        "subtitle": "Expose the illusion of diversification before market contagion hits.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "G"
+        ],
+        "database": "finserv_corp",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -224.5,
+        "y": -294.2,
+        "color": "#ffd36b",
+        "radius": 13
+      },
+      {
+        "id": "ind_cybersecurity",
+        "kind": "industry",
+        "industryId": "cybersecurity",
+        "title": "Cybersecurity",
+        "subtitle": "Cyber (3)",
+        "x": 168.9,
+        "y": -77.5,
+        "color": "#ff4d5e",
+        "radius": 18
+      },
+      {
+        "id": "vulnerability-prioritization",
+        "kind": "use_case",
+        "industryId": "cybersecurity",
+        "title": "Vulnerability Prioritization & Exposure Management (VPEM)",
+        "subtitle": "Crush CVSS alert fatigue by isolating internet-reachable crown-jewel CVEs.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M"
+        ],
+        "database": "cybersecurity",
+        "writeMode": "read_only",
+        "x": 234.8,
+        "y": -229.4,
+        "color": "#ff4d5e",
+        "radius": 13
+      },
+      {
+        "id": "attack-path-analysis",
+        "kind": "use_case",
+        "industryId": "cybersecurity",
+        "title": "Attack Path Analysis (APA)",
+        "subtitle": "Think in paths to sever lateral movement at a single choke point.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M",
+          "G"
+        ],
+        "database": "cybersecurity",
+        "writeMode": "what_if_parameterized",
+        "x": 389.9,
+        "y": -169.7,
+        "color": "#ff4d5e",
+        "radius": 13
+      },
+      {
+        "id": "software-supply-chain-security",
+        "kind": "use_case",
+        "industryId": "cybersecurity",
+        "title": "Software Supply Chain Security (SBOM Graphs)",
+        "subtitle": "Trace zero-day transitive libraries from code repo to live cloud containers.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M"
+        ],
+        "database": "cybersecurity",
+        "writeMode": "read_only",
+        "x": 380.9,
+        "y": -38.6,
+        "color": "#ff4d5e",
+        "radius": 13
+      },
+      {
+        "id": "ind_life-sciences",
+        "kind": "industry",
+        "industryId": "life-sciences",
+        "title": "Life Sciences & Healthcare",
+        "subtitle": "Life Sci (11)",
+        "x": 168.9,
+        "y": 77.5,
+        "color": "#4fe39a",
+        "radius": 18
+      },
+      {
+        "id": "pipeline-intelligence",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Pipeline Intelligence",
+        "subtitle": "Spot competitor clinical-trial crowding and therapeutic white space.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "lifesci_rd",
+        "writeMode": "read_only",
+        "x": 384.3,
+        "y": -0.4,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "publication-intelligence",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Publication Intelligence",
+        "subtitle": "Detect emerging research breakthroughs years before clinical trials start.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M",
+          "G"
+        ],
+        "database": "lifesci_rd",
+        "writeMode": "read_only",
+        "x": 447.8,
+        "y": 35.1,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "patent-intelligence",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Patent Intelligence",
+        "subtitle": "Navigate recursive patent claim trees and freedom-to-operate citations.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "lifesci_rd",
+        "writeMode": "read_only",
+        "x": 376.0,
+        "y": 60.0,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "drug-safety",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Drug Safety (FAERS)",
+        "subtitle": "Surface polypharmacy adverse-event signals across FDA FAERS reports.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "lifesci_cq",
+        "writeMode": "read_only",
+        "x": 428.2,
+        "y": 104.7,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "patient-journey",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Patient Journey",
+        "subtitle": "Optimize longitudinal care pathways with HIPAA-enforced graph security.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M",
+          "G"
+        ],
+        "database": "lifesci_cq",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": 351.1,
+        "y": 117.8,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "single-omics",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Single-omics Data Integration",
+        "subtitle": "Connect RNA-seq differential genes directly into protein interaction networks.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "lifesci_rd",
+        "writeMode": "read_only",
+        "x": 389.9,
+        "y": 169.7,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "multi-omics",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Multi-omics Data Integration",
+        "subtitle": "Triangulate genomics, proteomics, and pathways for target validation.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "lifesci_rd",
+        "writeMode": "read_only",
+        "x": 310.8,
+        "y": 170.4,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "chemicals-of-concern",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Finding Chemicals of Concern",
+        "subtitle": "Find every SKU containing a newly banned PFAS substance under any alias.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "lifesci_cq",
+        "writeMode": "read_only",
+        "x": 334.4,
+        "y": 227.3,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "deviation-root-cause",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Deviation Root Cause & CAPA",
+        "subtitle": "Prove whether a CAPA actually stopped recurring plant deviations.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "lifesci_cq",
+        "writeMode": "read_only",
+        "x": 256.9,
+        "y": 215.5,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "recall-traceability",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "Recall Scoping & Traceability",
+        "subtitle": "Scope a product recall to the exact contaminated batches\u2014no more, no less.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "lifesci_cq",
+        "writeMode": "read_only",
+        "x": 264.2,
+        "y": 274.9,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "unified-quality-graph",
+        "kind": "use_case",
+        "industryId": "life-sciences",
+        "title": "The Unified Quality Graph",
+        "subtitle": "One unified GMP graph from customer complaint to supplier raw material.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M"
+        ],
+        "database": "lifesci_cq",
+        "writeMode": "read_only",
+        "x": 191.7,
+        "y": 251.2,
+        "color": "#4fe39a",
+        "radius": 13
+      },
+      {
+        "id": "ind_manufacturing",
+        "kind": "industry",
+        "industryId": "manufacturing",
+        "title": "Manufacturing",
+        "subtitle": "Mfg (4)",
+        "x": 0.0,
+        "y": 155.0,
+        "color": "#ffa24d",
+        "radius": 18
+      },
+      {
+        "id": "ev-route-planning",
+        "kind": "use_case",
+        "industryId": "manufacturing",
+        "title": "Electric Vehicle (EV) Route Planning",
+        "subtitle": "Optimize range-constrained EV charging routes with Quantified Path Patterns.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "manufacturing",
+        "writeMode": "read_only",
+        "x": 146.1,
+        "y": 268.0,
+        "color": "#ffa24d",
+        "radius": 13
+      },
+      {
+        "id": "configurable-bom",
+        "kind": "use_case",
+        "industryId": "manufacturing",
+        "title": "Configurable Bill of Materials (CBOM / 150% BOM)",
+        "subtitle": "Resolve valid, ambiguous, or conflicting 150% BOM product variants live.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "manufacturing",
+        "writeMode": "acid_rollback_tx",
+        "x": 58.4,
+        "y": 336.6,
+        "color": "#ffa24d",
+        "radius": 13
+      },
+      {
+        "id": "engineering-traceability",
+        "kind": "use_case",
+        "industryId": "manufacturing",
+        "title": "Engineering Traceability",
+        "subtitle": "Audit end-to-end 5G router traceability from customer request to test pass.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "manufacturing",
+        "writeMode": "read_only",
+        "x": -49.8,
+        "y": 287.4,
+        "color": "#ffa24d",
+        "radius": 13
+      },
+      {
+        "id": "process-monitoring-cpa",
+        "kind": "use_case",
+        "industryId": "manufacturing",
+        "title": "Process Monitoring & Critical Path Analysis (CPA)",
+        "subtitle": "Pinpoint shop-floor bottlenecks live with serverless DAG Longest Path.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M",
+          "G"
+        ],
+        "database": "manufacturing",
+        "writeMode": "what_if_parameterized",
+        "x": -171.2,
+        "y": 314.0,
+        "color": "#ffa24d",
+        "radius": 13
+      },
+      {
+        "id": "ind_insurance",
+        "kind": "industry",
+        "industryId": "insurance",
+        "title": "Insurance",
+        "subtitle": "Insurance (2)",
+        "x": -168.9,
+        "y": 77.5,
+        "color": "#b9a6ff",
+        "radius": 18
+      },
+      {
+        "id": "claims-fraud",
+        "kind": "use_case",
+        "industryId": "insurance",
+        "title": "Insurance Claims Fraud",
+        "subtitle": "Uncover staged-accident rings hiding behind legitimate-looking claims.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M",
+          "G"
+        ],
+        "database": "insurance",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -234.8,
+        "y": 229.4,
+        "color": "#b9a6ff",
+        "radius": 13
+      },
+      {
+        "id": "quote-fraud",
+        "kind": "use_case",
+        "industryId": "insurance",
+        "title": "Insurance Quote Fraud",
+        "subtitle": "Catch real-time quote farming via ACID rollback scoring.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "insurance",
+        "writeMode": "acid_rollback_tx",
+        "x": -446.2,
+        "y": 45.2,
+        "color": "#b9a6ff",
+        "radius": 13
+      },
+      {
+        "id": "ind_agnostic",
+        "kind": "industry",
+        "industryId": "agnostic",
+        "title": "Industry-Agnostic",
+        "subtitle": "Agnostic (3)",
+        "x": -0.0,
+        "y": -155.0,
+        "color": "#8fd8ff",
+        "radius": 18
+      },
+      {
+        "id": "entity-resolution-agnostic",
+        "kind": "use_case",
+        "industryId": "agnostic",
+        "title": "Entity Resolution (Spatial & Fuzzy Matching)",
+        "subtitle": "Link noisy real-world addresses with geospatial + fuzzy text evidence.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M",
+          "G"
+        ],
+        "database": "agnostic_ent",
+        "writeMode": "seed_enriched_gds_stream",
+        "x": -146.1,
+        "y": -268.0,
+        "color": "#8fd8ff",
+        "radius": 13
+      },
+      {
+        "id": "it-service-graph",
+        "kind": "use_case",
+        "industryId": "agnostic",
+        "title": "IT Service Graph",
+        "subtitle": "Predict enterprise customer SLA impact when one datacenter rack fails.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "M"
+        ],
+        "database": "agnostic_ent",
+        "writeMode": "read_only",
+        "x": -0.0,
+        "y": -339.5,
+        "color": "#8fd8ff",
+        "radius": 13
+      },
+      {
+        "id": "effective-access-analysis",
+        "kind": "use_case",
+        "industryId": "agnostic",
+        "title": "IAM \u2014 Effective Access Analysis",
+        "subtitle": "Answer \"who can access what, and why?\" with 1-click path explainability.",
+        "isFlagship": true,
+        "pillars": [
+          "V",
+          "E",
+          "S",
+          "M"
+        ],
+        "database": "agnostic_ent",
+        "writeMode": "read_only",
+        "x": 146.1,
+        "y": -268.0,
+        "color": "#8fd8ff",
+        "radius": 13
+      }
+    ],
+    "edges": [
+      {
+        "source": "hub_neo4j",
+        "target": "ind_finserv",
+        "kind": "core-industry",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "mutual-fund-dependency",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "regulatory-dependency-mapping",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "account-takeover-fraud",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "automated-facial-recognition",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "deposit-analysis",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "entity-resolution-retail",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "synthetic-identity-fraud",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "transaction-ring",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "transaction-monitoring",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "ieee-cis-fraud-graphs",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "customer-churn",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "ubo-company-ownership",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "mule-account-mitigation",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "ind_finserv",
+        "target": "portfolio-diversification",
+        "kind": "industry-usecase",
+        "color": "#ffd36b"
+      },
+      {
+        "source": "hub_neo4j",
+        "target": "ind_cybersecurity",
+        "kind": "core-industry",
+        "color": "#ff4d5e"
+      },
+      {
+        "source": "ind_cybersecurity",
+        "target": "vulnerability-prioritization",
+        "kind": "industry-usecase",
+        "color": "#ff4d5e"
+      },
+      {
+        "source": "ind_cybersecurity",
+        "target": "attack-path-analysis",
+        "kind": "industry-usecase",
+        "color": "#ff4d5e"
+      },
+      {
+        "source": "ind_cybersecurity",
+        "target": "software-supply-chain-security",
+        "kind": "industry-usecase",
+        "color": "#ff4d5e"
+      },
+      {
+        "source": "hub_neo4j",
+        "target": "ind_life-sciences",
+        "kind": "core-industry",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "pipeline-intelligence",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "publication-intelligence",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "patent-intelligence",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "drug-safety",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "patient-journey",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "single-omics",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "multi-omics",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "chemicals-of-concern",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "deviation-root-cause",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "recall-traceability",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "ind_life-sciences",
+        "target": "unified-quality-graph",
+        "kind": "industry-usecase",
+        "color": "#4fe39a"
+      },
+      {
+        "source": "hub_neo4j",
+        "target": "ind_manufacturing",
+        "kind": "core-industry",
+        "color": "#ffa24d"
+      },
+      {
+        "source": "ind_manufacturing",
+        "target": "ev-route-planning",
+        "kind": "industry-usecase",
+        "color": "#ffa24d"
+      },
+      {
+        "source": "ind_manufacturing",
+        "target": "configurable-bom",
+        "kind": "industry-usecase",
+        "color": "#ffa24d"
+      },
+      {
+        "source": "ind_manufacturing",
+        "target": "engineering-traceability",
+        "kind": "industry-usecase",
+        "color": "#ffa24d"
+      },
+      {
+        "source": "ind_manufacturing",
+        "target": "process-monitoring-cpa",
+        "kind": "industry-usecase",
+        "color": "#ffa24d"
+      },
+      {
+        "source": "hub_neo4j",
+        "target": "ind_insurance",
+        "kind": "core-industry",
+        "color": "#b9a6ff"
+      },
+      {
+        "source": "ind_insurance",
+        "target": "claims-fraud",
+        "kind": "industry-usecase",
+        "color": "#b9a6ff"
+      },
+      {
+        "source": "ind_insurance",
+        "target": "quote-fraud",
+        "kind": "industry-usecase",
+        "color": "#b9a6ff"
+      },
+      {
+        "source": "hub_neo4j",
+        "target": "ind_agnostic",
+        "kind": "core-industry",
+        "color": "#8fd8ff"
+      },
+      {
+        "source": "ind_agnostic",
+        "target": "entity-resolution-agnostic",
+        "kind": "industry-usecase",
+        "color": "#8fd8ff"
+      },
+      {
+        "source": "ind_agnostic",
+        "target": "it-service-graph",
+        "kind": "industry-usecase",
+        "color": "#8fd8ff"
+      },
+      {
+        "source": "ind_agnostic",
+        "target": "effective-access-analysis",
+        "kind": "industry-usecase",
+        "color": "#8fd8ff"
+      },
+      {
+        "source": "account-takeover-fraud",
+        "target": "claims-fraud",
+        "kind": "cross-pattern",
+        "label": "Shared Fraud Ring Pattern"
+      },
+      {
+        "source": "ubo-company-ownership",
+        "target": "attack-path-analysis",
+        "kind": "cross-pattern",
+        "label": "Multi-Hop Transitive Risk"
+      },
+      {
+        "source": "attack-path-analysis",
+        "target": "effective-access-analysis",
+        "kind": "cross-pattern",
+        "label": "IAM & Privilege Graph"
+      },
+      {
+        "source": "unified-quality-graph",
+        "target": "process-monitoring-cpa",
+        "kind": "cross-pattern",
+        "label": "Supply Chain & BOM Genealogy"
+      },
+      {
+        "source": "patient-journey",
+        "target": "unified-quality-graph",
+        "kind": "cross-pattern",
+        "label": "Regulated Life Sciences"
+      },
+      {
+        "source": "account-takeover-fraud",
+        "target": "ubo-company-ownership",
+        "kind": "cross-pattern",
+        "label": "FinServ AML / KYC"
+      }
+    ]
+  }
+}

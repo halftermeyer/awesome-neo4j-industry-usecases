@@ -1,0 +1,536 @@
+{
+  "useCase": {
+    "id": "ev-route-planning",
+    "number": 28,
+    "title": "Electric Vehicle (EV) Route Planning",
+    "industry": "manufacturing",
+    "subDomain": "Supply Chain Management",
+    "database": "manufacturing",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "process-monitoring-cpa",
+      "configurable-bom"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/supply-chain-management/ev-route-planning/",
+    "labels": [
+      "Car",
+      "ChargingStation",
+      "City",
+      "Geo"
+    ],
+    "relationships": [
+      "CHARGE",
+      "ROAD"
+    ],
+    "narrative": {
+      "tagline": "Optimize range-constrained EV charging routes with Quantified Path Patterns.",
+      "hook": "How does a 320 km range EV travel from Le Havre to Nice minimizing total drive + fast-charge time?",
+      "discoveryPrompt": "Solve Range-Constrained QPP Route",
+      "ahaMoment": "Cypher Quantified Path Patterns enforce battery-range constraints at every hop and illuminate optimal fast-charger hops across France.",
+      "businessTakeaway": "Enables real-time fleet routing and charging-network gap optimization directly in Cypher.",
+      "kpiValue": "2 stops",
+      "kpiLabel": "Optimal Fast-Charge Path"
+    },
+    "cypherQuery": "MATCH p = SHORTEST 1 (start:City {name: 'Le Havre'})\n          ((a:City)-[r:ROAD WHERE r.distance <= 320]->(b:City))+\n          (end:City {name: 'Nice'})\nRETURN p\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 11800,
+      "sqlQuery": "WITH RECURSIVE routes AS (\n  SELECT src, dst, dist, dist AS leg FROM roads WHERE src = 'Le Havre' AND dist <= 320\n  UNION ALL SELECT r.src, rd.dst, r.dist + rd.dist, rd.dist FROM routes r JOIN roads rd ON r.dst = rd.src WHERE rd.dist <= 320\n) SELECT * FROM routes WHERE dst = 'Nice' ORDER BY dist LIMIT 1;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "fleet_dispatcher",
+        "label": "Fleet Dispatcher (Full)",
+        "neo4jRole": "fleet_dispatcher",
+        "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO fleet_dispatcher;"
+      },
+      {
+        "id": "driver_app",
+        "label": "Driver App (VIN Redacted)",
+        "neo4jRole": "driver_app",
+        "summary": "Vehicle VIN redacted for consumer navigation view via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO driver_app;\nDENY READ {vin} ON GRAPH manufacturing NODES Car TO driver_app;"
+      }
+    ]
+  },
+  "rootId": "ev_car1",
+  "nodes": [
+    {
+      "id": "ev_car1",
+      "label": "Car",
+      "title": "Porsche Taycan 4S (93 kWh)",
+      "role": "root",
+      "risk": 0.45,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "socPct": 88,
+        "rangeKm": 410,
+        "vin": "WP0ZZZ99ZTS00142"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Resource"
+      ]
+    },
+    {
+      "id": "ev_c1",
+      "label": "City",
+      "title": "Munich (Origin)",
+      "role": "entity",
+      "risk": 0.38,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lat": 48.135,
+        "lon": 11.582,
+        "elevationM": 519
+      },
+      "hop": 1,
+      "x": 639.4,
+      "y": 237.3,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_c2",
+      "label": "City",
+      "title": "Nuremberg (Corridor)",
+      "role": "entity",
+      "risk": 0.44,
+      "community": 0,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "lat": 49.452,
+        "lon": 11.077,
+        "elevationM": 309
+      },
+      "hop": 2,
+      "x": 748.5,
+      "y": 242.4,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_c3",
+      "label": "City",
+      "title": "Frankfurt (Midpoint)",
+      "role": "alert",
+      "risk": 0.78,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lat": 50.111,
+        "lon": 8.682,
+        "elevationM": 112
+      },
+      "hop": 3,
+      "x": 856.6,
+      "y": 285.0,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_c4",
+      "label": "City",
+      "title": "Cologne (Hub)",
+      "role": "entity",
+      "risk": 0.62,
+      "community": 1,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "lat": 50.938,
+        "lon": 6.96,
+        "elevationM": 53
+      },
+      "hop": 4,
+      "x": 927.7,
+      "y": 363.3,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_c5",
+      "label": "City",
+      "title": "Amsterdam (Destination)",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 1,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lat": 52.368,
+        "lon": 4.904,
+        "elevationM": 2
+      },
+      "hop": 5,
+      "x": 929.7,
+      "y": 464.9,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_cs1",
+      "label": "ChargingStation",
+      "title": "IONITY Hilpoltstein 350kW",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "powerKw": 350,
+        "freeStalls": 6,
+        "chargeMin": 16
+      },
+      "hop": 2,
+      "x": 606.7,
+      "y": 468.2,
+      "extraLabels": [
+        "Resource"
+      ]
+    },
+    {
+      "id": "ev_cs2",
+      "label": "ChargingStation",
+      "title": "Fastned Siegburg 300kW",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "powerKw": 300,
+        "freeStalls": 4,
+        "chargeMin": 18
+      },
+      "hop": 4,
+      "x": 363.9,
+      "y": 494.4,
+      "extraLabels": [
+        "Resource"
+      ]
+    },
+    {
+      "id": "ev_cs3",
+      "label": "ChargingStation",
+      "title": "Slow AC Depot 50kW (Congested)",
+      "role": "entity",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "powerKw": 50,
+        "freeStalls": 0,
+        "chargeMin": 72
+      },
+      "hop": 3,
+      "x": 294.2,
+      "y": 389.3,
+      "extraLabels": [
+        "Resource"
+      ]
+    },
+    {
+      "id": "ev_g1",
+      "label": "Geo",
+      "title": "A9 Autobahn Corridor",
+      "role": "entity",
+      "risk": 0.35,
+      "community": 0,
+      "centrality": 0.64,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "avgSpeedKmh": 128,
+        "gradePct": 1.2
+      },
+      "hop": 2,
+      "x": 319.5,
+      "y": 294.5,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_g2",
+      "label": "Geo",
+      "title": "A3 Rhine-Main Corridor",
+      "role": "entity",
+      "risk": 0.38,
+      "community": 1,
+      "centrality": 0.66,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "avgSpeedKmh": 122,
+        "gradePct": 0.4
+      },
+      "hop": 4,
+      "x": 411.1,
+      "y": 144.4,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    },
+    {
+      "id": "ev_g3",
+      "label": "Geo",
+      "title": "A2 Randstad Approach",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 1,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "avgSpeedKmh": 105,
+        "gradePct": 0.0
+      },
+      "hop": 6,
+      "x": 843.5,
+      "y": 568.5,
+      "extraLabels": [
+        "WorkflowStep"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ev1",
+      "source": "ev_car1",
+      "target": "ev_c1",
+      "type": "ROAD",
+      "properties": {
+        "km": 0,
+        "socAfterPct": 88
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ev2",
+      "source": "ev_c1",
+      "target": "ev_cs1",
+      "type": "ROAD",
+      "properties": {
+        "km": 142,
+        "kwhUsed": 31.2
+      },
+      "onCriticalPath": true,
+      "weight": 142
+    },
+    {
+      "id": "ev3",
+      "source": "ev_cs1",
+      "target": "ev_c3",
+      "type": "CHARGE",
+      "properties": {
+        "chargeMin": 16,
+        "socAfterPct": 85
+      },
+      "onCriticalPath": true,
+      "weight": 16
+    },
+    {
+      "id": "ev4",
+      "source": "ev_c3",
+      "target": "ev_cs2",
+      "type": "ROAD",
+      "properties": {
+        "km": 168,
+        "kwhUsed": 36.8
+      },
+      "onCriticalPath": true,
+      "weight": 168
+    },
+    {
+      "id": "ev5",
+      "source": "ev_cs2",
+      "target": "ev_c5",
+      "type": "CHARGE",
+      "properties": {
+        "chargeMin": 18,
+        "socAfterPct": 82
+      },
+      "onCriticalPath": true,
+      "weight": 18
+    },
+    {
+      "id": "ev6",
+      "source": "ev_c1",
+      "target": "ev_c2",
+      "type": "ROAD",
+      "properties": {
+        "km": 170,
+        "kwhUsed": 37.0
+      },
+      "onCriticalPath": false,
+      "weight": 170
+    },
+    {
+      "id": "ev7",
+      "source": "ev_c2",
+      "target": "ev_cs3",
+      "type": "ROAD",
+      "properties": {
+        "km": 95,
+        "kwhUsed": 21.0
+      },
+      "onCriticalPath": false,
+      "weight": 95
+    },
+    {
+      "id": "ev8",
+      "source": "ev_cs3",
+      "target": "ev_c3",
+      "type": "CHARGE",
+      "properties": {
+        "chargeMin": 72,
+        "socAfterPct": 80
+      },
+      "onCriticalPath": false,
+      "weight": 72
+    },
+    {
+      "id": "ev9",
+      "source": "ev_c3",
+      "target": "ev_c4",
+      "type": "ROAD",
+      "properties": {
+        "km": 190,
+        "kwhUsed": 41.5
+      },
+      "onCriticalPath": false,
+      "weight": 190
+    },
+    {
+      "id": "ev10",
+      "source": "ev_c4",
+      "target": "ev_c5",
+      "type": "ROAD",
+      "properties": {
+        "km": 263,
+        "kwhUsed": 58.0
+      },
+      "onCriticalPath": false,
+      "weight": 263
+    },
+    {
+      "id": "ev11",
+      "source": "ev_c1",
+      "target": "ev_g1",
+      "type": "ROAD",
+      "properties": {
+        "km": 85
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ev12",
+      "source": "ev_c3",
+      "target": "ev_g2",
+      "type": "ROAD",
+      "properties": {
+        "km": 60
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ev13",
+      "source": "ev_c5",
+      "target": "ev_g3",
+      "type": "ROAD",
+      "properties": {
+        "km": 40
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "ev_car1",
+    "ev_c1",
+    "ev_cs1",
+    "ev_c3",
+    "ev_cs2",
+    "ev_c5"
+  ],
+  "explainabilitySummary": "Battery-constrained shortest-path traversal over Autobahn segments + 350kW fast-chargers routes Munich -> Amsterdam (830 km) in exactly 2 ultra-fast stops (34 min total charge).",
+  "telemetry": {
+    "dbHits": 92,
+    "rows": 12,
+    "elapsedMs": 2.4,
+    "sqlJoins": 6,
+    "sqlMs": 2480,
+    "sqlDbHits": 690000
+  },
+  "personas": {
+    "fleet_dispatcher": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible."
+    },
+    "driver_app": {
+      "redactedProperties": {
+        "Car": [
+          "vin"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Vehicle VIN redacted for consumer navigation view via RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Simulate IONITY Hilpoltstein Outage -> Reroute via Nuremberg",
+    "description": "Compute live fallback fast-charge itinerary when Stop #1 goes offline (0 DB writes).",
+    "affectedNodeIds": [
+      "ev_cs1",
+      "ev_c2",
+      "ev_cs3",
+      "ev_c3"
+    ],
+    "metricDelta": "+56 min delay avoided by dynamic 300kW reroute"
+  },
+  "gds": {
+    "algorithm": "Dijkstra Shortest Path + Battery Constraint (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "2-stop 350kW/300kW route saves 56 minutes vs 50kW Nuremberg corridor",
+      "Minimum arrival SoC stays safely above 18% safety floor on every leg"
+    ]
+  }
+}

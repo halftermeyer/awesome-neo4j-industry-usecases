@@ -1,0 +1,598 @@
+{
+  "useCase": {
+    "id": "pipeline-intelligence",
+    "number": 17,
+    "title": "Pipeline Intelligence",
+    "industry": "life-sciences",
+    "subDomain": "Competitive Intelligence",
+    "database": "lifesci_rd",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "publication-intelligence",
+      "patent-intelligence",
+      "multi-omics"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/pipeline-intelligence/",
+    "labels": [
+      "ClinicalTrial",
+      "Company",
+      "Disease",
+      "Drug",
+      "Gene",
+      "Phase",
+      "Protein"
+    ],
+    "relationships": [
+      "ASSOCIATED_WITH",
+      "CODES_FOR",
+      "HAS_PHASE",
+      "INVESTIGATED_IN",
+      "IN_PIPELINE",
+      "TARGETS",
+      "TREATS"
+    ],
+    "narrative": {
+      "tagline": "Spot competitor clinical-trial crowding and therapeutic white space.",
+      "hook": "Which rival biopharma pipelines target the same kinase protein in Phase III\u2014and where are uncontested repurposing opportunities?",
+      "discoveryPrompt": "Map Competitor Target Landscape",
+      "ahaMoment": "Multi-hop traversal connects Company -> Drug -> Protein <- Gene -> Disease to expose crowded vs. white-space clinical targets in seconds.",
+      "businessTakeaway": "Guides billion-dollar R&D portfolio allocation with connected competitive foresight.",
+      "kpiValue": "4 trials",
+      "kpiLabel": "Shared Target Overlap"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Disease Pipeline Intensity Analysis\nWITH \"Alzheimer's Disease\" AS targetDisease\nMATCH \n  (:Disease {name: targetDisease})<-[:TREATS]-(drug:Drug),\n  (drug)<-[:IN_PIPELINE]-(company:Company),\n  (drug)-[:INVESTIGATED_IN]->(:ClinicalTrial)-[:HAS_PHASE]->(phase:Phase)\nWITH \n  company, \n  count(DISTINCT drug) AS PipelineAssets,\n  collect(DISTINCT phase.name) AS Phases,\n  max(phase.number) AS HighestPhase\nMATCH (phase:Phase {number: HighestPhase})\nRETURN \n  company.name AS Company,\n  PipelineAssets,\n  Phases AS DevelopmentPhases,\n  phase.name AS MostAdvancedPhase\nORDER BY HighestPhase DESC, PipelineAssets DESC;\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 4300,
+      "sqlQuery": "SELECT co.name, d.name, dis.name FROM companies co\nJOIN drugs d ON d.company_id = co.id JOIN drug_targets dt ON dt.drug_id = d.id\nJOIN proteins pr ON pr.id = dt.protein_id JOIN genes g ON g.protein_id = pr.id\nJOIN gene_disease gd ON gd.gene_id = g.id JOIN diseases dis ON dis.id = gd.disease_id;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "bd_strategy_vp",
+        "label": "BD Strategy VP (Full)",
+        "neo4jRole": "bd_strategy_vp",
+        "summary": "Full M&A deal budgets and rival Phase III target overlap visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bd_strategy_vp;"
+      },
+      {
+        "id": "external_partner",
+        "label": "External Partner (PBAC Pruned)",
+        "neo4jRole": "external_partner",
+        "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_partner;\nDENY READ {dealBudgetUsdM} ON GRAPH lifesci_rd NODES Company TO external_partner;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role external_partner"
+      }
+    ]
+  },
+  "rootId": "pi_co1",
+  "nodes": [
+    {
+      "id": "pi_co1",
+      "label": "Company",
+      "title": "Helios BioPharma (Sponsor)",
+      "role": "root",
+      "risk": 0.62,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hq": "Basel",
+        "marketCapBn": 148,
+        "dealBudgetUsdM": 950
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "pi_co2",
+      "label": "Company",
+      "title": "Apex Oncology Inc.",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 1,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hq": "Boston",
+        "marketCapBn": 42,
+        "dealBudgetUsdM": 420
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "pi_co3",
+      "label": "Company",
+      "title": "Veridian Therapeutics",
+      "role": "alert",
+      "risk": 0.84,
+      "community": 1,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "hq": "Zurich",
+        "marketCapBn": 19,
+        "dealBudgetUsdM": 180
+      },
+      "hop": 4,
+      "x": 512.5,
+      "y": 590.4,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "pi_d1",
+      "label": "Drug",
+      "title": "HLX-402 (Bispecific mAb)",
+      "role": "entity",
+      "risk": 0.74,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "modality": "Bispecific Antibody",
+        "route": "IV"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_d2",
+      "label": "Drug",
+      "title": "APX-910 (Small Molecule)",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "modality": "Kinase Inhibitor",
+        "route": "Oral"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_d3",
+      "label": "Drug",
+      "title": "VRD-118 (ADC)",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 1,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "modality": "Antibody-Drug Conjugate",
+        "route": "IV"
+      },
+      "hop": 3,
+      "x": 769.3,
+      "y": 507.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_ct1",
+      "label": "ClinicalTrial",
+      "title": "NCT06142810 (KEY-NSCLC)",
+      "role": "entity",
+      "risk": 0.71,
+      "community": 0,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "enrollment": 640,
+        "completion": "2027-Q2"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_ct2",
+      "label": "ClinicalTrial",
+      "title": "NCT06299104 (APEX-LUNG)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 1,
+      "centrality": 0.87,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "enrollment": 520,
+        "completion": "2026-Q4"
+      },
+      "hop": 3,
+      "x": 324.3,
+      "y": 526.0,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_ct3",
+      "label": "ClinicalTrial",
+      "title": "NCT06311088 (VRD-SOLID)",
+      "role": "entity",
+      "risk": 0.78,
+      "community": 1,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "enrollment": 310,
+        "completion": "2027-Q1"
+      },
+      "hop": 4,
+      "x": 76.1,
+      "y": 309.4,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_ph3",
+      "label": "Phase",
+      "title": "Phase III Pivotal",
+      "role": "alert",
+      "risk": 0.85,
+      "community": 1,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "successProbPct": 58
+      },
+      "hop": 4,
+      "x": 607.5,
+      "y": 89.6,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_ph2",
+      "label": "Phase",
+      "title": "Phase II Expansion",
+      "role": "entity",
+      "risk": 0.52,
+      "community": 0,
+      "centrality": 0.62,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "successProbPct": 31
+      },
+      "hop": 3,
+      "x": 220.2,
+      "y": 275.5,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pi_pr1",
+      "label": "Protein",
+      "title": "EGFR (L858R / T790M)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "P00533",
+        "druggability": 0.96
+      },
+      "hop": 2,
+      "x": 617.4,
+      "y": 497.8,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_gn1",
+      "label": "Gene",
+      "title": "EGFR (Chr 7p11.2)",
+      "role": "entity",
+      "risk": 0.82,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hgnc": "HGNC:3236",
+        "mutationFreqPct": 32.4
+      },
+      "hop": 3,
+      "x": 561.3,
+      "y": 109.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "pi_dis1",
+      "label": "Disease",
+      "title": "Non-Small Cell Lung Cancer",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "icd10": "C34.9",
+        "marketSizeUsdBn": 34.2
+      },
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "pi1",
+      "source": "pi_co1",
+      "target": "pi_d1",
+      "type": "IN_PIPELINE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi2",
+      "source": "pi_d1",
+      "target": "pi_pr1",
+      "type": "TARGETS",
+      "properties": {
+        "ic50Nm": 1.4
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi3",
+      "source": "pi_d2",
+      "target": "pi_pr1",
+      "type": "TARGETS",
+      "properties": {
+        "ic50Nm": 0.9
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi4",
+      "source": "pi_co2",
+      "target": "pi_d2",
+      "type": "IN_PIPELINE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi5",
+      "source": "pi_gn1",
+      "target": "pi_pr1",
+      "type": "CODES_FOR",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi6",
+      "source": "pi_gn1",
+      "target": "pi_dis1",
+      "type": "ASSOCIATED_WITH",
+      "properties": {
+        "gwasScore": 0.94
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi6b",
+      "source": "pi_d1",
+      "target": "pi_dis1",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pi6c",
+      "source": "pi_d2",
+      "target": "pi_dis1",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi6d",
+      "source": "pi_d3",
+      "target": "pi_dis1",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi7",
+      "source": "pi_co3",
+      "target": "pi_d3",
+      "type": "IN_PIPELINE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi8",
+      "source": "pi_d3",
+      "target": "pi_pr1",
+      "type": "TARGETS",
+      "properties": {
+        "ic50Nm": 2.1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi9",
+      "source": "pi_d1",
+      "target": "pi_ct1",
+      "type": "INVESTIGATED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi10",
+      "source": "pi_d2",
+      "target": "pi_ct2",
+      "type": "INVESTIGATED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi11",
+      "source": "pi_d3",
+      "target": "pi_ct3",
+      "type": "INVESTIGATED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi12",
+      "source": "pi_ct1",
+      "target": "pi_ph2",
+      "type": "HAS_PHASE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi13",
+      "source": "pi_ct2",
+      "target": "pi_ph3",
+      "type": "HAS_PHASE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi14",
+      "source": "pi_ct3",
+      "target": "pi_ph3",
+      "type": "HAS_PHASE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pi15",
+      "source": "pi_ct2",
+      "target": "pi_dis1",
+      "type": "ASSOCIATED_WITH",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "pi_co1",
+    "pi_d1",
+    "pi_pr1",
+    "pi_d2",
+    "pi_co2"
+  ],
+  "explainabilitySummary": "4-hop target-overlap traversal reveals 2 rival Phase III assets (APX-910 & VRD-118) converging on EGFR 6 months ahead of Helios BioPharma's HLX-402 readout.",
+  "telemetry": {
+    "dbHits": 124,
+    "rows": 14,
+    "elapsedMs": 3.4,
+    "sqlJoins": 7,
+    "sqlMs": 3180,
+    "sqlDbHits": 870000
+  },
+  "personas": {
+    "bd_strategy_vp": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full M&A deal budgets and rival Phase III target overlap visible."
+    },
+    "external_partner": {
+      "redactedProperties": {
+        "Company": [
+          "dealBudgetUsdM"
+        ]
+      },
+      "prunedNodeIds": [
+        "pi_d3",
+        "pi_ct3"
+      ],
+      "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Pivot HLX-402 to Co-Target EGFR + MET Resistance Cohort",
+    "description": "Evaluate differentiating HLX-402 away from crowded Phase III EGFR monotherapy (0 DB writes).",
+    "affectedNodeIds": [
+      "pi_d1",
+      "pi_ct1",
+      "pi_pr1",
+      "pi_dis1"
+    ],
+    "metricDelta": "4 crowded rival trials bypassed; 18-month first-in-class window opened"
+  },
+  "gds": {
+    "algorithm": "Node Similarity + PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Protein EGFR (P00533) carries highest target contention across 3 competing Phase II/III trials",
+      "Apex Oncology's NCT06299104 leads enrollment velocity by 2 quarters"
+    ]
+  }
+}

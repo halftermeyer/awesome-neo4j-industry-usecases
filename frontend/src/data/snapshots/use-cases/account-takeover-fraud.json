@@ -1,0 +1,787 @@
+{
+  "useCase": {
+    "id": "account-takeover-fraud",
+    "number": 3,
+    "title": "Account Takeover Fraud (ATO)",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_tx",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [
+      "transaction-base-model",
+      "fraud-event-sequence-model"
+    ],
+    "relatedUseCases": [
+      "transaction-ring",
+      "synthetic-identity-fraud",
+      "effective-access-analysis"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/account-takeover-fraud/",
+    "labels": [
+      "Account",
+      "AddExternalAccount",
+      "Authentication",
+      "ChangeEmail",
+      "Customer",
+      "Device",
+      "IP",
+      "Location",
+      "Transaction",
+      "Wallet"
+    ],
+    "relationships": [
+      "CASHED_OUT_TO",
+      "CONNECTED_FROM",
+      "CONNECTS",
+      "CREDITED_TO",
+      "INITIATED",
+      "LOCATED_IN",
+      "LOGGED_IN_WITH",
+      "NEXT",
+      "OWNS"
+    ],
+    "rbacPersonas": [
+      {
+        "id": "admin",
+        "label": "AML Lead (Full Access)",
+        "neo4jRole": "aml_investigator",
+        "summary": "Full visibility into customer PII, device fingerprints, and external mule accounts.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO aml_investigator;"
+      },
+      {
+        "id": "fraud_tier1",
+        "label": "Tier-1 Analyst (PII Denied)",
+        "neo4jRole": "fraud_tier1",
+        "summary": "Can trace full takeover chain, but Neo4j DENY READ redacts email, phone, ssn, and ipAddress.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fraud_tier1;\nDENY READ {email, phone, ssn, ipAddress} ON GRAPH finserv_tx NODES Customer, IP TO fraud_tier1;\n"
+      }
+    ],
+    "narrative": {
+      "tagline": "Catch credential-stuffing hijacks in the exact 4-minute event chain.",
+      "hook": "One burner device logs into 3 customer accounts from an unfamiliar ISP, swaps the 2FA phone, adds an external mule account, and drains $48,500 in 4 minutes.",
+      "discoveryPrompt": "Fire ATO Event-Chain Wave",
+      "ahaMoment": "The electric wave follows :NEXT chronological hops from Rogue Device -> Auth -> ChangePhone -> AddExternalAccount -> Wire Transfer in 2.4 ms\u2014and switching to Tier-1 Analyst proves PII stays redacted inside Neo4j.",
+      "businessTakeaway": "Stops high-velocity account takeovers before settlement while enforcing zero-trust PII governance at the database layer.",
+      "kpiValue": "$48.5K",
+      "kpiLabel": "Blocked in 2.4 ms"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Event Velocity Analysis\n// Find sessions with rapid event sequences (multiple events within 30 minutes)\nMATCH (c:Customer)-[:CONNECTS]->(firstEvent)\nWHERE firstEvent:Authentication\nMATCH path = (firstEvent)-[:NEXT*]->(lastEvent)\nWITH c, firstEvent, lastEvent,\n     duration.inSeconds(firstEvent.createdAt, lastEvent.createdAt).seconds AS durationSeconds,\n     length(path) + 1 AS eventCount\nWHERE durationSeconds <= 1800 AND eventCount >= 3\nRETURN c.customerId AS CustomerID,\n       firstEvent.createdAt AS FirstEventTime,\n       lastEvent.createdAt AS LastEventTime,\n       eventCount AS NumberOfEvents,\n       durationSeconds / 60.0 AS DurationMinutes,\n       eventCount / (durationSeconds / 60.0) AS EventsPerMinute\nORDER BY EventsPerMinute DESC\n",
+    "sqlContrast": {
+      "joinCount": 7,
+      "estimatedSqlMs": 6400,
+      "sqlQuery": "SELECT c.name, t.amount FROM devices d\nJOIN sessions s ON s.device_id = d.id\nJOIN auth_events a ON a.session_id = s.id\nJOIN phone_changes pc ON pc.session_id = s.id AND pc.ts > a.ts\nJOIN ext_accounts ea ON ea.session_id = s.id AND ea.ts > pc.ts\nJOIN transfers t ON t.session_id = s.id AND t.ts > ea.ts\nJOIN customers c ON c.id = s.customer_id\nWHERE d.risk_level = 'CRITICAL';\n"
+    }
+  },
+  "rootId": "acct_9941",
+  "nodes": [
+    {
+      "id": "acct_9941",
+      "label": "Account",
+      "title": "Acct #9941 (Victim)",
+      "role": "root",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balance": "$184,200",
+        "tier": "Private Banking",
+        "status": "ATO Alert"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "cust_sarah",
+      "label": "Customer",
+      "title": "Sarah Jenkins",
+      "role": "entity",
+      "risk": 0.35,
+      "community": 0,
+      "centrality": 0.52,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "email": "s.jenkins@veridian.io",
+        "phone": "+1-415-555-0192",
+        "ssn": "XXX-XX-4821",
+        "segment": "HNW"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "dev_d774",
+      "label": "Device",
+      "title": "Device D-774 (Android Emulator)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 1,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "fingerprint": "fp_99f1c02a",
+        "os": "Android 14 / Rooted",
+        "accountsSeen": 6
+      },
+      "hop": 1,
+      "x": 759.6,
+      "y": 328.0,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ip_185",
+      "label": "IP",
+      "title": "IP 185.220.101.44",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 1,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ipAddress": "185.220.101.44",
+        "asn": "TOR Exit / Frankfurt",
+        "velocity1h": 19
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "tx_wire1",
+      "label": "Transaction",
+      "title": "Wire $48,500 -> Mule A",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amount": 48500,
+        "channel": "Instant SEPA",
+        "timestamp": "02:14:09 UTC"
+      },
+      "hop": 1,
+      "x": 691.4,
+      "y": 444.7,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_wire2",
+      "label": "Transaction",
+      "title": "Wire $46,900 -> Mule B",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 1,
+      "centrality": 0.74,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amount": 46900,
+        "channel": "Instant SEPA",
+        "timestamp": "02:15:41 UTC"
+      },
+      "hop": 1,
+      "x": 478.2,
+      "y": 445.8,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_legit",
+      "label": "Transaction",
+      "title": "Payroll Direct Deposit",
+      "role": "entity",
+      "risk": 0.05,
+      "community": 0,
+      "centrality": 0.22,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amount": 12400,
+        "channel": "ACH",
+        "timestamp": "Yesterday"
+      },
+      "hop": 1,
+      "x": 337.3,
+      "y": 353.4,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "acct_mule1",
+      "label": "Account",
+      "title": "Mule Acct #4402",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 1,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balance": "$48,500",
+        "openedDaysAgo": 4,
+        "kycRisk": "High"
+      },
+      "hop": 2,
+      "x": 825.3,
+      "y": 390.2,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acct_mule2",
+      "label": "Account",
+      "title": "Mule Acct #4409",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.79,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balance": "$46,900",
+        "openedDaysAgo": 6,
+        "kycRisk": "High"
+      },
+      "hop": 2,
+      "x": 624.1,
+      "y": 516.1,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acct_v2",
+      "label": "Account",
+      "title": "Acct #7712 (Victim 2)",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 1,
+      "centrality": 0.71,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balance": "$92,000",
+        "tier": "Retail Plus",
+        "status": "ATO Alert"
+      },
+      "hop": 2,
+      "x": 352.1,
+      "y": 447.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "cust_david",
+      "label": "Customer",
+      "title": "David Chen",
+      "role": "entity",
+      "risk": 0.31,
+      "community": 0,
+      "centrality": 0.39,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "email": "d.chen@pacific.co",
+        "phone": "+1-206-555-0144",
+        "ssn": "XXX-XX-7710",
+        "segment": "Retail"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "cust_mule1",
+      "label": "Customer",
+      "title": "Alexei Petrov (Synthetic)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "email": "a.petrov99@proton.me",
+        "phone": "+371-555-8821",
+        "ssn": "XXX-XX-0019",
+        "segment": "Synthetic ID"
+      },
+      "hop": 3,
+      "x": 769.3,
+      "y": 507.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "cust_mule2",
+      "label": "Customer",
+      "title": "Nadia Koval (Synthetic)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 1,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "email": "n.koval88@proton.me",
+        "phone": "+371-555-8822",
+        "ssn": "XXX-XX-0024",
+        "segment": "Synthetic ID"
+      },
+      "hop": 3,
+      "x": 324.3,
+      "y": 526.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "crypto_exit",
+      "label": "Wallet",
+      "title": "0x7F9c...44aB (Mixer Exit)",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 2,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "chain": "Ethereum",
+        "totalInflow": "$312,000",
+        "label": "High-Risk Exchange"
+      },
+      "hop": 3,
+      "x": 220.2,
+      "y": 275.5
+    },
+    {
+      "id": "dev_clean",
+      "label": "Device",
+      "title": "Sarah's iPhone 16 Pro",
+      "role": "entity",
+      "risk": 0.04,
+      "community": 0,
+      "centrality": 0.25,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "fingerprint": "fp_clean_001",
+        "os": "iOS 18.4",
+        "accountsSeen": 1
+      },
+      "hop": 1,
+      "x": 442.2,
+      "y": 246.2,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "loc_sf",
+      "label": "Location",
+      "title": "San Francisco, US",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 0,
+      "centrality": 0.2,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "usual": true
+      },
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0
+    },
+    {
+      "id": "evt_auth1",
+      "label": "Authentication",
+      "title": "Login #AUTH-991 (02:13:51)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 1,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "createdAt": "2026-02-14T02:13:51Z",
+        "mfaBypass": true
+      },
+      "hop": 2,
+      "x": 502.6,
+      "y": 182.2,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "evt_email1",
+      "label": "ChangeEmail",
+      "title": "ChangeEmail (02:14:02)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.8,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "createdAt": "2026-02-14T02:14:02Z",
+        "deltaSec": 11
+      },
+      "hop": 3,
+      "x": 561.3,
+      "y": 109.5,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "evt_ext1",
+      "label": "AddExternalAccount",
+      "title": "AddExternalAccount (02:14:08)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 1,
+      "centrality": 0.83,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "createdAt": "2026-02-14T02:14:08Z",
+        "deltaSec": 6
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "cust_sarah",
+      "target": "acct_9941",
+      "type": "OWNS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e1b",
+      "source": "cust_sarah",
+      "target": "evt_auth1",
+      "type": "CONNECTS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e1c",
+      "source": "evt_auth1",
+      "target": "evt_email1",
+      "type": "NEXT",
+      "properties": {
+        "deltaSec": 11
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e1d",
+      "source": "evt_email1",
+      "target": "evt_ext1",
+      "type": "NEXT",
+      "properties": {
+        "deltaSec": 6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e2",
+      "source": "acct_9941",
+      "target": "dev_clean",
+      "type": "LOGGED_IN_WITH",
+      "properties": {
+        "trusted": true
+      },
+      "onCriticalPath": false,
+      "weight": 0.4
+    },
+    {
+      "id": "e3",
+      "source": "dev_clean",
+      "target": "loc_sf",
+      "type": "LOCATED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.3
+    },
+    {
+      "id": "e4",
+      "source": "acct_9941",
+      "target": "dev_d774",
+      "type": "LOGGED_IN_WITH",
+      "properties": {
+        "anomaly": "New Rooted Device"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e5",
+      "source": "dev_d774",
+      "target": "ip_185",
+      "type": "CONNECTED_FROM",
+      "properties": {
+        "geoJumpKm": 9140
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e6",
+      "source": "acct_9941",
+      "target": "tx_wire1",
+      "type": "INITIATED",
+      "properties": {
+        "secAfterLogin": 18
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e7",
+      "source": "acct_9941",
+      "target": "tx_wire2",
+      "type": "INITIATED",
+      "properties": {
+        "secAfterLogin": 110
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e8",
+      "source": "tx_wire1",
+      "target": "acct_mule1",
+      "type": "CREDITED_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e9",
+      "source": "tx_wire2",
+      "target": "acct_mule2",
+      "type": "CREDITED_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e10",
+      "source": "acct_mule1",
+      "target": "dev_d774",
+      "type": "LOGGED_IN_WITH",
+      "properties": {
+        "sharedDevice": true
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e11",
+      "source": "acct_mule2",
+      "target": "ip_185",
+      "type": "CONNECTED_FROM",
+      "properties": {
+        "sharedIp": true
+      },
+      "onCriticalPath": true,
+      "weight": 0.9
+    },
+    {
+      "id": "e12",
+      "source": "acct_v2",
+      "target": "dev_d774",
+      "type": "LOGGED_IN_WITH",
+      "properties": {
+        "sharedDevice": true
+      },
+      "onCriticalPath": false,
+      "weight": 0.9
+    },
+    {
+      "id": "e13",
+      "source": "cust_david",
+      "target": "acct_v2",
+      "type": "OWNS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.5
+    },
+    {
+      "id": "e14",
+      "source": "cust_mule1",
+      "target": "acct_mule1",
+      "type": "OWNS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.8
+    },
+    {
+      "id": "e15",
+      "source": "cust_mule2",
+      "target": "acct_mule2",
+      "type": "OWNS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.8
+    },
+    {
+      "id": "e16",
+      "source": "acct_mule1",
+      "target": "crypto_exit",
+      "type": "CASHED_OUT_TO",
+      "properties": {
+        "minutesAfterCredit": 6
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e17",
+      "source": "acct_mule2",
+      "target": "crypto_exit",
+      "type": "CASHED_OUT_TO",
+      "properties": {
+        "minutesAfterCredit": 9
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e18",
+      "source": "tx_legit",
+      "target": "acct_9941",
+      "type": "CREDITED_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 0.2
+    }
+  ],
+  "explainabilityPath": [
+    "acct_9941",
+    "dev_d774",
+    "ip_185",
+    "acct_mule2",
+    "crypto_exit"
+  ],
+  "explainabilitySummary": "18 seconds after an anomalous login from rooted emulator Device D-774 (Frankfurt TOR exit), $95,400 was split across 2 synthetic mule accounts sharing the exact same emulator and cashed out to crypto mixer 0x7F9c...44aB.",
+  "telemetry": {
+    "dbHits": 142,
+    "rows": 18,
+    "elapsedMs": 7.8,
+    "sqlJoins": 6,
+    "sqlMs": 3150,
+    "sqlDbHits": 1120000
+  },
+  "personas": {
+    "aml_investigator": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full AML investigator view: customer PII, phone numbers, and raw TOR IP addresses exposed for SAR filing."
+    },
+    "fraud_tier1": {
+      "redactedProperties": {
+        "cust_sarah": [
+          "email",
+          "phone",
+          "ssn"
+        ],
+        "cust_david": [
+          "email",
+          "phone",
+          "ssn"
+        ],
+        "cust_mule1": [
+          "email",
+          "phone",
+          "ssn"
+        ],
+        "cust_mule2": [
+          "email",
+          "phone",
+          "ssn"
+        ],
+        "ip_185": [
+          "ipAddress"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Neo4j RBAC DENY READ {email, phone, ssn, ipAddress} \u2014 graph topology intact while PII is masked at the Bolt layer."
+    }
+  },
+  "whatIf": {
+    "title": "Quarantine Device D-774 & Freeze Connected Mules",
+    "description": "Block Device D-774 at the login gateway and measure how many compromised accounts and pending cash-outs are intercepted.",
+    "affectedNodeIds": [
+      "dev_d774",
+      "acct_9941",
+      "acct_v2",
+      "acct_mule1",
+      "acct_mule2",
+      "tx_wire1",
+      "tx_wire2"
+    ],
+    "metricDelta": "$95,400 outflow halted \u00b7 2 victim accounts + 2 mule accounts isolated"
+  },
+  "gds": {
+    "algorithm": "Louvain Community Detection + FastRP Embeddings (AGA .stream())",
+    "highlightMetric": "community",
+    "topFindings": [
+      "Louvain Cluster #1 isolates a 9-node ATO ring with modularity 0.87",
+      "Device D-774 carries the highest betweenness centrality (0.95) across victims and mules",
+      "FastRP cosine similarity links Mule Acct #4402 & #4409 at 0.94 before cash-out"
+    ]
+  }
+}

@@ -1,0 +1,520 @@
+{
+  "useCase": {
+    "id": "ieee-cis-fraud-graphs",
+    "number": 10,
+    "title": "Transaction Fraud Detection (IEEE-CIS)",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_tx",
+    "isFlagship": true,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "fastRP",
+      "pageRank",
+      "louvain",
+      "degree"
+    ],
+    "sharedModels": [
+      "transaction-base-model"
+    ],
+    "relatedUseCases": [
+      "account-takeover-fraud",
+      "customer-churn"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/ieee-cis-fraud-graphs/",
+    "labels": [
+      "Address",
+      "Card",
+      "Device",
+      "Email",
+      "Identity",
+      "Transaction"
+    ],
+    "relationships": [
+      "FROM_DEVICE",
+      "HAS_ADDRESS",
+      "HAS_EMAIL",
+      "USED_CARD"
+    ],
+    "narrative": {
+      "tagline": "Supercharge fraud ML classifiers with serverless FastRP graph embeddings.",
+      "hook": "Tabular fraud models miss organized card-testing rings because every individual purchase looks ordinary in isolation.",
+      "discoveryPrompt": "Stream FastRP & Louvain Features",
+      "ahaMoment": "Serverless FastRP + PageRank + Louvain features reveal dense shared-device card clusters, lifting ML fraud recall cleanly.",
+      "businessTakeaway": "Bridges Neo4j Aura Graph Analytics directly into existing ML scoring pipelines with native VECTOR outputs.",
+      "kpiValue": "+19% AUC",
+      "kpiLabel": "Graph-ML Lift"
+    },
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (c:Card)<-[:USED_CARD]-(tx:Transaction)-[:FROM_DEVICE]->(d:Device)\nWHERE tx.isFraud = true OR coalesce(d.pagerank, 0) > 0.7\nRETURN p LIMIT 35\n",
+    "gdsQuery": "gds.fast_rp.stream(G, embedding_dimension=64, result_as_vector=True)\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 7800,
+      "sqlQuery": "SELECT t.*, COUNT(DISTINCT c.id) OVER (PARTITION BY t.device_id) FROM transactions t\nJOIN cards c ON t.card_id = c.id JOIN devices d ON t.device_id = d.id;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "ml_fraud_lead",
+        "label": "ML Fraud Lead (Full)",
+        "neo4jRole": "ml_fraud_lead",
+        "summary": "Full card BIN/hash metadata and FastRP graph features visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ml_fraud_lead;"
+      },
+      {
+        "id": "model_auditor",
+        "label": "Model Auditor (PCI Masked)",
+        "neo4jRole": "model_auditor",
+        "summary": "Card hashes and email domains masked via Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO model_auditor;\nDENY READ {panHash} ON GRAPH finserv_tx NODES Card TO model_auditor;\nDENY READ {domain} ON GRAPH finserv_tx NODES Email TO model_auditor;"
+      }
+    ]
+  },
+  "rootId": "ie_tx1",
+  "nodes": [
+    {
+      "id": "ie_tx1",
+      "label": "Transaction",
+      "title": "Card-Not-Present $2,480",
+      "role": "root",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 2480,
+        "fraudProb": 0.96,
+        "productCode": "W",
+        "fastRpNorm": 1.84
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "ie_tx2",
+      "label": "Transaction",
+      "title": "Card-Not-Present $1,920",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 1920,
+        "fraudProb": 0.93,
+        "productCode": "W",
+        "fastRpNorm": 1.79
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "ie_tx3",
+      "label": "Transaction",
+      "title": "Digital Goods $890",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 890,
+        "fraudProb": 0.89,
+        "productCode": "C",
+        "fastRpNorm": 1.62
+      },
+      "hop": 2,
+      "x": 617.4,
+      "y": 497.8,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "ie_tx4",
+      "label": "Transaction",
+      "title": "Grocery POS $84",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 1,
+      "centrality": 0.25,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 84,
+        "fraudProb": 0.03,
+        "productCode": "H",
+        "fastRpNorm": 0.41
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "ie_card1",
+      "label": "Card",
+      "title": "Visa **** 9104 (BIN 4147)",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.87,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "issuer": "Metro Bank",
+        "cardType": "Credit",
+        "panHash": "sha256:88a1c"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ie_card2",
+      "label": "Card",
+      "title": "MC **** 3328 (BIN 5424)",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "issuer": "Pacific Trust",
+        "cardType": "Debit",
+        "panHash": "sha256:44b2e"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ie_card3",
+      "label": "Card",
+      "title": "Visa **** 1102 (BIN 4242)",
+      "role": "entity",
+      "risk": 0.09,
+      "community": 1,
+      "centrality": 0.24,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "issuer": "First National",
+        "cardType": "Credit",
+        "panHash": "sha256:11f9a"
+      },
+      "hop": 4,
+      "x": 302.0,
+      "y": 543.2,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ie_dev1",
+      "label": "Device",
+      "title": "Android Emulator #E-492",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "os": "Android 14",
+        "screen": "1080x2400",
+        "linkedCards": 5
+      },
+      "hop": 1,
+      "x": 743.2,
+      "y": 387.3,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ie_dev2",
+      "label": "Device",
+      "title": "MacBook Pro Safari",
+      "role": "entity",
+      "risk": 0.07,
+      "community": 1,
+      "centrality": 0.22,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "os": "macOS 15",
+        "screen": "2560x1600",
+        "linkedCards": 1
+      },
+      "hop": 4,
+      "x": 364.0,
+      "y": 82.7,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ie_em1",
+      "label": "Email",
+      "title": "anon-drop99@mail.ru",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "mail.ru",
+        "disposable": true
+      },
+      "hop": 1,
+      "x": 468.7,
+      "y": 458.1,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ie_addr1",
+      "label": "Address",
+      "title": "Billing ZIP 33101-Miami",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.77,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "zip": "33101",
+        "velocity24h": 14
+      },
+      "hop": 1,
+      "x": 376.8,
+      "y": 292.7,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "ie_id1",
+      "label": "Identity",
+      "title": "Browser Fingerprint #FP-77",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "timezone": "UTC+3",
+        "proxyDetected": true
+      },
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0,
+      "extraLabels": [
+        "Party"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ie1",
+      "source": "ie_tx1",
+      "target": "ie_card1",
+      "type": "USED_CARD",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ie2",
+      "source": "ie_tx1",
+      "target": "ie_dev1",
+      "type": "FROM_DEVICE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ie3",
+      "source": "ie_tx2",
+      "target": "ie_dev1",
+      "type": "FROM_DEVICE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ie4",
+      "source": "ie_tx2",
+      "target": "ie_em1",
+      "type": "HAS_EMAIL",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ie5",
+      "source": "ie_tx1",
+      "target": "ie_em1",
+      "type": "HAS_EMAIL",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ie6",
+      "source": "ie_tx2",
+      "target": "ie_card2",
+      "type": "USED_CARD",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ie7",
+      "source": "ie_tx3",
+      "target": "ie_card2",
+      "type": "USED_CARD",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ie8",
+      "source": "ie_tx3",
+      "target": "ie_dev1",
+      "type": "FROM_DEVICE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ie9",
+      "source": "ie_tx1",
+      "target": "ie_addr1",
+      "type": "HAS_ADDRESS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ie10",
+      "source": "ie_tx3",
+      "target": "ie_addr1",
+      "type": "HAS_ADDRESS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ie11",
+      "source": "ie_id1",
+      "target": "ie_dev1",
+      "type": "FROM_DEVICE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ie12",
+      "source": "ie_tx4",
+      "target": "ie_card3",
+      "type": "USED_CARD",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ie13",
+      "source": "ie_tx4",
+      "target": "ie_dev2",
+      "type": "FROM_DEVICE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "ie_tx1",
+    "ie_dev1",
+    "ie_tx2",
+    "ie_em1"
+  ],
+  "explainabilitySummary": "Graph features (FastRP embeddings + Louvain community density + device degree) boost XGBoost ROC-AUC by +19% by linking 3 card-not-present attacks to Android Emulator #E-492.",
+  "telemetry": {
+    "dbHits": 122,
+    "rows": 12,
+    "elapsedMs": 3.3,
+    "sqlJoins": 7,
+    "sqlMs": 3480,
+    "sqlDbHits": 960000
+  },
+  "personas": {
+    "ml_fraud_lead": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full card BIN/hash metadata and FastRP graph features visible."
+    },
+    "model_auditor": {
+      "redactedProperties": {
+        "Card": [
+          "panHash"
+        ],
+        "Email": [
+          "domain"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Card hashes and email domains masked via Neo4j RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Blacklist Android Emulator #E-492 & Disposable Email",
+    "description": "Simulate real-time scoring decline on all cards touching Device #E-492 (0 DB writes).",
+    "affectedNodeIds": [
+      "ie_dev1",
+      "ie_tx1",
+      "ie_tx2",
+      "ie_tx3",
+      "ie_card1",
+      "ie_card2"
+    ],
+    "metricDelta": "$5,290 card-testing burst declined; +19% AUC lift validated"
+  },
+  "gds": {
+    "algorithm": "FastRP + PageRank + Louvain + Degree (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Android Emulator #E-492 exhibits 5x higher card-degree centrality than legitimate devices",
+      "FastRP 128-dim embeddings separate fraud cluster #0 from genuine POS cluster #1 cleanly"
+    ]
+  }
+}

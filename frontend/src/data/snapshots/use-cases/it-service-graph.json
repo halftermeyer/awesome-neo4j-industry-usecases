@@ -1,0 +1,504 @@
+{
+  "useCase": {
+    "id": "it-service-graph",
+    "number": 36,
+    "title": "IT Service Graph",
+    "industry": "agnostic",
+    "subDomain": "Infrastructure & AIOps",
+    "database": "agnostic_ent",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "attack-path-analysis",
+      "process-monitoring-cpa"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/it-service-graph/it-service-graph/",
+    "labels": [
+      "Customer",
+      "Datacenter",
+      "Rack",
+      "Section",
+      "Server",
+      "Service",
+      "Software"
+    ],
+    "relationships": [
+      "DELIVERS",
+      "INSTALLED_ON",
+      "IN_RACK",
+      "IN_SECTION",
+      "LOCATED_IN",
+      "USED_BY"
+    ],
+    "narrative": {
+      "tagline": "Predict enterprise customer SLA impact when one datacenter rack fails.",
+      "hook": "Rack R-04 loses redundant power in Frankfurt\u2014which downstream software stacks, APIs, and Tier-1 enterprise customers go dark?",
+      "discoveryPrompt": "Simulate Rack Failure Cascade",
+      "ahaMoment": "Electric wave climbs 6 infrastructure layers (Rack -> Server -> Software -> Service -> Dependent Service -> Customer) in 2.1 ms.",
+      "businessTakeaway": "Accelerates incident root-cause triage and proactive single-point-of-failure elimination.",
+      "kpiValue": "6 layers",
+      "kpiLabel": "SLA Impact in 2.1 ms"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Identify a complete service chain of a particular software\n// Match a complete service chain\nMATCH path=(:Rack)<-[:IN_RACK]-(:Section)<-[:IN_SECTION]-(:Datacenter)<-[:LOCATED_IN]-(:Server)<-[:INSTALLED_ON]-(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;\n",
+    "sqlContrast": {
+      "joinCount": 8,
+      "estimatedSqlMs": 9600,
+      "sqlQuery": "SELECT c.name FROM racks r JOIN servers s ON ... JOIN installs i ON ...\nJOIN software sw ON ... JOIN services sv ON ... JOIN service_deps sd ON ... JOIN customers c ON ...;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "sre_incident_cmd",
+        "label": "SRE Incident Commander (Full)",
+        "neo4jRole": "sre_incident_cmd",
+        "summary": "Full server IPs, SLA penalty rates, and customer ARR visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO sre_incident_cmd;"
+      },
+      {
+        "id": "dc_technician",
+        "label": "DC Technician (ARR Masked)",
+        "neo4jRole": "dc_technician",
+        "summary": "Customer ARR and financial SLA penalties masked via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO dc_technician;\nDENY READ {arrUsdM} ON GRAPH agnostic_ent NODES Customer TO dc_technician;\nDENY READ {penaltyPerMinUsd} ON GRAPH agnostic_ent NODES Service TO dc_technician;"
+      }
+    ]
+  },
+  "rootId": "it_dc1",
+  "nodes": [
+    {
+      "id": "it_dc1",
+      "label": "Datacenter",
+      "title": "EU-Central-1 (Frankfurt)",
+      "role": "root",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "tier": "Tier-IV",
+        "powerFeed": "PDU-A (Degraded)"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_sec1",
+      "label": "Section",
+      "title": "Data Hall B \u2014 High-Density",
+      "role": "entity",
+      "risk": 0.82,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "coolingZone": "CRAC-04"
+      },
+      "hop": 1,
+      "x": 639.4,
+      "y": 237.3,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_rk1",
+      "label": "Rack",
+      "title": "Rack #B-14 (Top-of-Rack Fault)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "pduLoadPct": 98,
+        "tempC": 44.2
+      },
+      "hop": 2,
+      "x": 748.5,
+      "y": 242.4,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_rk2",
+      "label": "Rack",
+      "title": "Rack #B-15 (Healthy)",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "pduLoadPct": 54,
+        "tempC": 23.1
+      },
+      "hop": 2,
+      "x": 391.1,
+      "y": 427.4,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_srv1",
+      "label": "Server",
+      "title": "k8s-worker-fr-014 (Bare Metal)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ip": "10.90.14.21",
+        "cores": 128
+      },
+      "hop": 3,
+      "x": 856.6,
+      "y": 285.0,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_srv2",
+      "label": "Server",
+      "title": "k8s-worker-fr-015 (Standby)",
+      "role": "entity",
+      "risk": 0.18,
+      "community": 1,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ip": "10.90.15.22",
+        "cores": 128
+      },
+      "hop": 3,
+      "x": 294.2,
+      "y": 389.3,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_sw1",
+      "label": "Software",
+      "title": "PostgreSQL Primary Ledger 16.4",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "version": "16.4",
+        "haMode": "Single-AZ"
+      },
+      "hop": 4,
+      "x": 927.7,
+      "y": 363.3,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_sw2",
+      "label": "Software",
+      "title": "Kafka Event Broker 3.8",
+      "role": "entity",
+      "risk": 0.45,
+      "community": 1,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "version": "3.8",
+        "haMode": "Multi-AZ"
+      },
+      "hop": 4,
+      "x": 230.4,
+      "y": 319.1,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_svc1",
+      "label": "Service",
+      "title": "Real-Time SEPA Clearing API",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "sla": "99.99%",
+        "penaltyPerMinUsd": 14500
+      },
+      "hop": 5,
+      "x": 929.7,
+      "y": 464.9,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_svc2",
+      "label": "Service",
+      "title": "Batch Analytics Reporting",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 1,
+      "centrality": 0.34,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "sla": "99.0%",
+        "penaltyPerMinUsd": 400
+      },
+      "hop": 5,
+      "x": 228.6,
+      "y": 228.1,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "it_cu1",
+      "label": "Customer",
+      "title": "GlobalPay Europe (Tier-1 Enterprise)",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "arrUsdM": 18.5,
+        "slaPenaltyTier": "Platinum"
+      },
+      "hop": 6,
+      "x": 843.5,
+      "y": 568.5,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "it_cu2",
+      "label": "Customer",
+      "title": "Nordic Retail Bank (Tier-1)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.87,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "arrUsdM": 11.2,
+        "slaPenaltyTier": "Platinum"
+      },
+      "hop": 6,
+      "x": 306.0,
+      "y": 135.2,
+      "extraLabels": [
+        "Principal"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "it1",
+      "source": "it_sec1",
+      "target": "it_dc1",
+      "type": "LOCATED_IN",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it2",
+      "source": "it_rk1",
+      "target": "it_sec1",
+      "type": "IN_SECTION",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it3",
+      "source": "it_srv1",
+      "target": "it_rk1",
+      "type": "IN_RACK",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it4",
+      "source": "it_sw1",
+      "target": "it_srv1",
+      "type": "INSTALLED_ON",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it5",
+      "source": "it_sw1",
+      "target": "it_svc1",
+      "type": "DELIVERS",
+      "properties": {
+        "dependency": "hard"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it6",
+      "source": "it_svc1",
+      "target": "it_cu1",
+      "type": "USED_BY",
+      "properties": {
+        "rps": 4200
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "it7",
+      "source": "it_svc1",
+      "target": "it_cu2",
+      "type": "USED_BY",
+      "properties": {
+        "rps": 1950
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it8",
+      "source": "it_rk2",
+      "target": "it_sec1",
+      "type": "IN_SECTION",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it9",
+      "source": "it_srv2",
+      "target": "it_rk2",
+      "type": "IN_RACK",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it10",
+      "source": "it_sw2",
+      "target": "it_srv2",
+      "type": "INSTALLED_ON",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it11",
+      "source": "it_sw2",
+      "target": "it_svc2",
+      "type": "DELIVERS",
+      "properties": {
+        "dependency": "soft"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "it12",
+      "source": "it_svc2",
+      "target": "it_cu2",
+      "type": "USED_BY",
+      "properties": {
+        "rps": 120
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "it_dc1",
+    "it_sec1",
+    "it_rk1",
+    "it_srv1",
+    "it_sw1",
+    "it_svc1",
+    "it_cu1"
+  ],
+  "explainabilitySummary": "6-layer physical-to-customer blast-radius trace connects a PDU thermal fault in Rack #B-14 through Bare-Metal Node & Single-AZ Postgres straight to $29.7M ARR Tier-1 customers in 2.1ms.",
+  "telemetry": {
+    "dbHits": 94,
+    "rows": 12,
+    "elapsedMs": 2.1,
+    "sqlJoins": 7,
+    "sqlMs": 3380,
+    "sqlDbHits": 920000
+  },
+  "personas": {
+    "sre_incident_cmd": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full server IPs, SLA penalty rates, and customer ARR visible."
+    },
+    "dc_technician": {
+      "redactedProperties": {
+        "Customer": [
+          "arrUsdM"
+        ],
+        "Service": [
+          "penaltyPerMinUsd"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Customer ARR and financial SLA penalties masked via RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Failover PostgreSQL Primary Ledger to Healthy Rack #B-15",
+    "description": "Simulate live DR promotion onto standby worker k8s-worker-fr-015 before Rack #B-14 trips (0 DB writes).",
+    "affectedNodeIds": [
+      "it_rk1",
+      "it_srv1",
+      "it_sw1",
+      "it_svc1",
+      "it_cu1",
+      "it_cu2"
+    ],
+    "metricDelta": "$14,500/min SLA breach prevented across 2 Platinum banking customers"
+  },
+  "gds": {
+    "algorithm": "6-Layer Dependency Reachability + Criticality Scoring (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "Rack #B-14 -> PostgreSQL Primary Ledger is a Single-AZ SPOF protecting $29.7M ARR",
+      "Rack #B-15 (Kafka + Batch Analytics) remains 100% isolated from the PDU-A thermal event"
+    ]
+  }
+}

@@ -1,0 +1,540 @@
+{
+  "useCase": {
+    "id": "single-omics",
+    "number": 22,
+    "title": "Single-omics Data Integration",
+    "industry": "life-sciences",
+    "subDomain": "Research & Development",
+    "database": "lifesci_rd",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "multi-omics",
+      "publication-intelligence"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/research-development/single-omics/",
+    "labels": [
+      "Comparison",
+      "Disease",
+      "Experiment",
+      "GO",
+      "Gene",
+      "Project",
+      "Protein",
+      "Sample",
+      "Tissue"
+    ],
+    "relationships": [
+      "CODES",
+      "FOUND_DIFFERENTIAL",
+      "HAS_EXPERIMENT",
+      "HAS_SAMPLE",
+      "INTERACTS_WITH",
+      "STUDIES_DISEASE"
+    ],
+    "narrative": {
+      "tagline": "Connect RNA-seq differential genes directly into protein interaction networks.",
+      "hook": "RNA-seq flags 400 differentially expressed genes\u2014which ones actually converge on a druggable protein-protein interaction hub?",
+      "discoveryPrompt": "Bridge RNA-seq to PPI Hub",
+      "ahaMoment": "Traversing Experiment -> Gene -> Protein -[:INTERACTS_WITH]-> Protein isolates the core disease module without brittle ETL joins.",
+      "businessTakeaway": "Accelerates early target hypothesis generation for computational biologists.",
+      "kpiValue": "400 -> 6",
+      "kpiLabel": "Druggable PPI Hubs"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Find all genes that are overexpressed in multiple comparisons\nWITH \n  0.05 AS adjPValueThreshold,\n  \"up\" AS regulationDirection\nMATCH (gene:Gene)<-[r:FOUND_DIFFERENTIAL]-(comp:Comparison)\nWHERE r.regulated = regulationDirection AND r.adjPValue < adjPValueThreshold\nWITH gene, count(DISTINCT comp) AS compCount, collect(comp.name) AS comparisons\nWHERE compCount >= 2\nRETURN \n  gene.symbol AS Gene,\n  compCount AS TimesOverexpressed,\n  comparisons AS OverexpressedInComparisons\nORDER BY compCount DESC;\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 4400,
+      "sqlQuery": "SELECT g.symbol, p2.uniprot FROM diff_expr de JOIN genes g ON de.gene_id = g.id\nJOIN proteins p1 ON p1.gene_id = g.id JOIN ppi ON ppi.src = p1.id JOIN proteins p2 ON ppi.dst = p2.id;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "bioinformatics_lead",
+        "label": "Bioinformatics Lead (Full)",
+        "neo4jRole": "bioinformatics_lead",
+        "summary": "Full donor biopsy codes and project budgets visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bioinformatics_lead;"
+      },
+      {
+        "id": "academic_collaborator",
+        "label": "Academic Collaborator (Masked)",
+        "neo4jRole": "academic_collaborator",
+        "summary": "Donor identifiers and internal budgets redacted via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO academic_collaborator;\nDENY READ {donorCode} ON GRAPH lifesci_rd NODES Sample TO academic_collaborator;\nDENY READ {budgetUsdK} ON GRAPH lifesci_rd NODES Project TO academic_collaborator;"
+      }
+    ]
+  },
+  "rootId": "so_proj",
+  "nodes": [
+    {
+      "id": "so_proj",
+      "label": "Project",
+      "title": "ONCO-RNA-2026 (Pan-Solid)",
+      "role": "root",
+      "risk": 0.61,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "sponsor": "Translational Genomics",
+        "budgetUsdK": 840
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "so_exp1",
+      "label": "Experiment",
+      "title": "EXP-401 Bulk RNA-Seq",
+      "role": "entity",
+      "risk": 0.64,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "platform": "Illumina NovaSeq X",
+        "readsM": 120
+      },
+      "hop": 1,
+      "x": 636.0,
+      "y": 241.7,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "so_samp1",
+      "label": "Sample",
+      "title": "Biopsy #S-904 (Tumor)",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 0,
+      "centrality": 0.77,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "donorCode": "DONOR-4418",
+        "rinScore": 8.9
+      },
+      "hop": 2,
+      "x": 736.1,
+      "y": 248.9,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "so_tis1",
+      "label": "Tissue",
+      "title": "Lung Adenocarcinoma",
+      "role": "entity",
+      "risk": 0.66,
+      "community": 0,
+      "centrality": 0.71,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "uberon": "UBERON:0002048"
+      },
+      "hop": 3,
+      "x": 832.8,
+      "y": 289.4,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_cmp1",
+      "label": "Comparison",
+      "title": "Tumor vs Adjacent Normal",
+      "role": "alert",
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "fdrCutoff": 0.01,
+        "degCount": 400
+      },
+      "hop": 3,
+      "x": 315.5,
+      "y": 385.3,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "so_g1",
+      "label": "Gene",
+      "title": "KRAS (log2FC +4.2)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ensembl": "ENSG00000133703",
+        "log2FC": 4.2,
+        "pAdj": 1e-14
+      },
+      "hop": 4,
+      "x": 894.5,
+      "y": 361.2,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_g2",
+      "label": "Gene",
+      "title": "STK11 (log2FC -3.1)",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 1,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ensembl": "ENSG00000118046",
+        "log2FC": -3.1,
+        "pAdj": 3e-09
+      },
+      "hop": 4,
+      "x": 381.6,
+      "y": 480.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_g3",
+      "label": "Gene",
+      "title": "MYC (log2FC +3.6)",
+      "role": "entity",
+      "risk": 0.82,
+      "community": 1,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ensembl": "ENSG00000136997",
+        "log2FC": 3.6,
+        "pAdj": 2e-11
+      },
+      "hop": 4,
+      "x": 424.5,
+      "y": 162.1,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_p1",
+      "label": "Protein",
+      "title": "GTPase KRas (P01116)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 1,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "P01116",
+        "ppiDegree": 47
+      },
+      "hop": 5,
+      "x": 893.7,
+      "y": 452.7,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_p2",
+      "label": "Protein",
+      "title": "RAF1 Kinase (P04049)",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 1,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "P04049",
+        "ppiDegree": 39
+      },
+      "hop": 6,
+      "x": 814.3,
+      "y": 545.0,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_p3",
+      "label": "Protein",
+      "title": "MEK1 / MAP2K1 (Q02750)",
+      "role": "entity",
+      "risk": 0.85,
+      "community": 1,
+      "centrality": 0.83,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "Q02750",
+        "ppiDegree": 34
+      },
+      "hop": 7,
+      "x": 657.5,
+      "y": 615.4,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_dis1",
+      "label": "Disease",
+      "title": "KRAS-Mutant NSCLC",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.89,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "mondo": "MONDO:0005233"
+      },
+      "hop": 1,
+      "x": 491.9,
+      "y": 428.1,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "so_go1",
+      "label": "GO",
+      "title": "GO:0000165 MAPK Cascade",
+      "role": "entity",
+      "risk": 0.79,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "aspect": "Biological Process",
+        "enrichmentP": 1e-12
+      },
+      "hop": 6,
+      "x": 332.1,
+      "y": 156.3,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "so1",
+      "source": "so_proj",
+      "target": "so_exp1",
+      "type": "HAS_EXPERIMENT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "so2",
+      "source": "so_exp1",
+      "target": "so_samp1",
+      "type": "HAS_SAMPLE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "so3",
+      "source": "so_samp1",
+      "target": "so_cmp1",
+      "type": "HAS_SAMPLE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "so4",
+      "source": "so_cmp1",
+      "target": "so_g1",
+      "type": "FOUND_DIFFERENTIAL",
+      "properties": {
+        "log2FC": 4.2
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "so5",
+      "source": "so_g1",
+      "target": "so_p1",
+      "type": "CODES",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "so6",
+      "source": "so_p1",
+      "target": "so_p2",
+      "type": "INTERACTS_WITH",
+      "properties": {
+        "stringScore": 0.99
+      },
+      "onCriticalPath": true,
+      "weight": 0.99
+    },
+    {
+      "id": "so7",
+      "source": "so_p2",
+      "target": "so_p3",
+      "type": "INTERACTS_WITH",
+      "properties": {
+        "stringScore": 0.97
+      },
+      "onCriticalPath": false,
+      "weight": 0.97
+    },
+    {
+      "id": "so8",
+      "source": "so_cmp1",
+      "target": "so_g2",
+      "type": "FOUND_DIFFERENTIAL",
+      "properties": {
+        "log2FC": -3.1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "so9",
+      "source": "so_cmp1",
+      "target": "so_g3",
+      "type": "FOUND_DIFFERENTIAL",
+      "properties": {
+        "log2FC": 3.6
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "so10",
+      "source": "so_proj",
+      "target": "so_dis1",
+      "type": "STUDIES_DISEASE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "so11",
+      "source": "so_samp1",
+      "target": "so_tis1",
+      "type": "HAS_SAMPLE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "so12",
+      "source": "so_p1",
+      "target": "so_go1",
+      "type": "INTERACTS_WITH",
+      "properties": {
+        "annotation": "MAPK"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "so13",
+      "source": "so_p2",
+      "target": "so_go1",
+      "type": "INTERACTS_WITH",
+      "properties": {
+        "annotation": "MAPK"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "so_proj",
+    "so_exp1",
+    "so_samp1",
+    "so_cmp1",
+    "so_g1",
+    "so_p1",
+    "so_p2"
+  ],
+  "explainabilitySummary": "6-hop RNA-Seq to STRING PPI traversal narrows 400 differentially expressed genes down to 6 druggable MAPK cascade hubs anchored by KRas -> RAF1 (STRING score 0.99).",
+  "telemetry": {
+    "dbHits": 131,
+    "rows": 13,
+    "elapsedMs": 3.6,
+    "sqlJoins": 8,
+    "sqlMs": 3940,
+    "sqlDbHits": 1090000
+  },
+  "personas": {
+    "bioinformatics_lead": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full donor biopsy codes and project budgets visible."
+    },
+    "academic_collaborator": {
+      "redactedProperties": {
+        "Sample": [
+          "donorCode"
+        ],
+        "Project": [
+          "budgetUsdK"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Donor identifiers and internal budgets redacted via RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Inhibit KRas-RAF1 Interaction Hub (Sotorasib + Pan-RAF)",
+    "description": "Evaluate downstream MAPK cascade silencing from dual KRas/RAF1 hub inhibition (0 DB writes).",
+    "affectedNodeIds": [
+      "so_p1",
+      "so_p2",
+      "so_p3",
+      "so_go1"
+    ],
+    "metricDelta": "400 DEGs distilled to 6 druggable PPI hubs in 3.6ms"
+  },
+  "gds": {
+    "algorithm": "Degree Centrality + Louvain PPI Modules (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "KRas (P01116) and RAF1 (P04049) form the highest-centrality druggable PPI bridge",
+      "GO:0000165 MAPK Cascade is enriched at p = 1e-12 across the differential module"
+    ]
+  }
+}

@@ -1,0 +1,585 @@
+{
+  "useCase": {
+    "id": "automated-facial-recognition",
+    "number": 4,
+    "title": "Automated Facial Recognition",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_tx",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "S"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [
+      "transaction-base-model"
+    ],
+    "relatedUseCases": [
+      "synthetic-identity-fraud",
+      "entity-resolution-retail"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/automated-facial-recognition/",
+    "labels": [
+      "Account",
+      "Customer",
+      "Face"
+    ],
+    "relationships": [
+      "HAS_ACCOUNT",
+      "HAS_FACE",
+      "SIMILAR_FACE"
+    ],
+    "narrative": {
+      "tagline": "Combine biometric vector similarity with identity-graph context.",
+      "hook": "An applicant submits a clean passport\u2014but their facial vector matches two previously blacklisted mule accounts with 0.94 cosine similarity.",
+      "discoveryPrompt": "Match Biometric Embeddings",
+      "ahaMoment": "Neo4j native vector similarity connects the face embedding directly into the customer's broader device and account neighborhood while RBAC gates biometric vectors for GDPR.",
+      "businessTakeaway": "Closes biometric KYC blind spots while enforcing strict GDPR property-level security on facial embeddings.",
+      "kpiValue": "0.94",
+      "kpiLabel": "Cosine Match Score"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.1. Identify Similar Face Embeddings\nMATCH (f1:Face), (f2:Face)\nWHERE id(f1) > id(f2)\nRETURN f1.faceId AS face1, f2.faceId AS face2,\n       vector.similarity.cosine(f1.embedding, f2.embedding) as similarity\nORDER BY similarity DESC\n",
+    "sqlContrast": {
+      "joinCount": 4,
+      "estimatedSqlMs": 1400,
+      "sqlQuery": "SELECT c.*, a.* FROM face_embeddings f1\nCROSS JOIN face_embeddings f2\nJOIN customers c ON c.face_id = f2.id\nJOIN accounts a ON a.customer_id = c.id\nWHERE cosine_sim(f1.vec, f2.vec) >= 0.88;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "kyc_investigator",
+        "label": "KYC Investigator (Full)",
+        "neo4jRole": "kyc_investigator",
+        "summary": "Full biometric match metadata and customer PII visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO kyc_investigator;"
+      },
+      {
+        "id": "tier1_onboarding",
+        "label": "Tier-1 Onboarding (PII Redacted)",
+        "neo4jRole": "tier1_onboarding",
+        "summary": "Customer SSN and email masked by Neo4j property RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO tier1_onboarding;\nDENY READ {ssn, email} ON GRAPH finserv_tx NODES Customer TO tier1_onboarding;"
+      }
+    ]
+  },
+  "rootId": "c_oliver",
+  "nodes": [
+    {
+      "id": "c_oliver",
+      "label": "Customer",
+      "title": "Oliver Mercer (Claimed ID #1)",
+      "role": "root",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "kycStatus": "Flagged",
+        "ssn": "XXX-XX-4190",
+        "email": "o.mercer@proton.me",
+        "onboardingDate": "2026-02-02"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "c_daniel",
+      "label": "Customer",
+      "title": "Daniel Novak (Claimed ID #2)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "kycStatus": "Under Review",
+        "ssn": "XXX-XX-8821",
+        "email": "d.novak99@mail.com",
+        "onboardingDate": "2026-02-04"
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "c_lucas",
+      "label": "Customer",
+      "title": "Lucas Brennan (Claimed ID #3)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "kycStatus": "Suspended",
+        "ssn": "XXX-XX-3044",
+        "email": "l.brennan@gmx.net",
+        "onboardingDate": "2026-02-05"
+      },
+      "hop": 3,
+      "x": 264.3,
+      "y": 394.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "c_sophia",
+      "label": "Customer",
+      "title": "Sophia Chen (Verified)",
+      "role": "entity",
+      "risk": 0.12,
+      "community": 1,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "kycStatus": "Verified",
+        "ssn": "XXX-XX-7712",
+        "email": "s.chen@acme.io",
+        "onboardingDate": "2024-06-11"
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "c_mateo",
+      "label": "Customer",
+      "title": "Mateo Silva (Verified)",
+      "role": "entity",
+      "risk": 0.15,
+      "community": 2,
+      "centrality": 0.32,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "kycStatus": "Verified",
+        "ssn": "XXX-XX-5519",
+        "email": "m.silva@corp.com",
+        "onboardingDate": "2023-11-19"
+      },
+      "hop": 5,
+      "x": 466.9,
+      "y": 586.1,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "face_01",
+      "label": "Face",
+      "title": "Selfie Embedding #F-8801",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "vectorDim": 512,
+        "livenessScore": 0.99,
+        "captureDevice": "iPhone 15 Pro"
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "face_02",
+      "label": "Face",
+      "title": "Selfie Embedding #F-8809",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "vectorDim": 512,
+        "livenessScore": 0.98,
+        "captureDevice": "iPhone 15 Pro"
+      },
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "face_03",
+      "label": "Face",
+      "title": "Selfie Embedding #F-8814",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "vectorDim": 512,
+        "livenessScore": 0.97,
+        "captureDevice": "Pixel 9"
+      },
+      "hop": 2,
+      "x": 375.5,
+      "y": 435.5,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "face_04",
+      "label": "Face",
+      "title": "Selfie Embedding #F-1022",
+      "role": "entity",
+      "risk": 0.11,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "vectorDim": 512,
+        "livenessScore": 0.99,
+        "captureDevice": "iPhone 14"
+      },
+      "hop": 5,
+      "x": 75.6,
+      "y": 367.8,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "face_05",
+      "label": "Face",
+      "title": "Selfie Embedding #F-1049",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 2,
+      "centrality": 0.29,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "vectorDim": 512,
+        "livenessScore": 0.99,
+        "captureDevice": "Galaxy S24"
+      },
+      "hop": 5,
+      "x": 384.8,
+      "y": 109.3,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "acc_8801",
+      "label": "Account",
+      "title": "Checking #4001-8801",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.72,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 48500,
+        "tier": "New Digital",
+        "status": "Frozen"
+      },
+      "hop": 1,
+      "x": 484.6,
+      "y": 437.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_8809",
+      "label": "Account",
+      "title": "Crypto On-Ramp #4001-8809",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.78,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 62100,
+        "tier": "New Digital",
+        "status": "Flagged"
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_8814",
+      "label": "Account",
+      "title": "Credit Line #4001-8814",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.75,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 35000,
+        "tier": "Instant Credit",
+        "status": "Flagged"
+      },
+      "hop": 4,
+      "x": 188.8,
+      "y": 316.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_1022",
+      "label": "Account",
+      "title": "Savings #2004-1022",
+      "role": "entity",
+      "risk": 0.1,
+      "community": 1,
+      "centrality": 0.28,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 19400,
+        "tier": "Premier",
+        "status": "Active"
+      },
+      "hop": 5,
+      "x": 923.5,
+      "y": 153.1,
+      "extraLabels": [
+        "Party"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "fr1",
+      "source": "c_oliver",
+      "target": "face_01",
+      "type": "HAS_FACE",
+      "properties": {
+        "capturedAt": "2026-02-02T14:11Z"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "fr2",
+      "source": "face_01",
+      "target": "face_02",
+      "type": "SIMILAR_FACE",
+      "properties": {
+        "cosineSimilarity": 0.94,
+        "index": "neo4j_vector_512"
+      },
+      "onCriticalPath": true,
+      "weight": 0.94
+    },
+    {
+      "id": "fr3",
+      "source": "c_daniel",
+      "target": "face_02",
+      "type": "HAS_FACE",
+      "properties": {
+        "capturedAt": "2026-02-04T09:32Z"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "fr4",
+      "source": "face_02",
+      "target": "face_03",
+      "type": "SIMILAR_FACE",
+      "properties": {
+        "cosineSimilarity": 0.93,
+        "index": "neo4j_vector_512"
+      },
+      "onCriticalPath": true,
+      "weight": 0.93
+    },
+    {
+      "id": "fr5",
+      "source": "c_lucas",
+      "target": "face_03",
+      "type": "HAS_FACE",
+      "properties": {
+        "capturedAt": "2026-02-05T19:04Z"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "fr6",
+      "source": "face_01",
+      "target": "face_03",
+      "type": "SIMILAR_FACE",
+      "properties": {
+        "cosineSimilarity": 0.91,
+        "index": "neo4j_vector_512"
+      },
+      "onCriticalPath": false,
+      "weight": 0.91
+    },
+    {
+      "id": "fr7",
+      "source": "c_oliver",
+      "target": "acc_8801",
+      "type": "HAS_ACCOUNT",
+      "properties": {
+        "openedVia": "Mobile KYC"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "fr8",
+      "source": "c_daniel",
+      "target": "acc_8809",
+      "type": "HAS_ACCOUNT",
+      "properties": {
+        "openedVia": "Mobile KYC"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "fr9",
+      "source": "c_lucas",
+      "target": "acc_8814",
+      "type": "HAS_ACCOUNT",
+      "properties": {
+        "openedVia": "Mobile KYC"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "fr10",
+      "source": "c_sophia",
+      "target": "face_04",
+      "type": "HAS_FACE",
+      "properties": {
+        "capturedAt": "2024-06-11T10:00Z"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "fr11",
+      "source": "c_sophia",
+      "target": "acc_1022",
+      "type": "HAS_ACCOUNT",
+      "properties": {
+        "openedVia": "Branch"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "fr12",
+      "source": "c_mateo",
+      "target": "face_05",
+      "type": "HAS_FACE",
+      "properties": {
+        "capturedAt": "2023-11-19T11:20Z"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "fr13",
+      "source": "face_04",
+      "target": "face_05",
+      "type": "SIMILAR_FACE",
+      "properties": {
+        "cosineSimilarity": 0.21,
+        "index": "neo4j_vector_512"
+      },
+      "onCriticalPath": false,
+      "weight": 0.21
+    }
+  ],
+  "explainabilityPath": [
+    "c_oliver",
+    "face_01",
+    "face_02",
+    "c_daniel",
+    "acc_8809"
+  ],
+  "explainabilitySummary": "Native Neo4j 512-dim vector index matches 3 distinct KYC identities via 0.94 cosine similarity on Face embeddings, exposing $145.6K across 3 linked duplicate accounts.",
+  "telemetry": {
+    "dbHits": 96,
+    "rows": 14,
+    "elapsedMs": 2.9,
+    "sqlJoins": 5,
+    "sqlMs": 2180,
+    "sqlDbHits": 610000
+  },
+  "personas": {
+    "kyc_investigator": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full biometric match metadata and customer PII visible."
+    },
+    "tier1_onboarding": {
+      "redactedProperties": {
+        "Customer": [
+          "ssn",
+          "email"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Customer SSN and email masked by Neo4j property RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Freeze All Accounts Linked to Biometric Cluster #F-8801",
+    "description": "Simulate freezing all accounts reachable via SIMILAR_FACE >= 0.90 without mutating AuraDB.",
+    "affectedNodeIds": [
+      "acc_8801",
+      "acc_8809",
+      "acc_8814",
+      "c_daniel",
+      "c_lucas"
+    ],
+    "metricDelta": "$145,600 duplicate-identity exposure frozen in 2.9ms"
+  },
+  "gds": {
+    "algorithm": "Native Vector Index + Weakly Connected Components (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "3 separate KYC identities collapse into 1 physical individual (cosine >= 0.91)",
+      "Zero false-positive links to verified customers Sophia Chen and Mateo Silva (cosine 0.21)"
+    ]
+  }
+}

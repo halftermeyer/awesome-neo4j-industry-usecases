@@ -1,0 +1,522 @@
+{
+  "useCase": {
+    "id": "mule-account-mitigation",
+    "number": 13,
+    "title": "Mule Account Mitigation",
+    "industry": "finserv",
+    "subDomain": "Whitepapers",
+    "database": "finserv_tx",
+    "isFlagship": true,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "betweenness",
+      "pageRank",
+      "shortestPath"
+    ],
+    "sharedModels": [
+      "transaction-base-model"
+    ],
+    "relatedUseCases": [
+      "transaction-ring",
+      "transaction-monitoring",
+      "account-takeover-fraud"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/whitepapers/finserv/fraud/mule-account-mitigation/",
+    "labels": [
+      "Account",
+      "Customer"
+    ],
+    "relationships": [
+      "HAS_ACCOUNT",
+      "TRANSFERS_TO"
+    ],
+    "narrative": {
+      "tagline": "Pinpoint pass-through money mules using Betweenness Centrality shifts.",
+      "hook": "Dormant student accounts suddenly become high-traffic bridges between victims and cash-out ATMs\u2014how do you spot the bridge before funds vanish?",
+      "discoveryPrompt": "Highlight High-Betweenness Mules",
+      "ahaMoment": "Serverless Betweenness + PageRank pinpoints the exact pass-through mule bridges routing illicit flows across otherwise separate clusters.",
+      "businessTakeaway": "Disrupts money-mule networks at the bridge layer rather than chasing disposable feeder accounts.",
+      "kpiValue": "4.6x",
+      "kpiLabel": "Mule Bridge Centrality"
+    },
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (src:Account)-[:TRANSFERS_TO]->(mule:Account)-[:TRANSFERS_TO]->(dst:Account)\nWHERE coalesce(mule.betweenness, 0) > 15.0\nRETURN p ORDER BY mule.betweenness DESC LIMIT 30\n",
+    "gdsQuery": "gds.betweenness.stream(G)\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 11000,
+      "sqlQuery": "-- Betweenness centrality requires all-pairs shortest paths (infeasible in standard SQL)\nSELECT src, dst, COUNT(*) FROM transfers GROUP BY src, dst;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "fincrime_lead",
+        "label": "FinCrime Lead (Full)",
+        "neo4jRole": "fincrime_lead",
+        "summary": "Full victim & mule account IBANs and phone numbers visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fincrime_lead;"
+      },
+      {
+        "id": "branch_teller",
+        "label": "Branch Teller (PII Masked)",
+        "neo4jRole": "branch_teller",
+        "summary": "Customer phone numbers and IBANs masked by Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_teller;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO branch_teller;\nDENY READ {phone} ON GRAPH finserv_tx NODES Customer TO branch_teller;"
+      }
+    ]
+  },
+  "rootId": "mu_a1",
+  "nodes": [
+    {
+      "id": "mu_a1",
+      "label": "Account",
+      "title": "Victim Acct #1001",
+      "role": "root",
+      "risk": 0.52,
+      "community": 0,
+      "centrality": 0.61,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 4100,
+        "accountAgeDays": 1820,
+        "iban": "GB29-1001"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_a2",
+      "label": "Account",
+      "title": "Victim Acct #1002",
+      "role": "entity",
+      "risk": 0.49,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 6800,
+        "accountAgeDays": 1410,
+        "iban": "GB29-1002"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_a3",
+      "label": "Account",
+      "title": "Victim Acct #1003",
+      "role": "entity",
+      "risk": 0.45,
+      "community": 0,
+      "centrality": 0.54,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 2900,
+        "accountAgeDays": 980,
+        "iban": "GB29-1003"
+      },
+      "hop": 2,
+      "x": 801.5,
+      "y": 420.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_hub",
+      "label": "Account",
+      "title": "Mule Funnel #9904 (Bridge)",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 1,
+      "centrality": 0.99,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 140,
+        "accountAgeDays": 19,
+        "betweenness": 4.6,
+        "iban": "GB29-9904"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_a5",
+      "label": "Account",
+      "title": "Layering Mule #9908",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 310,
+        "accountAgeDays": 24,
+        "betweenness": 2.9,
+        "iban": "GB29-9908"
+      },
+      "hop": 2,
+      "x": 494.5,
+      "y": 515.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_cash",
+      "label": "Account",
+      "title": "Crypto Cash-Out #9999",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 2,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 124500,
+        "accountAgeDays": 11,
+        "iban": "EE41-9999"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_a7",
+      "label": "Account",
+      "title": "Local Grocery #3010",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 3,
+      "centrality": 0.22,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsd": 42000,
+        "accountAgeDays": 2100,
+        "iban": "GB29-3010"
+      },
+      "hop": 1,
+      "x": 677.8,
+      "y": 433.8,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_c1",
+      "label": "Customer",
+      "title": "Margaret Ellis (Victim)",
+      "role": "entity",
+      "risk": 0.41,
+      "community": 0,
+      "centrality": 0.45,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "age": 72,
+        "kycTier": "Retail",
+        "phone": "+44-7700-900112"
+      },
+      "hop": 1,
+      "x": 337.3,
+      "y": 353.4,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_c2",
+      "label": "Customer",
+      "title": "Liam O'Connor (Recruited Mule)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "age": 21,
+        "kycTier": "Student",
+        "phone": "+44-7700-900884"
+      },
+      "hop": 2,
+      "x": 282.3,
+      "y": 356.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_c3",
+      "label": "Customer",
+      "title": "Sasha Petrov (Controller)",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 2,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "age": 34,
+        "kycTier": "Offshore",
+        "phone": "+372-555-0199"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_c4",
+      "label": "Customer",
+      "title": "Arthur Bell (Victim)",
+      "role": "entity",
+      "risk": 0.38,
+      "community": 0,
+      "centrality": 0.42,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "age": 68,
+        "kycTier": "Retail",
+        "phone": "+44-7700-900321"
+      },
+      "hop": 3,
+      "x": 219.4,
+      "y": 403.2,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "mu_c5",
+      "label": "Customer",
+      "title": "Chloe Patel (Verified)",
+      "role": "entity",
+      "risk": 0.09,
+      "community": 3,
+      "centrality": 0.21,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "age": 39,
+        "kycTier": "Retail",
+        "phone": "+44-7700-900419"
+      },
+      "hop": 2,
+      "x": 433.9,
+      "y": 175.5,
+      "extraLabels": [
+        "Party"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "mm1",
+      "source": "mu_c1",
+      "target": "mu_a1",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mm2",
+      "source": "mu_a1",
+      "target": "mu_hub",
+      "type": "TRANSFERS_TO",
+      "properties": {
+        "amountUsd": 18500,
+        "speedMin": 4
+      },
+      "onCriticalPath": true,
+      "weight": 18.5
+    },
+    {
+      "id": "mm3",
+      "source": "mu_a2",
+      "target": "mu_hub",
+      "type": "TRANSFERS_TO",
+      "properties": {
+        "amountUsd": 24000,
+        "speedMin": 6
+      },
+      "onCriticalPath": false,
+      "weight": 24.0
+    },
+    {
+      "id": "mm4",
+      "source": "mu_a3",
+      "target": "mu_hub",
+      "type": "TRANSFERS_TO",
+      "properties": {
+        "amountUsd": 14200,
+        "speedMin": 9
+      },
+      "onCriticalPath": false,
+      "weight": 14.2
+    },
+    {
+      "id": "mm5",
+      "source": "mu_hub",
+      "target": "mu_a5",
+      "type": "TRANSFERS_TO",
+      "properties": {
+        "amountUsd": 56100,
+        "speedMin": 11
+      },
+      "onCriticalPath": true,
+      "weight": 56.1
+    },
+    {
+      "id": "mm6",
+      "source": "mu_a5",
+      "target": "mu_cash",
+      "type": "TRANSFERS_TO",
+      "properties": {
+        "amountUsd": 55800,
+        "speedMin": 7
+      },
+      "onCriticalPath": true,
+      "weight": 55.8
+    },
+    {
+      "id": "mm7",
+      "source": "mu_c2",
+      "target": "mu_hub",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mm8",
+      "source": "mu_c2",
+      "target": "mu_a5",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mm9",
+      "source": "mu_c3",
+      "target": "mu_cash",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mm10",
+      "source": "mu_c4",
+      "target": "mu_a2",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mm11",
+      "source": "mu_c5",
+      "target": "mu_a7",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mm12",
+      "source": "mu_a1",
+      "target": "mu_a7",
+      "type": "TRANSFERS_TO",
+      "properties": {
+        "amountUsd": 120,
+        "speedMin": 0
+      },
+      "onCriticalPath": false,
+      "weight": 0.12
+    }
+  ],
+  "explainabilityPath": [
+    "mu_a1",
+    "mu_hub",
+    "mu_a5",
+    "mu_cash",
+    "mu_c3"
+  ],
+  "explainabilitySummary": "Betweenness centrality flags 19-day-old Mule Funnel #9904 (4.6x normal bridge centrality) aggregating 3 APP-scam victims and forwarding $55.8K to offshore crypto cash-out within 18 minutes.",
+  "telemetry": {
+    "dbHits": 102,
+    "rows": 12,
+    "elapsedMs": 2.6,
+    "sqlJoins": 6,
+    "sqlMs": 2890,
+    "sqlDbHits": 810000
+  },
+  "personas": {
+    "fincrime_lead": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full victim & mule account IBANs and phone numbers visible."
+    },
+    "branch_teller": {
+      "redactedProperties": {
+        "Account": [
+          "iban"
+        ],
+        "Customer": [
+          "phone"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Customer phone numbers and IBANs masked by Neo4j RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Freeze Mule Funnel #9904 & Layering Mule #9908",
+    "description": "Simulate cutting the high-betweenness mule bridge before funds exit to Crypto Cash-Out #9999.",
+    "affectedNodeIds": [
+      "mu_hub",
+      "mu_a5",
+      "mu_cash"
+    ],
+    "metricDelta": "$56,100 APP-scam proceeds intercepted before crypto exit"
+  },
+  "gds": {
+    "algorithm": "Betweenness Centrality + PageRank + Shortest Path (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Mule Funnel #9904 scores 4.6x higher betweenness centrality than any retail account",
+      "Pass-through ratio is 99.1% ($56.1K out vs $56.7K in within 11 minutes)"
+    ]
+  }
+}

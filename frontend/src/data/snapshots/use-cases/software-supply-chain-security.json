@@ -1,0 +1,519 @@
+{
+  "useCase": {
+    "id": "software-supply-chain-security",
+    "number": 34,
+    "title": "Software Supply Chain Security (SBOM Graphs)",
+    "industry": "cybersecurity",
+    "subDomain": "Supply Chain & AppSec",
+    "database": "cybersecurity",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "vulnerability-prioritization",
+      "attack-path-analysis",
+      "chemicals-of-concern"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/cybersecurity/software-supply-chain-security/",
+    "labels": [
+      "Artifact",
+      "CVE",
+      "ComputeInstance",
+      "Library",
+      "Repository"
+    ],
+    "relationships": [
+      "AFFECTS",
+      "BUILT_FROM",
+      "DEPENDENCY_OF",
+      "RUNNING_AS"
+    ],
+    "narrative": {
+      "tagline": "Trace zero-day transitive libraries from code repo to live cloud containers.",
+      "hook": "A zero-day hits a logging library buried 5 transitive dependencies deep\u2014which production containers are live-exposed right now?",
+      "discoveryPrompt": "Explode Transitive SBOM Graph",
+      "ahaMoment": "Recursive :DEPENDENCY_OF* traversal pinpoints one internal shared base library whose upgrade patches 48 downstream microservices at once.",
+      "businessTakeaway": "Delivers Log4j-ready code-to-cloud SBOM blast-radius answers in milliseconds.",
+      "kpiValue": "1 lib -> 48",
+      "kpiLabel": "Services Patched Together"
+    },
+    "cypherQuery": "// Hand-built, domain-faithful Cypher (official Neo4j doc page contains no inline Cypher)\nMATCH p = (cve:CVE {id: 'CVE-2026-0042'})-[:AFFECTS]->(:Library)-[:DEPENDENCY_OF*1..5]->(art:Artifact)-[:RUNNING_AS]->(ci:ComputeInstance)\nRETURN p LIMIT 30\n",
+    "sqlContrast": {
+      "joinCount": 7,
+      "estimatedSqlMs": 13200,
+      "sqlQuery": "WITH RECURSIVE sbom AS (\n  SELECT lib_id, parent_id FROM sbom_deps WHERE lib_id = 'log-core'\n  UNION ALL SELECT s.lib_id, d.parent_id FROM sbom s JOIN sbom_deps d ON s.parent_id = d.lib_id\n) SELECT * FROM sbom JOIN runtime_containers rc ON sbom.parent_id = rc.artifact_id;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "appsec_lead",
+        "label": "AppSec Lead (Full)",
+        "neo4jRole": "appsec_lead",
+        "summary": "Full cluster internal IPs, OCI digests, and maintainer groups visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO appsec_lead;"
+      },
+      {
+        "id": "external_vendor",
+        "label": "External Vendor (PBAC Pruned)",
+        "neo4jRole": "external_vendor",
+        "summary": "Production cluster IPs & digests masked via Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO external_vendor;\nDENY READ {internalIp} ON GRAPH cybersecurity NODES ComputeInstance TO external_vendor;\nDENY READ {sha256} ON GRAPH cybersecurity NODES Artifact TO external_vendor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_vendor"
+      }
+    ]
+  },
+  "rootId": "sb_cve1",
+  "nodes": [
+    {
+      "id": "sb_cve1",
+      "label": "CVE",
+      "title": "CVE-2025-55182 (Critical RCE)",
+      "role": "root",
+      "risk": 1.0,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "cvss": 9.9,
+        "disclosed": "2026-02-08"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "ExposureSignal"
+      ]
+    },
+    {
+      "id": "sb_lib1",
+      "label": "Library",
+      "title": "log-codec-core 2.14.1 (Transitive)",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 0,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "purl": "pkg:maven/org.codec/log-codec-core@2.14.1",
+        "depth": 3
+      },
+      "hop": 1,
+      "x": 639.4,
+      "y": 237.3,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_lib2",
+      "label": "Library",
+      "title": "http-telemetry-sdk 4.2.0",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "purl": "pkg:maven/io.tel/http-telemetry-sdk@4.2.0",
+        "depth": 2
+      },
+      "hop": 2,
+      "x": 748.5,
+      "y": 242.4,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_lib3",
+      "label": "Library",
+      "title": "enterprise-auth-kit 1.9.3",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "purl": "pkg:maven/com.corp/enterprise-auth-kit@1.9.3",
+        "depth": 1
+      },
+      "hop": 3,
+      "x": 856.6,
+      "y": 285.0,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_lib4",
+      "label": "Library",
+      "title": "clean-json-parser 3.0.2",
+      "role": "entity",
+      "risk": 0.1,
+      "community": 1,
+      "centrality": 0.28,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "purl": "pkg:maven/io.json/clean-json-parser@3.0.2",
+        "depth": 1
+      },
+      "hop": 6,
+      "x": 843.5,
+      "y": 568.5,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_art1",
+      "label": "Artifact",
+      "title": "payments-gateway:v4.12.0 (OCI)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "sha256": "sha256:9f2a...8c1",
+        "sbomFormat": "CycloneDX 1.6"
+      },
+      "hop": 4,
+      "x": 927.7,
+      "y": 363.3,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_art2",
+      "label": "Artifact",
+      "title": "billing-worker:v2.8.1 (OCI)",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "sha256": "sha256:4b1c...2d9",
+        "sbomFormat": "CycloneDX 1.6"
+      },
+      "hop": 3,
+      "x": 294.2,
+      "y": 389.3,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_art3",
+      "label": "Artifact",
+      "title": "static-docs:v1.3.0 (OCI)",
+      "role": "entity",
+      "risk": 0.09,
+      "community": 1,
+      "centrality": 0.24,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "sha256": "sha256:1a7e...0f4",
+        "sbomFormat": "SPDX 2.3"
+      },
+      "hop": 5,
+      "x": 929.7,
+      "y": 464.9,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_repo1",
+      "label": "Repository",
+      "title": "github.com/corp/payments-gateway",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.83,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "branch": "main",
+        "maintainers": "payments-core"
+      },
+      "hop": 5,
+      "x": 226.5,
+      "y": 449.8,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_repo2",
+      "label": "Repository",
+      "title": "github.com/corp/billing-worker",
+      "role": "entity",
+      "risk": 0.82,
+      "community": 0,
+      "centrality": 0.77,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "branch": "main",
+        "maintainers": "finops-eng"
+      },
+      "hop": 4,
+      "x": 363.9,
+      "y": 494.4,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_ci1",
+      "label": "ComputeInstance",
+      "title": "eks-prod-us-east-1 (48 Pods)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "cluster": "prod-us-east-1",
+        "internalIp": "10.24.88.14"
+      },
+      "hop": 5,
+      "x": 562.4,
+      "y": 92.6,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    },
+    {
+      "id": "sb_ci2",
+      "label": "ComputeInstance",
+      "title": "eks-prod-eu-west-1 (16 Pods)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "cluster": "prod-eu-west-1",
+        "internalIp": "10.28.14.90"
+      },
+      "hop": 4,
+      "x": 411.1,
+      "y": 144.4,
+      "extraLabels": [
+        "Infrastructure"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "sb1",
+      "source": "sb_cve1",
+      "target": "sb_lib1",
+      "type": "AFFECTS",
+      "properties": {
+        "fixedVersion": "2.14.2"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sb2",
+      "source": "sb_lib1",
+      "target": "sb_lib2",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "scope": "compile"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sb3",
+      "source": "sb_lib2",
+      "target": "sb_lib3",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "scope": "compile"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sb4",
+      "source": "sb_lib3",
+      "target": "sb_art1",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "scope": "runtime"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sb5",
+      "source": "sb_art1",
+      "target": "sb_ci1",
+      "type": "RUNNING_AS",
+      "properties": {
+        "replicas": 48
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sb6",
+      "source": "sb_lib3",
+      "target": "sb_art2",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "scope": "runtime"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sb7",
+      "source": "sb_art2",
+      "target": "sb_ci2",
+      "type": "RUNNING_AS",
+      "properties": {
+        "replicas": 16
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sb8",
+      "source": "sb_art1",
+      "target": "sb_repo1",
+      "type": "BUILT_FROM",
+      "properties": {
+        "ciPipeline": "gh-actions"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sb9",
+      "source": "sb_art2",
+      "target": "sb_repo2",
+      "type": "BUILT_FROM",
+      "properties": {
+        "ciPipeline": "gh-actions"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sb10",
+      "source": "sb_lib4",
+      "target": "sb_art3",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "scope": "runtime"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sb11",
+      "source": "sb_art3",
+      "target": "sb_ci2",
+      "type": "RUNNING_AS",
+      "properties": {
+        "replicas": 2
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sb12",
+      "source": "sb_lib2",
+      "target": "sb_art2",
+      "type": "DEPENDENCY_OF",
+      "properties": {
+        "scope": "compile"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "sb_cve1",
+    "sb_lib1",
+    "sb_lib2",
+    "sb_lib3",
+    "sb_art1",
+    "sb_ci1"
+  ],
+  "explainabilitySummary": "5-hop CycloneDX SBOM traversal traces a 3-level transitive Maven CVE (log-codec-core 2.14.1) through enterprise-auth-kit into 48 live production Kubernetes pods \u2014 patched via 1 upstream PR.",
+  "telemetry": {
+    "dbHits": 101,
+    "rows": 12,
+    "elapsedMs": 2.5,
+    "sqlJoins": 7,
+    "sqlMs": 3410,
+    "sqlDbHits": 910000
+  },
+  "personas": {
+    "appsec_lead": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full cluster internal IPs, OCI digests, and maintainer groups visible."
+    },
+    "external_vendor": {
+      "redactedProperties": {
+        "ComputeInstance": [
+          "internalIp"
+        ],
+        "Artifact": [
+          "sha256"
+        ]
+      },
+      "prunedNodeIds": [
+        "sb_repo2"
+      ],
+      "summary": "Production cluster IPs & digests masked via Neo4j RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Bump log-codec-core 2.14.1 -> 2.14.2 in enterprise-auth-kit",
+    "description": "Simulate single upstream dependency patch remediating all 64 production pods (0 DB writes).",
+    "affectedNodeIds": [
+      "sb_lib1",
+      "sb_lib2",
+      "sb_lib3",
+      "sb_art1",
+      "sb_art2",
+      "sb_ci1",
+      "sb_ci2"
+    ],
+    "metricDelta": "1 upstream library patch remediates 48+16 live production pods simultaneously"
+  },
+  "gds": {
+    "algorithm": "Transitive Reachability + PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "enterprise-auth-kit is the #1 transitive fan-out choke point across 2 production EKS clusters",
+      "static-docs:v1.3.0 has zero path to CVE-2025-55182 (no unnecessary rebuild)"
+    ]
+  }
+}

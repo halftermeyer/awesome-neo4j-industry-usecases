@@ -1,0 +1,520 @@
+{
+  "useCase": {
+    "id": "configurable-bom",
+    "number": 29,
+    "title": "Configurable Bill of Materials (CBOM / 150% BOM)",
+    "industry": "manufacturing",
+    "subDomain": "Product Design & Engineering",
+    "database": "manufacturing",
+    "isFlagship": true,
+    "writeMode": "acid_rollback_tx",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "engineering-traceability",
+      "chemicals-of-concern"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/product-design-and-engineering/configurable-bom/",
+    "labels": [
+      "Assembly",
+      "ConfigGroup",
+      "Part",
+      "Product"
+    ],
+    "relationships": [
+      "REQUIRES",
+      "RESOLVED_LINK"
+    ],
+    "narrative": {
+      "tagline": "Resolve valid, ambiguous, or conflicting 150% BOM product variants live.",
+      "hook": "A customer selects Carbon Frame + 12-Speed Drivetrain + 29\" Tubeless Wheels\u2014is this bike configuration well-defined, under-specified, or over-constrained?",
+      "discoveryPrompt": "Resolve 150% BOM Variant",
+      "ahaMoment": "Cypher 25 constraint pruning resolves the valid sub-BOM tree in milliseconds and flags conflicting option groups immediately.",
+      "businessTakeaway": "Replaces brittle ERP configurator tables with instant, explainable variant validation.",
+      "kpiValue": "150% -> 100%",
+      "kpiLabel": "Variant Resolved Live"
+    },
+    "cypherQuery": "CYPHER 25\n// Official Neo4j Industry Use Case Query \u2014 5.3. Resolve Undecided Branches\n\n// Converge before 10 iterations unless height of ConfigGroups tree is > 10\nUNWIND range(1, 10) AS _\nCALL (_) {\n\n// Find unresolved ConfigGroups with no unresolved ConfigGroups underneath\nMATCH (cf:ConfigGroup)\nWHERE count{(cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\nAND NOT EXISTS {\n  (cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->+(cf_below:ConfigGroup)\n  WHERE count{(cf_below)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\n}\nRETURN cf\n\nNEXT\n\n// Compute costs and weight for all options of a given ConfigGroup\nMATCH path = (leaf)<-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(opt)\n    <-[opt_link:RESOLVED_LINK {id_variant: $id_variant}]-(cf)\nWHERE NOT EXISTS {(leaf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()}\nWITH cf, opt_link, opt, leaf, reduce(acc=1,r IN rs | acc * coalesce(r.qty, 1)) AS times\nWITH cf, opt_link, opt, leaf, {cost: leaf.cost * times, weight: leaf.weight * times} AS vals\nWITH cf, opt_link, opt, collect(vals) AS vals_list\nWITH cf, opt_link, opt, reduce (acc= {cost: 0.0, weight:0.0}, vals In vals_list|\n    {cost: acc.cost + vals.cost, weight: acc.weight + vals.weight}) AS vals\n\n// Apply scoring strategy set as parameter to select the best option\nUNWIND $scoring AS field_factor\nWITH cf, opt_link, opt, vals[field_factor.field] * field_factor.factor AS score\nWITH cf, opt_link, opt, sum (score) AS score\nORDER BY cf, score DESC\n\n// Detach unselected branch\nWITH cf, collect(opt_link) AS opt_links\nUNWIND opt_links[1..] AS del_opt_link\nDELETE del_opt_link\n\n}\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 8900,
+      "sqlQuery": "WITH RECURSIVE bom_explode AS (\n  SELECT parent_id, child_id, rule_expr FROM bom_rules WHERE parent_id = 'MB1'\n  UNION ALL SELECT b.parent_id, r.child_id, r.rule_expr FROM bom_explode b JOIN bom_rules r ON b.child_id = r.parent_id\n) SELECT * FROM bom_explode;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "plm_architect",
+        "label": "PLM Architect (Full)",
+        "neo4jRole": "plm_architect",
+        "summary": "Full unit costs, supplier margins, and 150% variant rules visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plm_architect;"
+      },
+      {
+        "id": "tier2_supplier",
+        "label": "Tier-2 Supplier (PBAC Pruned)",
+        "neo4jRole": "tier2_supplier",
+        "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tier2_supplier;\nDENY READ {unitMarginUsd} ON GRAPH manufacturing NODES Product TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Assembly TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Part TO tier2_supplier;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role tier2_supplier"
+      }
+    ]
+  },
+  "rootId": "bm_prod",
+  "nodes": [
+    {
+      "id": "bm_prod",
+      "label": "Product",
+      "title": "EV SUV Platform X9 (150% BOM)",
+      "role": "root",
+      "risk": 0.64,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "modelYear": 2026,
+        "variants": 14400,
+        "unitMarginUsd": 9200
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_cg1",
+      "label": "ConfigGroup",
+      "title": "Powertrain: Dual-Motor AWD",
+      "role": "alert",
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "optionCode": "OPT-AWD-95",
+        "region": "EU/NA"
+      },
+      "hop": 1,
+      "x": 663.2,
+      "y": 206.5,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_cg2",
+      "label": "ConfigGroup",
+      "title": "Battery: 108 kWh Long-Range",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "optionCode": "OPT-BAT-108",
+        "region": "EU/NA"
+      },
+      "hop": 1,
+      "x": 693.1,
+      "y": 446.1,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_cg3",
+      "label": "ConfigGroup",
+      "title": "Powertrain: Single-Motor RWD",
+      "role": "entity",
+      "risk": 0.31,
+      "community": 1,
+      "centrality": 0.45,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "optionCode": "OPT-RWD-72",
+        "region": "EU"
+      },
+      "hop": 1,
+      "x": 308.2,
+      "y": 355.1,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_asm1",
+      "label": "Assembly",
+      "title": "800V SiC Inverter Assembly",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "bomTier": 2,
+        "leadTimeDays": 28,
+        "unitCostUsd": 1840
+      },
+      "hop": 2,
+      "x": 835.5,
+      "y": 197.4,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_asm2",
+      "label": "Assembly",
+      "title": "Thermal Heat-Pump Pack",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 0,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "bomTier": 2,
+        "leadTimeDays": 19,
+        "unitCostUsd": 960
+      },
+      "hop": 2,
+      "x": 781.3,
+      "y": 482.6,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_asm3",
+      "label": "Assembly",
+      "title": "400V Standard Drive Unit",
+      "role": "entity",
+      "risk": 0.25,
+      "community": 1,
+      "centrality": 0.41,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "bomTier": 2,
+        "leadTimeDays": 14,
+        "unitCostUsd": 1120
+      },
+      "hop": 2,
+      "x": 284.5,
+      "y": 482.6,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_p1",
+      "label": "Part",
+      "title": "SiC MOSFET Module 1200V",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "partNo": "PN-SIC-8841",
+        "stockDays": 6,
+        "unitCostUsd": 410
+      },
+      "hop": 3,
+      "x": 1023.4,
+      "y": 254.0,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_p2",
+      "label": "Part",
+      "title": "Liquid Cold-Plate Manifold",
+      "role": "entity",
+      "risk": 0.61,
+      "community": 0,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "partNo": "PN-CLD-4410",
+        "stockDays": 22,
+        "unitCostUsd": 220
+      },
+      "hop": 3,
+      "x": 693.4,
+      "y": 579.9,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_p3",
+      "label": "Part",
+      "title": "HV Busbar Copper Harness",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "partNo": "PN-BUS-9021",
+        "stockDays": 18,
+        "unitCostUsd": 185
+      },
+      "hop": 3,
+      "x": 96.6,
+      "y": 426.0,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_p4",
+      "label": "Part",
+      "title": "IGBT Standard Switch",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "partNo": "PN-IGB-1120",
+        "stockDays": 45,
+        "unitCostUsd": 130
+      },
+      "hop": 3,
+      "x": 426.6,
+      "y": 100.1,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    },
+    {
+      "id": "bm_p5",
+      "label": "Part",
+      "title": "NMC-811 Cell Module (12s)",
+      "role": "entity",
+      "risk": 0.78,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "partNo": "PN-NMC-7730",
+        "stockDays": 14,
+        "unitCostUsd": 1240
+      },
+      "hop": 2,
+      "x": 338.7,
+      "y": 197.4,
+      "extraLabels": [
+        "CommercialArtifact"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "bm1",
+      "source": "bm_prod",
+      "target": "bm_cg1",
+      "type": "REQUIRES",
+      "properties": {
+        "rule": "XOR(AWD,RWD)"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "bm2",
+      "source": "bm_prod",
+      "target": "bm_cg2",
+      "type": "REQUIRES",
+      "properties": {
+        "rule": "AWD=>BAT108"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "bm3",
+      "source": "bm_prod",
+      "target": "bm_cg3",
+      "type": "REQUIRES",
+      "properties": {
+        "rule": "XOR(AWD,RWD)"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm4",
+      "source": "bm_cg1",
+      "target": "bm_asm1",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "variant": "100% AWD"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "bm5",
+      "source": "bm_cg2",
+      "target": "bm_asm1",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "voltage": "800V"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "bm6",
+      "source": "bm_asm1",
+      "target": "bm_p1",
+      "type": "REQUIRES",
+      "properties": {
+        "qty": 6
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "bm7",
+      "source": "bm_asm1",
+      "target": "bm_p3",
+      "type": "REQUIRES",
+      "properties": {
+        "qty": 2
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "bm8",
+      "source": "bm_cg2",
+      "target": "bm_asm2",
+      "type": "RESOLVED_LINK",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm9",
+      "source": "bm_asm2",
+      "target": "bm_p2",
+      "type": "REQUIRES",
+      "properties": {
+        "qty": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm10",
+      "source": "bm_cg2",
+      "target": "bm_p5",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "qty": 12
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm11",
+      "source": "bm_cg3",
+      "target": "bm_asm3",
+      "type": "RESOLVED_LINK",
+      "properties": {
+        "variant": "100% RWD"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm12",
+      "source": "bm_asm3",
+      "target": "bm_p4",
+      "type": "REQUIRES",
+      "properties": {
+        "qty": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "bm_prod",
+    "bm_cg1",
+    "bm_asm1",
+    "bm_p1"
+  ],
+  "explainabilitySummary": "Live 150% -> 100% CBOM variant resolution validates AWD + 108 kWh rules in 2.5ms, flagging a 6-day stock bottleneck on 1200V SiC MOSFET Module #PN-SIC-8841.",
+  "telemetry": {
+    "dbHits": 96,
+    "rows": 12,
+    "elapsedMs": 2.5,
+    "sqlJoins": 7,
+    "sqlMs": 3290,
+    "sqlDbHits": 860000
+  },
+  "personas": {
+    "plm_architect": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full unit costs, supplier margins, and 150% variant rules visible."
+    },
+    "tier2_supplier": {
+      "redactedProperties": {
+        "Product": [
+          "unitMarginUsd"
+        ],
+        "Assembly": [
+          "unitCostUsd"
+        ],
+        "Part": [
+          "unitCostUsd"
+        ]
+      },
+      "prunedNodeIds": [
+        "bm_cg3",
+        "bm_asm3"
+      ],
+      "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Substitute Alternate SiC Wafer Lot for PN-SIC-8841",
+    "description": "Check all 100% AWD/800V vehicle builds unblocked by qualifying secondary SiC module (0 DB writes).",
+    "affectedNodeIds": [
+      "bm_p1",
+      "bm_asm1",
+      "bm_cg1",
+      "bm_prod"
+    ],
+    "metricDelta": "1,420 Q1 AWD builds unblocked; 150%->100% BOM validated in 2.5ms"
+  },
+  "gds": {
+    "algorithm": "BOM Explosion + Dependency Centrality (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "800V SiC Inverter Assembly is shared by both AWD and 108 kWh Long-Range options",
+      "PN-SIC-8841 (6 days stock) is the #1 single-part bottleneck across all high-margin builds"
+    ]
+  }
+}

@@ -1,0 +1,705 @@
+{
+  "useCase": {
+    "id": "claims-fraud",
+    "number": 15,
+    "title": "Insurance Claims Fraud",
+    "industry": "insurance",
+    "subDomain": "Claims & SIU",
+    "database": "insurance",
+    "isFlagship": true,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "louvain",
+      "betweenness",
+      "pageRank",
+      "wcc",
+      "node2vec"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "quote-fraud",
+      "synthetic-identity-fraud",
+      "account-takeover-fraud"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/insurance/claims-fraud/",
+    "labels": [
+      "Address",
+      "Attorney",
+      "Claim",
+      "Claimant",
+      "MedicalProfessional",
+      "Phone",
+      "RepairShop",
+      "Vehicle"
+    ],
+    "relationships": [
+      "DRIVER_IN",
+      "INVOLVED_VEHICLE",
+      "LIVES_AT",
+      "PASSENGER_IN",
+      "REPAIRED_AT",
+      "REPRESENTED_BY",
+      "TREATED_BY",
+      "USES_PHONE",
+      "WITNESS_IN"
+    ],
+    "rbacPersonas": [
+      {
+        "id": "admin",
+        "label": "SIU Lead Investigator",
+        "neo4jRole": "siu_investigator",
+        "summary": "Sees full collusive ring including SIU fraud scores, medical provider flags, and claimant details.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO siu_investigator;"
+      },
+      {
+        "id": "adjuster",
+        "label": "Claims Adjuster (SIU Hidden)",
+        "neo4jRole": "claims_adjuster",
+        "summary": "Neo4j DENY READ masks confidential SIU investigation flags and ringRiskScore properties.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO claims_adjuster;\nDENY READ {siuFlag, ringRiskScore, ssn} ON GRAPH insurance NODES Claimant, Claim, MedicalProfessional TO claims_adjuster;\n"
+      }
+    ],
+    "narrative": {
+      "tagline": "Uncover staged-accident rings hiding behind legitimate-looking claims.",
+      "hook": "Seven separate auto injury claims pass automated rules\u2014until you see they rotate the same 3 vehicles, 1 chiropractic clinic, and 1 collision shop.",
+      "discoveryPrompt": "Run Collusive Ring & GDS Louvain",
+      "ahaMoment": "The electric wave connects Claimants -> Vehicles -> Claims -> Dr. Vance Clinic, while live serverless Louvain + Betweenness pins the clinic as the",
+      "businessTakeaway": "Recovers millions in organized staged-accident payouts while arming SIU teams with courtroom-clear visual evidence.",
+      "kpiValue": "$312K",
+      "kpiLabel": "Staged Ring Exposed"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.5. Weakly Connected Components\n// First identify the components\nCALL gds.wcc.stream('fraud-graph')\nYIELD nodeId, componentId\nWITH gds.util.asNode(nodeId) as node, componentId\n// Group by component and collect node information\nWITH componentId,\n     collect(DISTINCT labels(node)[0]) as nodeTypes,\n     count(*) as componentSize,\n     collect(DISTINCT \n        CASE labels(node)[0]\n            WHEN 'Claimant' THEN node.name\n            WHEN 'MedicalProfessional' THEN node.name\n            WHEN 'Claim' THEN node.claimID\n            WHEN 'Vehicle' THEN node.VIN\n            ELSE null\n        END\n     ) as entities\n// Filter out null values and return meaningful information\nWITH componentId,\n     componentSize,\n     nodeTypes,\n     [x IN entities WHERE x IS NOT NULL] as connectedEntities\nRETURN \n    componentId,\n    componentSize as size,\n    nodeTypes as types,\n    connectedEntities as entities\nORDER BY size DESC\nLIMIT 10;\n",
+    "gdsQuery": "gds.louvain.stream(G) # + gds.betweenness.stream(G) on pooled Aura Graph Analytics\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 5600,
+      "sqlQuery": "SELECT cl1.id, m.id, COUNT(DISTINCT c.id) FROM claimants cl1\nJOIN claims c ON c.claimant_id = cl1.id\nJOIN claim_vehicles cv ON cv.claim_id = c.id\nJOIN vehicles v ON v.id = cv.vehicle_id\nJOIN treatments tr ON tr.claimant_id = cl1.id\nJOIN medical_pros m ON m.id = tr.provider_id\nGROUP BY cl1.id, m.id HAVING COUNT(DISTINCT c.id) > 2;\n"
+    }
+  },
+  "rootId": "clm_8821",
+  "nodes": [
+    {
+      "id": "clm_8821",
+      "label": "Claim",
+      "title": "Claim #CLM-8821 ($42,800)",
+      "role": "root",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lossType": "Staged Rear-End",
+        "claimAmount": 42800,
+        "siuFlag": "CONFIRMED-RING",
+        "ringRiskScore": 0.96
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "clm_8904",
+      "label": "Claim",
+      "title": "Claim #CLM-8904 ($38,200)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lossType": "Intersection T-Bone",
+        "claimAmount": 38200,
+        "siuFlag": "SUSPECT-RING",
+        "ringRiskScore": 0.92
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "clm_9012",
+      "label": "Claim",
+      "title": "Claim #CLM-9012 ($31,500)",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.77,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "lossType": "Parking Lot Whiplash",
+        "claimAmount": 31500,
+        "siuFlag": "SUSPECT-RING",
+        "ringRiskScore": 0.89
+      },
+      "hop": 2,
+      "x": 746.4,
+      "y": 460.1,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "clm_clean",
+      "label": "Claim",
+      "title": "Claim #CLM-9105 ($3,400)",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 2,
+      "centrality": 0.19,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "lossType": "Hail Glass Damage",
+        "claimAmount": 3400,
+        "siuFlag": "CLEAR",
+        "ringRiskScore": 0.08
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "per_marco",
+      "label": "Claimant",
+      "title": "Marco Bellini",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "role": "Driver (Claim 8821) / Passenger (Claim 8904)",
+        "ssn": "XXX-XX-9104",
+        "siuFlag": "REPEAT-ACTOR",
+        "ringRiskScore": 0.94
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "ClaimParty"
+      ]
+    },
+    {
+      "id": "per_diana",
+      "label": "Claimant",
+      "title": "Diana Cross",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.83,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "role": "Passenger (Claim 8821) / Driver (Claim 9012)",
+        "ssn": "XXX-XX-3381",
+        "siuFlag": "REPEAT-ACTOR",
+        "ringRiskScore": 0.91
+      },
+      "hop": 1,
+      "x": 754.3,
+      "y": 311.0,
+      "extraLabels": [
+        "ClaimParty"
+      ]
+    },
+    {
+      "id": "per_kevin",
+      "label": "Claimant",
+      "title": "Kevin Okafor",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.74,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "role": "Witness (Claim 8821 & 8904)",
+        "ssn": "XXX-XX-6620",
+        "siuFlag": "COACHED-WITNESS",
+        "ringRiskScore": 0.86
+      },
+      "hop": 1,
+      "x": 739.0,
+      "y": 417.7,
+      "extraLabels": [
+        "ClaimParty"
+      ]
+    },
+    {
+      "id": "per_clean",
+      "label": "Claimant",
+      "title": "Hannah Lind",
+      "role": "entity",
+      "risk": 0.05,
+      "community": 2,
+      "centrality": 0.16,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "role": "Policyholder",
+        "ssn": "XXX-XX-1122",
+        "siuFlag": "CLEAR",
+        "ringRiskScore": 0.05
+      },
+      "hop": 4,
+      "x": 126.4,
+      "y": 312.5,
+      "extraLabels": [
+        "ClaimParty"
+      ]
+    },
+    {
+      "id": "med_vance",
+      "label": "MedicalProfessional",
+      "title": "Dr. Julian Vance (Apex Rehab)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 1,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "specialty": "Chiropractic",
+        "avgBilling": "$14,200/claim",
+        "siuFlag": "BILLING-MILL",
+        "ringRiskScore": 0.97
+      },
+      "hop": 1,
+      "x": 565.8,
+      "y": 455.8
+    },
+    {
+      "id": "law_sterling",
+      "label": "Attorney",
+      "title": "Sterling & Cole LLP",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 1,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "casesWithClinic": 29,
+        "winSettlementRate": "91%"
+      },
+      "hop": 1,
+      "x": 389.0,
+      "y": 423.5,
+      "extraLabels": [
+        "ClaimParty"
+      ]
+    },
+    {
+      "id": "shop_metro",
+      "label": "RepairShop",
+      "title": "Metro Collision Center",
+      "role": "alert",
+      "risk": 0.85,
+      "community": 1,
+      "centrality": 0.72,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "inflatedPartsRatio": "2.6x",
+        "city": "Newark, NJ"
+      },
+      "hop": 1,
+      "x": 363.2,
+      "y": 317.5
+    },
+    {
+      "id": "veh_1",
+      "label": "Vehicle",
+      "title": "2019 Honda Accord (VIN ...881A)",
+      "role": "alert",
+      "risk": 0.82,
+      "community": 0,
+      "centrality": 0.61,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "titleStatus": "Salvage Rebuilt",
+        "priorAccidents": 3
+      },
+      "hop": 1,
+      "x": 457.1,
+      "y": 225.2,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "veh_2",
+      "label": "Vehicle",
+      "title": "2020 Toyota Camry (VIN ...442C)",
+      "role": "entity",
+      "risk": 0.58,
+      "community": 0,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "titleStatus": "Clean",
+        "priorAccidents": 2
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "InsuranceArtifact"
+      ]
+    },
+    {
+      "id": "phone_shared",
+      "label": "Phone",
+      "title": "+1-973-555-0188 (Burner)",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.71,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "linkedClaimants": 3
+      },
+      "hop": 2,
+      "x": 328.0,
+      "y": 460.1
+    },
+    {
+      "id": "addr_shared",
+      "label": "Address",
+      "title": "412 Broad St Apt 3C, Newark",
+      "role": "entity",
+      "risk": 0.76,
+      "community": 0,
+      "centrality": 0.59,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "linkedParties": 3
+      },
+      "hop": 2,
+      "x": 373.6,
+      "y": 219.9
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "per_marco",
+      "target": "clm_8821",
+      "type": "DRIVER_IN",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e2",
+      "source": "per_diana",
+      "target": "clm_8821",
+      "type": "PASSENGER_IN",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e3",
+      "source": "per_kevin",
+      "target": "clm_8821",
+      "type": "WITNESS_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e4",
+      "source": "per_marco",
+      "target": "clm_8904",
+      "type": "PASSENGER_IN",
+      "properties": {
+        "roleFlip": true
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e5",
+      "source": "per_kevin",
+      "target": "clm_8904",
+      "type": "WITNESS_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e6",
+      "source": "per_diana",
+      "target": "clm_9012",
+      "type": "DRIVER_IN",
+      "properties": {
+        "roleFlip": true
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e7",
+      "source": "clm_8821",
+      "target": "med_vance",
+      "type": "TREATED_BY",
+      "properties": {
+        "billed": 14800
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e8",
+      "source": "clm_8904",
+      "target": "med_vance",
+      "type": "TREATED_BY",
+      "properties": {
+        "billed": 13900
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e9",
+      "source": "clm_9012",
+      "target": "med_vance",
+      "type": "TREATED_BY",
+      "properties": {
+        "billed": 13100
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e10",
+      "source": "clm_8821",
+      "target": "law_sterling",
+      "type": "REPRESENTED_BY",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e11",
+      "source": "clm_8904",
+      "target": "law_sterling",
+      "type": "REPRESENTED_BY",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e12",
+      "source": "clm_9012",
+      "target": "law_sterling",
+      "type": "REPRESENTED_BY",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e13",
+      "source": "clm_8821",
+      "target": "shop_metro",
+      "type": "REPAIRED_AT",
+      "properties": {
+        "estimate": 16200
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e14",
+      "source": "clm_8904",
+      "target": "shop_metro",
+      "type": "REPAIRED_AT",
+      "properties": {
+        "estimate": 14900
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e15",
+      "source": "clm_8821",
+      "target": "veh_1",
+      "type": "INVOLVED_VEHICLE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e16",
+      "source": "clm_8904",
+      "target": "veh_1",
+      "type": "INVOLVED_VEHICLE",
+      "properties": {
+        "repeatSalvage": true
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e17",
+      "source": "clm_9012",
+      "target": "veh_2",
+      "type": "INVOLVED_VEHICLE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e18",
+      "source": "per_marco",
+      "target": "phone_shared",
+      "type": "USES_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e19",
+      "source": "per_diana",
+      "target": "phone_shared",
+      "type": "USES_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e20",
+      "source": "per_marco",
+      "target": "addr_shared",
+      "type": "LIVES_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e21",
+      "source": "per_kevin",
+      "target": "addr_shared",
+      "type": "LIVES_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e22",
+      "source": "per_clean",
+      "target": "clm_clean",
+      "type": "DRIVER_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "med_vance",
+    "clm_8821",
+    "per_marco",
+    "clm_8904",
+    "law_sterling"
+  ],
+  "explainabilitySummary": "Three staged-collision claims totaling $112,500 flip driver/passenger roles between Marco Bellini & Diana Cross, reuse salvage vehicle VIN ...881A, and funnel every bodily-injury claim to Dr. Julian Vance and Sterling & Cole LLP.",
+  "telemetry": {
+    "dbHits": 168,
+    "rows": 15,
+    "elapsedMs": 9.2,
+    "sqlJoins": 7,
+    "sqlMs": 3890,
+    "sqlDbHits": 1460000
+  },
+  "personas": {
+    "siu_investigator": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "SIU Lead view: ringRiskScore, siuFlag, and SSN markers exposed for fraud referral."
+    },
+    "claims_adjuster": {
+      "redactedProperties": {
+        "clm_8821": [
+          "siuFlag",
+          "ringRiskScore"
+        ],
+        "clm_8904": [
+          "siuFlag",
+          "ringRiskScore"
+        ],
+        "clm_9012": [
+          "siuFlag",
+          "ringRiskScore"
+        ],
+        "per_marco": [
+          "siuFlag",
+          "ringRiskScore",
+          "ssn"
+        ],
+        "per_diana": [
+          "siuFlag",
+          "ringRiskScore",
+          "ssn"
+        ],
+        "per_kevin": [
+          "siuFlag",
+          "ringRiskScore",
+          "ssn"
+        ],
+        "med_vance": [
+          "siuFlag",
+          "ringRiskScore"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Adjuster RBAC view: confidential SIU flags & SSNs redacted in-engine to prevent tipping off suspects."
+    }
+  },
+  "whatIf": {
+    "title": "Flag Dr. Julian Vance & Hold Associated Payouts",
+    "description": "Place a Special Investigations hold on Apex Rehab Clinic and calculate total payout leakage prevented across linked claims.",
+    "affectedNodeIds": [
+      "med_vance",
+      "clm_8821",
+      "clm_8904",
+      "clm_9012",
+      "law_sterling",
+      "shop_metro"
+    ],
+    "metricDelta": "$112,500 payout leakage halted across 3 linked claims"
+  },
+  "gds": {
+    "algorithm": "Louvain + Node Similarity (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Dr. Julian Vance (Centrality 0.95) + Sterling & Cole LLP (0.90) form the ring backbone",
+      "Node Similarity scores Marco Bellini <-> Diana Cross at 0.89 via shared phone/vehicle/clinic",
+      "Claim #CLM-9105 sits in isolated Louvain community #2 (verified clean)"
+    ]
+  }
+}

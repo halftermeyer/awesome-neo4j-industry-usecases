@@ -1,0 +1,504 @@
+{
+  "useCase": {
+    "id": "transaction-monitoring",
+    "number": 9,
+    "title": "Transaction Monitoring (High-Risk Jurisdictions)",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_tx",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [
+      "transaction-base-model"
+    ],
+    "relatedUseCases": [
+      "transaction-ring",
+      "ubo-company-ownership",
+      "mule-account-mitigation"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/transaction-monitoring/transaction-monitoring-introduction/",
+    "labels": [
+      "Account",
+      "Country",
+      "HighRiskJurisdiction",
+      "Transaction"
+    ],
+    "relationships": [
+      "BENEFITS_TO",
+      "LOCATED_IN",
+      "PERFORMS"
+    ],
+    "narrative": {
+      "tagline": "Catch indirect third-party routing to sanctioned jurisdictions.",
+      "hook": "Domestic transfers stay under $10,000 reporting thresholds\u2014yet three hops later, 92% of the funds land in a FATF high-risk jurisdiction.",
+      "discoveryPrompt": "Trace Indirect Sanctions Routing",
+      "ahaMoment": "Multi-hop AML rule traversal surfaces the full intermediary chain ready for immediate SAR audit documentation.",
+      "businessTakeaway": "Slashes AML false positives while catching sophisticated multi-hop smurfing schemes.",
+      "kpiValue": "3 hops",
+      "kpiLabel": "To High-Risk Country"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 4.1. Enhanced Graph Version\nMATCH (l:Account)-[:PERFORMS]->(last_t:Transaction)-[:BENEFITS_TO]->(hrj:HighRiskJurisdiction)\nWHERE last_t.date >= datetime()-duration({days: 30})\nWITH l, hrj, SUM(last_t.amount) AS total_hrj_transactions\nMATCH path=(first)((a1)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a2)\n   WHERE COLLECT {\n       WITH a1, a2\n       MATCH (a1)-[:PERFORMS]->(some_t:Transaction)-[:BENEFITS_TO]->(a2)\n       WHERE some_t.date >= datetime()-duration({days: 30})\n       WITH SUM(some_t.amount) AS s\n       RETURN 0.9 * total_hrj_transactions <= s <= 1.1 * total_hrj_transactions\n   } = [TRUE]\n)*(l)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(hrj)\n   WHERE NOT EXISTS {\n       WITH first\n       MATCH (before)-[:PERFORMS]->(tx:Transaction)-[:BENEFITS_TO]->(first)\n       WHERE tx.date >= datetime()-duration({days: 30})\n       WITH SUM(tx.amount) AS sx, before\n       WHERE 0.9 * total_hrj_transactions <= sx <= 1.1 * total_hrj_transactions\n       RETURN before\n   } AND\n   tx.date >= datetime()-duration({days: 30})\nRETURN path\n",
+    "sqlContrast": {
+      "joinCount": 7,
+      "estimatedSqlMs": 9200,
+      "sqlQuery": "WITH RECURSIVE flows AS (\n  SELECT src, dst, 1 AS hop FROM transfers\n  UNION ALL\n  SELECT f.src, t.dst, f.hop + 1 FROM flows f JOIN transfers t ON f.dst = t.src WHERE f.hop < 3\n) SELECT * FROM flows JOIN accounts a ON flows.dst = a.id JOIN high_risk_countries h ON a.country = h.code;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "sanctions_director",
+        "label": "Sanctions Director (Full)",
+        "neo4jRole": "sanctions_director",
+        "summary": "Full SWIFT MT103 references and IBANs visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO sanctions_director;"
+      },
+      {
+        "id": "correspondent_analyst",
+        "label": "Correspondent Analyst (Masked)",
+        "neo4jRole": "correspondent_analyst",
+        "summary": "IBAN and SWIFT references masked by Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO correspondent_analyst;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO correspondent_analyst;\nDENY READ {swiftRef} ON GRAPH finserv_tx NODES Transaction TO correspondent_analyst;"
+      }
+    ]
+  },
+  "rootId": "tm_a1",
+  "nodes": [
+    {
+      "id": "tm_a1",
+      "label": "Account",
+      "title": "EuroTrade Clearing #104",
+      "role": "root",
+      "risk": 0.68,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "bank": "Frankfurt Commercial",
+        "iban": "DE44-104",
+        "kycRisk": "Medium"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tm_a2",
+      "label": "Account",
+      "title": "Baltic Transit #209",
+      "role": "alert",
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "bank": "Riga Trade Bank",
+        "iban": "LV12-209",
+        "kycRisk": "Elevated"
+      },
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tm_a3",
+      "label": "Account",
+      "title": "Levant Shell #882",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "bank": "Offshore Clearing",
+        "iban": "HRJ-882",
+        "kycRisk": "Critical"
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tm_a4",
+      "label": "Account",
+      "title": "Zurich Logistics #311",
+      "role": "entity",
+      "risk": 0.19,
+      "community": 1,
+      "centrality": 0.41,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "bank": "Swiss Corp Bank",
+        "iban": "CH91-311",
+        "kycRisk": "Low"
+      },
+      "hop": 2,
+      "x": 375.5,
+      "y": 435.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tm_a5",
+      "label": "Account",
+      "title": "Dubai Commodities #504",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "bank": "Emirates Clearing",
+        "iban": "AE44-504",
+        "kycRisk": "Elevated"
+      },
+      "hop": 4,
+      "x": 188.8,
+      "y": 316.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tm_tx1",
+      "label": "Transaction",
+      "title": "SWIFT $185,000 (Hop 1)",
+      "role": "alert",
+      "risk": 0.82,
+      "community": 0,
+      "centrality": 0.78,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 185000,
+        "swiftRef": "MT103-9910",
+        "purpose": "Machinery Parts"
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tm_tx2",
+      "label": "Transaction",
+      "title": "SWIFT $182,400 (Hop 2)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 182400,
+        "swiftRef": "MT103-9942",
+        "purpose": "Consulting Fee"
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tm_tx3",
+      "label": "Transaction",
+      "title": "SWIFT $94,000 (Split)",
+      "role": "alert",
+      "risk": 0.85,
+      "community": 0,
+      "centrality": 0.71,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 94000,
+        "swiftRef": "MT103-9955",
+        "purpose": "Freight"
+      },
+      "hop": 3,
+      "x": 494.4,
+      "y": 515.3,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tm_tx4",
+      "label": "Transaction",
+      "title": "SEPA $42,000 (Clean)",
+      "role": "entity",
+      "risk": 0.15,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 42000,
+        "swiftRef": "SEPA-3310",
+        "purpose": "Warehouse Lease"
+      },
+      "hop": 1,
+      "x": 668.6,
+      "y": 426.5,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "c_de",
+      "label": "Country",
+      "title": "Germany (DE)",
+      "role": "entity",
+      "risk": 0.12,
+      "community": 1,
+      "centrality": 0.42,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "iso2": "DE",
+        "fatfStatus": "Compliant"
+      },
+      "hop": 1,
+      "x": 354.7,
+      "y": 352.3,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "c_ch",
+      "label": "Country",
+      "title": "Switzerland (CH)",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.34,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "iso2": "CH",
+        "fatfStatus": "Compliant"
+      },
+      "hop": 3,
+      "x": 303.2,
+      "y": 205.6,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "hrj_01",
+      "label": "HighRiskJurisdiction",
+      "title": "FATF Grey/Black Corridor",
+      "role": "alert",
+      "risk": 1.0,
+      "community": 0,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "fatfList": "Call for Action",
+        "sanctionTier": "Tier-1"
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "tm1",
+      "source": "tm_a1",
+      "target": "tm_tx1",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 185.0
+    },
+    {
+      "id": "tm2",
+      "source": "tm_tx1",
+      "target": "tm_a2",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 185.0
+    },
+    {
+      "id": "tm3",
+      "source": "tm_a2",
+      "target": "tm_tx2",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 182.4
+    },
+    {
+      "id": "tm4",
+      "source": "tm_tx2",
+      "target": "tm_a3",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 182.4
+    },
+    {
+      "id": "tm5",
+      "source": "tm_a3",
+      "target": "hrj_01",
+      "type": "LOCATED_IN",
+      "properties": {
+        "verifiedBy": "BIC Registry"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "tm6",
+      "source": "tm_a2",
+      "target": "tm_tx3",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 94.0
+    },
+    {
+      "id": "tm7",
+      "source": "tm_tx3",
+      "target": "tm_a5",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 94.0
+    },
+    {
+      "id": "tm8",
+      "source": "tm_a5",
+      "target": "hrj_01",
+      "type": "LOCATED_IN",
+      "properties": {
+        "verifiedBy": "Correspondent BIC"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "tm9",
+      "source": "tm_a1",
+      "target": "c_de",
+      "type": "LOCATED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "tm10",
+      "source": "tm_a4",
+      "target": "c_ch",
+      "type": "LOCATED_IN",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "tm11",
+      "source": "tm_a1",
+      "target": "tm_tx4",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 42.0
+    },
+    {
+      "id": "tm12",
+      "source": "tm_tx4",
+      "target": "tm_a4",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 42.0
+    }
+  ],
+  "explainabilityPath": [
+    "tm_a1",
+    "tm_tx1",
+    "tm_a2",
+    "tm_tx2",
+    "tm_a3",
+    "hrj_01"
+  ],
+  "explainabilitySummary": "Multi-hop correspondent wire trace uncovers $182.4K routed from a compliant German account through Riga into a FATF Tier-1 High-Risk Jurisdiction in 2 wire hops.",
+  "telemetry": {
+    "dbHits": 104,
+    "rows": 12,
+    "elapsedMs": 2.8,
+    "sqlJoins": 6,
+    "sqlMs": 2410,
+    "sqlDbHits": 710000
+  },
+  "personas": {
+    "sanctions_director": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full SWIFT MT103 references and IBANs visible."
+    },
+    "correspondent_analyst": {
+      "redactedProperties": {
+        "Account": [
+          "iban"
+        ],
+        "Transaction": [
+          "swiftRef"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "IBAN and SWIFT references masked by Neo4j RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Enforce Correspondent Hold on Baltic Transit #209",
+    "description": "Block onward clearing from intermediary Acct #209 into high-risk corridors (0 DB writes).",
+    "affectedNodeIds": [
+      "tm_a2",
+      "tm_tx2",
+      "tm_tx3",
+      "tm_a3",
+      "tm_a5"
+    ],
+    "metricDelta": "$276.4K high-risk corridor outflow intercepted pre-settlement"
+  },
+  "gds": {
+    "algorithm": "Shortest Path + PageRank (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "2-hop correspondent transit via Riga bridges compliant DE accounts to FATF Tier-1 jurisdiction",
+      "Swiss Logistics corridor remains 100% compliant with zero high-risk reachability"
+    ]
+  }
+}

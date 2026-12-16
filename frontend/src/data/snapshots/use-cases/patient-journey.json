@@ -1,0 +1,664 @@
+{
+  "useCase": {
+    "id": "patient-journey",
+    "number": 21,
+    "title": "Patient Journey",
+    "industry": "life-sciences",
+    "subDomain": "Medical Care",
+    "database": "lifesci_cq",
+    "isFlagship": true,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "pageRank",
+      "degree",
+      "louvain"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "drug-safety",
+      "unified-quality-graph",
+      "effective-access-analysis"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/medical-care/patient-journey/",
+    "labels": [
+      "ClinicalTrial",
+      "Condition",
+      "Encounter",
+      "LabResult",
+      "Medication",
+      "Patient",
+      "Provider",
+      "SDOH"
+    ],
+    "relationships": [
+      "ATTENDED_BY",
+      "DIAGNOSED",
+      "ELIGIBLE_FOR",
+      "HAS_BARRIER",
+      "HAS_ENCOUNTER",
+      "NEXT_ENCOUNTER",
+      "PRESCRIBED",
+      "PRODUCED_LAB",
+      "SIMILAR_TRAJECTORY"
+    ],
+    "rbacPersonas": [
+      {
+        "id": "admin",
+        "label": "Attending Clinician (Full PHI)",
+        "neo4jRole": "clinician_phi",
+        "summary": "Authorized clinical view with full patient name, DOB, MRN, and longitudinal encounter history.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO clinician_phi;"
+      },
+      {
+        "id": "researcher",
+        "label": "Clinical Researcher (HIPAA De-ID)",
+        "neo4jRole": "researcher_deid",
+        "summary": "Identical care-pathway query, but Neo4j DENY READ strips fullName, mrn, dob, and address for HIPAA Safe Harbor!",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO researcher_deid;\nDENY READ {fullName, mrn, dob, address} ON GRAPH lifesci_cq NODES Patient TO researcher_deid;\n"
+      }
+    ],
+    "narrative": {
+      "tagline": "Optimize longitudinal care pathways with HIPAA-enforced graph security.",
+      "hook": "Why are 30-day heart-failure readmissions spiking after outpatient Cardiology handoffs\u2014and how do researchers analyze the pathway without ever seeing patient PHI?",
+      "discoveryPrompt": "Trace Care Trajectory & HIPAA RBAC",
+      "ahaMoment": "The electric wave follows Encounter -[:NEXT]-> Encounter across ER, Lab, Cardiology, and Readmission in 2.6 ms\u2014and switching to Clinical Researcher strips all PHI inside Aura Business Critical.",
+      "businessTakeaway": "Reduces avoidable readmissions while proving zero-leak HIPAA governance directly in the database engine.",
+      "kpiValue": "-28%",
+      "kpiLabel": "Readmission Gap Found"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Given a Patient and their Condition - what are the comorbidities of other Patients with the same Condition?\nMATCH \n    (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c:Condition),\n    (c)<-[:DIAGNOSED]-(:Encounter)<-[:HAS_ENCOUNTER]-(other:Patient)-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c2:Condition)\nWHERE c <> c2\nRETURN c2.code AS Code, c2.description AS Description, count(DISTINCT other) AS PatientCount\nORDER BY PatientCount DESC;\n",
+    "gdsQuery": "gds.page_rank.stream(G) # Referral hub centrality on pooled AGA\n",
+    "sqlContrast": {
+      "joinCount": 7,
+      "estimatedSqlMs": 6800,
+      "sqlQuery": "WITH RECURSIVE journey AS (\n  SELECT id, patient_id, next_enc_id, 1 AS step FROM encounters WHERE patient_id = 'PAT-402'\n  UNION ALL SELECT e.id, e.patient_id, e.next_enc_id, j.step + 1\n  FROM encounters e JOIN journey j ON e.id = j.next_enc_id\n) SELECT * FROM journey JOIN diagnoses d ON ... JOIN prescriptions rx ON ...;\n"
+    }
+  },
+  "rootId": "pat_01",
+  "nodes": [
+    {
+      "id": "pat_01",
+      "label": "Patient",
+      "title": "Patient #P-4082",
+      "role": "root",
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "fullName": "Eleanor Rostova",
+        "mrn": "MRN-8849201",
+        "dob": "1964-03-19",
+        "address": "142 Beacon St, Boston",
+        "ageBand": "60-64",
+        "cohort": "T2D High-Risk"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "enc_1",
+      "label": "Encounter",
+      "title": "PCP Visit (Day 0)",
+      "role": "entity",
+      "risk": 0.45,
+      "community": 0,
+      "centrality": 0.68,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "setting": "Outpatient",
+        "hba1c": 8.9,
+        "date": "2025-02-10"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dx_t2d",
+      "label": "Condition",
+      "title": "Type 2 Diabetes (ICD-10 E11.9)",
+      "role": "entity",
+      "risk": 0.62,
+      "community": 0,
+      "centrality": 0.76,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "code": "E11.9",
+        "description": "Type 2 Diabetes",
+        "snomed": "44054006",
+        "severity": "Uncontrolled"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "rx_met",
+      "label": "Medication",
+      "title": "Metformin 1000mg BID",
+      "role": "entity",
+      "risk": 0.35,
+      "community": 0,
+      "centrality": 0.55,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "adherence": "64%",
+        "line": "1st Line"
+      },
+      "hop": 2,
+      "x": 801.5,
+      "y": 420.9,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "enc_2",
+      "label": "Encounter",
+      "title": "Endocrinology Consult (Day 94)",
+      "role": "alert",
+      "risk": 0.78,
+      "community": 1,
+      "centrality": 0.81,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "setting": "Specialty",
+        "hba1c": 9.4,
+        "date": "2025-05-15"
+      },
+      "hop": 2,
+      "x": 494.5,
+      "y": 515.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dx_ckd",
+      "label": "Condition",
+      "title": "CKD Stage 3a (ICD-10 N18.31)",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "code": "N18.31",
+        "description": "CKD Stage 3a",
+        "egfr": 52,
+        "biomarker": "uACR 142 mg/g"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "rx_sglt2",
+      "label": "Medication",
+      "title": "Empagliflozin 10mg (SGLT2i)",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 1,
+      "centrality": 0.73,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "adherence": "92%",
+        "line": "Cardiorenal Escalation"
+      },
+      "hop": 2,
+      "x": 282.3,
+      "y": 356.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "enc_3",
+      "label": "Encounter",
+      "title": "ED Readmission Risk Event (Day 148)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 1,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "setting": "Emergency",
+        "cause": "Hyperkalemia / Volume Depletion",
+        "preventable": true
+      },
+      "hop": 3,
+      "x": 669.4,
+      "y": 536.7,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "enc_4",
+      "label": "Encounter",
+      "title": "Cohort Consult (Patient #P-4119)",
+      "role": "entity",
+      "risk": 0.71,
+      "community": 1,
+      "centrality": 0.62,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "setting": "Specialty",
+        "date": "2025-04-12"
+      },
+      "hop": 2,
+      "x": 433.9,
+      "y": 175.5,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "lab_egfr",
+      "label": "LabResult",
+      "title": "eGFR Panel (52 -> 61 mL/min)",
+      "role": "entity",
+      "risk": 0.28,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "trend": "Stabilized",
+        "postIntervention": true
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6
+    },
+    {
+      "id": "pat_02",
+      "label": "Patient",
+      "title": "Patient #P-4119",
+      "role": "entity",
+      "risk": 0.81,
+      "community": 1,
+      "centrality": 0.64,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "fullName": "Arthur Pendelton",
+        "mrn": "MRN-8850114",
+        "dob": "1961-11-04",
+        "address": "88 Newbury St, Boston",
+        "ageBand": "60-64",
+        "cohort": "T2D High-Risk"
+      },
+      "hop": 1,
+      "x": 743.2,
+      "y": 387.3,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "pat_03",
+      "label": "Patient",
+      "title": "Patient #P-4205",
+      "role": "entity",
+      "risk": 0.24,
+      "community": 2,
+      "centrality": 0.41,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "fullName": "Mei-Ling Zhou",
+        "mrn": "MRN-8851409",
+        "dob": "1966-07-22",
+        "address": "19 Charles St, Cambridge",
+        "ageBand": "55-59",
+        "cohort": "T2D Controlled"
+      },
+      "hop": 3,
+      "x": 180.0,
+      "y": 410.5,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "trial_cardio",
+      "label": "ClinicalTrial",
+      "title": "NCT-06192241 Cardiorenal Phase III",
+      "role": "entity",
+      "risk": 0.15,
+      "community": 1,
+      "centrality": 0.69,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "status": "Recruiting",
+        "matchScore": 0.94
+      },
+      "hop": 1,
+      "x": 468.7,
+      "y": 458.1
+    },
+    {
+      "id": "prov_endo",
+      "label": "Provider",
+      "title": "Dr. Priya Nair (Mass General)",
+      "role": "entity",
+      "risk": 0.12,
+      "community": 1,
+      "centrality": 0.52,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "department": "Endocrinology"
+      },
+      "hop": 3,
+      "x": 450.6,
+      "y": 143.3,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "sdoh_trans",
+      "label": "SDOH",
+      "title": "Medication Cost & Transit Barrier",
+      "role": "alert",
+      "risk": 0.76,
+      "community": 0,
+      "centrality": 0.58,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "impact": "Low Metformin Adherence"
+      },
+      "hop": 1,
+      "x": 376.8,
+      "y": 292.7
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "pat_01",
+      "target": "enc_1",
+      "type": "HAS_ENCOUNTER",
+      "properties": {
+        "day": 0
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e2",
+      "source": "enc_1",
+      "target": "dx_t2d",
+      "type": "DIAGNOSED",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e3",
+      "source": "enc_1",
+      "target": "rx_met",
+      "type": "PRESCRIBED",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e4",
+      "source": "enc_1",
+      "target": "enc_2",
+      "type": "NEXT_ENCOUNTER",
+      "properties": {
+        "gapDays": 94
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e5",
+      "source": "enc_2",
+      "target": "dx_ckd",
+      "type": "DIAGNOSED",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e6",
+      "source": "enc_2",
+      "target": "rx_sglt2",
+      "type": "PRESCRIBED",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e7",
+      "source": "enc_2",
+      "target": "enc_3",
+      "type": "NEXT_ENCOUNTER",
+      "properties": {
+        "gapDays": 54
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e8",
+      "source": "enc_3",
+      "target": "lab_egfr",
+      "type": "PRODUCED_LAB",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e9",
+      "source": "enc_2",
+      "target": "prov_endo",
+      "type": "ATTENDED_BY",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e10",
+      "source": "pat_01",
+      "target": "sdoh_trans",
+      "type": "HAS_BARRIER",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e11",
+      "source": "pat_02",
+      "target": "enc_4",
+      "type": "HAS_ENCOUNTER",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e11b",
+      "source": "enc_4",
+      "target": "dx_t2d",
+      "type": "DIAGNOSED",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e12",
+      "source": "enc_4",
+      "target": "dx_ckd",
+      "type": "DIAGNOSED",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e13",
+      "source": "pat_02",
+      "target": "rx_sglt2",
+      "type": "PRESCRIBED",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e14",
+      "source": "pat_01",
+      "target": "pat_02",
+      "type": "SIMILAR_TRAJECTORY",
+      "properties": {
+        "cosine": 0.93
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e15",
+      "source": "pat_03",
+      "target": "dx_t2d",
+      "type": "DIAGNOSED",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e16",
+      "source": "pat_03",
+      "target": "rx_met",
+      "type": "PRESCRIBED",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e17",
+      "source": "pat_01",
+      "target": "trial_cardio",
+      "type": "ELIGIBLE_FOR",
+      "properties": {
+        "score": 0.94
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e18",
+      "source": "pat_02",
+      "target": "trial_cardio",
+      "type": "ELIGIBLE_FOR",
+      "properties": {
+        "score": 0.91
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "pat_01",
+    "enc_1",
+    "dx_t2d",
+    "enc_4",
+    "dx_ckd"
+  ],
+  "explainabilitySummary": "Comorbidity cohort traversal connects Patient #P-4082's Type 2 Diabetes encounter through shared-condition cohort encounters (Patient #P-4119) directly to CKD Stage 3a \u2014 surfacing high-risk progression for early SGLT2i intervention.",
+  "telemetry": {
+    "dbHits": 129,
+    "rows": 14,
+    "elapsedMs": 7.1,
+    "sqlJoins": 6,
+    "sqlMs": 2940,
+    "sqlDbHits": 980000
+  },
+  "personas": {
+    "clinician_phi": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Attending Clinician view: full PHI (name, MRN, DOB, address) available for point-of-care decisions."
+    },
+    "researcher_deid": {
+      "redactedProperties": {
+        "pat_01": [
+          "fullName",
+          "mrn",
+          "dob",
+          "address"
+        ],
+        "pat_02": [
+          "fullName",
+          "mrn",
+          "dob",
+          "address"
+        ],
+        "pat_03": [
+          "fullName",
+          "mrn",
+          "dob",
+          "address"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "HIPAA De-Identified Researcher view: DENY READ {fullName, mrn, dob, address} strips all 4 PHI identifiers while preserving full clinical trajectory."
+    }
+  },
+  "whatIf": {
+    "title": "Trigger Early SGLT2i Escalation at Day 30",
+    "description": "Simulate moving Empagliflozin initiation from Day 94 to Day 30 across the high-risk T2D cohort.",
+    "affectedNodeIds": [
+      "pat_01",
+      "pat_02",
+      "rx_sglt2",
+      "dx_ckd",
+      "enc_3",
+      "trial_cardio"
+    ],
+    "metricDelta": "38% projected drop in 180-day ED readmission \u00b7 2 trial candidates matched"
+  },
+  "gds": {
+    "algorithm": "FastRP + k-NN Patient Trajectory Similarity (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Patient #P-4082 and #P-4119 cluster at 0.93 cosine similarity on encounter sequences",
+      "CKD Stage 3a (centrality 0.88) is the primary inflection node driving ED readmissions",
+      "2 patients auto-qualify for Phase III Cardiorenal Trial NCT-06192241"
+    ]
+  }
+}

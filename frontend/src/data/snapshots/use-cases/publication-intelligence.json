@@ -1,0 +1,566 @@
+{
+  "useCase": {
+    "id": "publication-intelligence",
+    "number": 18,
+    "title": "Publication Intelligence",
+    "industry": "life-sciences",
+    "subDomain": "Competitive Intelligence",
+    "database": "lifesci_rd",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "pageRank"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "pipeline-intelligence",
+      "patent-intelligence",
+      "single-omics"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/publication-intelligence/",
+    "labels": [
+      "Author",
+      "Disease",
+      "Gene",
+      "Institution",
+      "Publication",
+      "SNP"
+    ],
+    "relationships": [
+      "AFFILIATED_WITH",
+      "CITES",
+      "HAS_AUTHOR",
+      "MENTIONS",
+      "MENTIONS_VARIANT"
+    ],
+    "narrative": {
+      "tagline": "Detect emerging research breakthroughs years before clinical trials start.",
+      "hook": "Which Key Opinion Leaders and academic labs are quietly converging on a novel SNP variant linked to autoimmune resistance?",
+      "discoveryPrompt": "Traverse Citation & KOL Network",
+      "ahaMoment": "Citation + co-authorship + ClinVar SNP hops surface rising KOL clusters years before patent filings become public.",
+      "businessTakeaway": "Gives medical affairs and BD teams an early-mover advantage in KOL engagement and licensing.",
+      "kpiValue": "18 mos",
+      "kpiLabel": "Earlier Signal Lead"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Which institutions collaborate most frequently on publications for a target and disease?\nWITH \n  \"TREM2\" AS targetGene, \n  \"Alzheimer's Disease\" AS targetDisease\nMATCH \n  (pub:Publication)-[:MENTIONS]->(gene:Gene {symbol: targetGene}),\n  (pub)-[:MENTIONS]->(disease:Disease {name: targetDisease}),\n  (pub)-[:HAS_AUTHOR]->(a1:Author)-[:AFFILIATED_WITH]->(inst1:Institution),\n  (pub)-[:HAS_AUTHOR]->(a2:Author)-[:AFFILIATED_WITH]->(inst2:Institution)\nWHERE inst1.name < inst2.name\nRETURN \n  inst1.name AS Institution1,\n  inst2.name AS Institution2,\n  count(DISTINCT pub) AS SharedPublications,\n  collect(DISTINCT pub.pmid) AS PMIDs\nORDER BY SharedPublications DESC, Institution1, Institution2\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 3600,
+      "sqlQuery": "SELECT a.name, p.title FROM authors a JOIN pub_authors pa ON a.id = pa.author_id\nJOIN publications p ON p.id = pa.pub_id JOIN pub_mentions pm ON pm.pub_id = p.id;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "medical_affairs",
+        "label": "Medical Affairs (Full)",
+        "neo4jRole": "medical_affairs",
+        "summary": "Full KOL contact details and internal scientific ratings visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO medical_affairs;"
+      },
+      {
+        "id": "external_agency",
+        "label": "External Agency (Redacted)",
+        "neo4jRole": "external_agency",
+        "summary": "KOL emails and internal advisory ratings masked via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_agency;\nDENY READ {email} ON GRAPH lifesci_rd NODES Author TO external_agency;\nDENY READ {internalRating} ON GRAPH lifesci_rd NODES Publication TO external_agency;"
+      }
+    ]
+  },
+  "rootId": "pub_1",
+  "nodes": [
+    {
+      "id": "pub_1",
+      "label": "Publication",
+      "title": "Nature Med 2025: TREM2 Microglia",
+      "role": "root",
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "pmid": "39841022",
+        "citations": 284,
+        "year": 2025,
+        "internalRating": "Tier-1 KOL"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pub_2",
+      "label": "Publication",
+      "title": "Cell 2025: R47H Lipid Signaling",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "pmid": "39910482",
+        "citations": 192,
+        "year": 2025,
+        "internalRating": "Breakthrough"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pub_3",
+      "label": "Publication",
+      "title": "Science 2024: ApoE4-TREM2 Axis",
+      "role": "entity",
+      "risk": 0.76,
+      "community": 0,
+      "centrality": 0.87,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "pmid": "38721904",
+        "citations": 418,
+        "year": 2024,
+        "internalRating": "Foundational"
+      },
+      "hop": 1,
+      "x": 759.5,
+      "y": 352.2,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pub_4",
+      "label": "Publication",
+      "title": "Lancet Neuro 2026: Biomarker Panel",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 1,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "pmid": "40112944",
+        "citations": 64,
+        "year": 2026,
+        "internalRating": "Emerging"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "au_1",
+      "label": "Author",
+      "title": "Dr. Mei-Ling Zhou",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hIndex": 68,
+        "kolScore": 0.96,
+        "email": "mzhou@broad.org"
+      },
+      "hop": 1,
+      "x": 606.3,
+      "y": 466.5,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "au_2",
+      "label": "Author",
+      "title": "Prof. Henrik Lindqvist",
+      "role": "entity",
+      "risk": 0.78,
+      "community": 1,
+      "centrality": 0.81,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "hIndex": 54,
+        "kolScore": 0.89,
+        "email": "hlind@ki.se"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "au_3",
+      "label": "Author",
+      "title": "Dr. Amara Okafor",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 1,
+      "centrality": 0.74,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "hIndex": 41,
+        "kolScore": 0.83,
+        "email": "aokafor@stanford.edu"
+      },
+      "hop": 2,
+      "x": 801.5,
+      "y": 420.9,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "inst_1",
+      "label": "Institution",
+      "title": "Broad Institute of MIT & Harvard",
+      "role": "entity",
+      "risk": 0.68,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "country": "US",
+        "grantFundingM": 420
+      },
+      "hop": 2,
+      "x": 494.5,
+      "y": 515.9,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "inst_2",
+      "label": "Institution",
+      "title": "Karolinska Institutet",
+      "role": "entity",
+      "risk": 0.62,
+      "community": 1,
+      "centrality": 0.72,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "country": "SE",
+        "grantFundingM": 210
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "gn_trem2",
+      "label": "Gene",
+      "title": "TREM2",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "hgnc": "HGNC:17761",
+        "mentions24m": 612
+      },
+      "hop": 1,
+      "x": 386.1,
+      "y": 397.8,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "gn_apoe",
+      "label": "Gene",
+      "title": "APOE",
+      "role": "entity",
+      "risk": 0.81,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "hgnc": "HGNC:613",
+        "mentions24m": 1840
+      },
+      "hop": 2,
+      "x": 282.3,
+      "y": 356.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "snp_r47h",
+      "label": "SNP",
+      "title": "rs75932628 (R47H)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "oddsRatio": 3.4,
+        "maf": 0.003
+      },
+      "hop": 1,
+      "x": 393.8,
+      "y": 253.4,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "dis_ad",
+      "label": "Disease",
+      "title": "Alzheimer's Disease",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "mesh": "D000544",
+        "unmetNeed": "Critical"
+      },
+      "hop": 2,
+      "x": 433.9,
+      "y": 175.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "pu1",
+      "source": "pub_1",
+      "target": "au_1",
+      "type": "HAS_AUTHOR",
+      "properties": {
+        "position": "senior"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pu2",
+      "source": "au_1",
+      "target": "inst_1",
+      "type": "AFFILIATED_WITH",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pu3",
+      "source": "pub_1",
+      "target": "gn_trem2",
+      "type": "MENTIONS",
+      "properties": {
+        "sentiment": "activating"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pu4",
+      "source": "pub_1",
+      "target": "snp_r47h",
+      "type": "MENTIONS_VARIANT",
+      "properties": {
+        "effectSize": 3.4
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pu5",
+      "source": "pub_2",
+      "target": "snp_r47h",
+      "type": "MENTIONS_VARIANT",
+      "properties": {
+        "effectSize": 3.1
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pu6",
+      "source": "pub_2",
+      "target": "dis_ad",
+      "type": "MENTIONS",
+      "properties": {
+        "clinicalRelevance": "high"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pu7",
+      "source": "pub_1",
+      "target": "pub_3",
+      "type": "CITES",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pu8",
+      "source": "pub_2",
+      "target": "pub_1",
+      "type": "CITES",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pu9",
+      "source": "pub_4",
+      "target": "pub_2",
+      "type": "CITES",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pu10",
+      "source": "pub_4",
+      "target": "au_2",
+      "type": "HAS_AUTHOR",
+      "properties": {
+        "position": "first"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pu11",
+      "source": "au_2",
+      "target": "inst_2",
+      "type": "AFFILIATED_WITH",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pu12",
+      "source": "pub_2",
+      "target": "au_3",
+      "type": "HAS_AUTHOR",
+      "properties": {
+        "position": "corresponding"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pu13",
+      "source": "pub_3",
+      "target": "gn_apoe",
+      "type": "MENTIONS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pu14",
+      "source": "pub_3",
+      "target": "gn_trem2",
+      "type": "MENTIONS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pu15",
+      "source": "pub_4",
+      "target": "dis_ad",
+      "type": "MENTIONS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "pub_1",
+    "snp_r47h",
+    "pub_2",
+    "dis_ad"
+  ],
+  "explainabilitySummary": "Citation PageRank over PubMed + variant co-mentions surfaces the TREM2 R47H (rs75932628) microglial activation signal 18 months ahead of Phase II trial registries.",
+  "telemetry": {
+    "dbHits": 119,
+    "rows": 13,
+    "elapsedMs": 3.1,
+    "sqlJoins": 6,
+    "sqlMs": 2640,
+    "sqlDbHits": 750000
+  },
+  "personas": {
+    "medical_affairs": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full KOL contact details and internal scientific ratings visible."
+    },
+    "external_agency": {
+      "redactedProperties": {
+        "Author": [
+          "email"
+        ],
+        "Publication": [
+          "internalRating"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "KOL emails and internal advisory ratings masked via RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Engage Top 2 Citation-Hub KOLs for Advisory Board",
+    "description": "Simulate prioritizing Dr. Zhou (Broad) & Prof. Lindqvist (Karolinska) for TREM2 biomarker trial design.",
+    "affectedNodeIds": [
+      "au_1",
+      "au_2",
+      "pub_1",
+      "pub_4",
+      "gn_trem2"
+    ],
+    "metricDelta": "18-month translational signal lead captured across 2 citation hubs"
+  },
+  "gds": {
+    "algorithm": "Citation PageRank (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Dr. Mei-Ling Zhou ranks #1 in citation-weighted KOL influence (0.96)",
+      "Variant rs75932628 bridges 3 high-impact journals directly to Alzheimer's Disease"
+    ]
+  }
+}

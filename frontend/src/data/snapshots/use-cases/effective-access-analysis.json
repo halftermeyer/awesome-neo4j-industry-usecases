@@ -1,0 +1,528 @@
+{
+  "useCase": {
+    "id": "effective-access-analysis",
+    "number": 37,
+    "title": "IAM \u2014 Effective Access Analysis",
+    "industry": "agnostic",
+    "subDomain": "Identity & Access Management",
+    "database": "agnostic_ent",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "S",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "attack-path-analysis",
+      "vulnerability-prioritization",
+      "ubo-company-ownership"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/iam/access-and-authorization/effective-access-analysis/",
+    "labels": [
+      "Entitlement",
+      "Group",
+      "Identity",
+      "Resource",
+      "Role"
+    ],
+    "relationships": [
+      "APPLIES_TO",
+      "GRANTS_ROLE",
+      "HAS_ROLE",
+      "INCLUDES",
+      "MEMBER_OF",
+      "NESTED_IN"
+    ],
+    "rbacPersonas": [
+      {
+        "id": "admin",
+        "label": "IAM Security Auditor (Full)",
+        "neo4jRole": "iam_auditor",
+        "summary": "Full visibility into all nested contractor groups, shadow-admin paths, and confidential M&A folders.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO iam_auditor;"
+      },
+      {
+        "id": "contractor_mgr",
+        "label": "External Auditor (Confidential Pruned)",
+        "neo4jRole": "contractor_restricted",
+        "summary": "Neo4j Sub-Graph PBAC (`WHERE n.classification = 'public'`) completely hides Restricted M&A resources and redacts identity clearanceLevel.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent NODES Identity, Group, Role, Entitlement TO contractor_restricted;\nGRANT MATCH {*} ON GRAPH agnostic_ent FOR (r:Resource) WHERE r.classification = 'public' TO contractor_restricted;\nDENY READ {clearanceLevel, employeeEmail} ON GRAPH agnostic_ent NODES Identity TO contractor_restricted;\n"
+      }
+    ],
+    "narrative": {
+      "tagline": "Answer \"who can access what, and why?\" with 1-click path explainability.",
+      "hook": "External contractor Bob shouldn't touch Confidential Vendor Contracts\u2014yet 4 nested AD groups silently inherit an Edit entitlement. Why does Bob have access?",
+      "discoveryPrompt": "Explain Effective Access Path",
+      "ahaMoment": "SHORTEST 1 traces Bob -> Contractors -> EU-Procurement -> LegacyAdmins -> Edit -> VendorContracts in 1.9 ms, while switching to External Auditor proves live Neo4j sub-graph PBAC pruning!",
+      "businessTakeaway": "Turns opaque IAM group sprawl into instant, audit-ready zero-trust explainability and shadow-admin elimination.",
+      "kpiValue": "1.9 ms",
+      "kpiLabel": "5-Hop Access Proof"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Shortest explanation path\nMATCH path = SHORTEST 1 (i:Identity {id:\"bob\"})-->{1,}(e:Entitlement {action:\"edit\"})-[:APPLIES_TO]->(r:Resource {id:\"doc-vendor-contracts\"})\nRETURN path\n",
+    "sqlContrast": {
+      "joinCount": 7,
+      "estimatedSqlMs": 11200,
+      "sqlQuery": "WITH RECURSIVE group_inherit AS (\n  SELECT user_id, group_id FROM group_members WHERE user_id = 'bob'\n  UNION ALL SELECT gi.user_id, gm.parent_group_id FROM group_inherit gi JOIN group_hierarchy gm ON gi.group_id = gm.child_group_id\n) SELECT * FROM group_inherit JOIN group_roles gr ON ... JOIN role_entitlements re ON ...\n  JOIN resources res ON re.resource_id = res.id WHERE res.id = 'doc-vendor-contracts';\n"
+    }
+  },
+  "rootId": "id_alex",
+  "nodes": [
+    {
+      "id": "id_alex",
+      "label": "Identity",
+      "title": "Alex Rivera (External Contractor)",
+      "role": "root",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "type": "Contractor",
+        "clearanceLevel": "L1-External",
+        "employeeEmail": "alex.rivera@vendor-ops.io",
+        "expires": "2026-12-31"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0
+    },
+    {
+      "id": "id_priya",
+      "label": "Identity",
+      "title": "Priya Sharma (Staff SRE)",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 2,
+      "centrality": 0.61,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "type": "FTE",
+        "clearanceLevel": "L4-Prod",
+        "employeeEmail": "priya@acme-corp.com"
+      },
+      "hop": 5,
+      "x": 929.7,
+      "y": 464.9
+    },
+    {
+      "id": "grp_dev",
+      "label": "Group",
+      "title": "Group: G-VENDOR-DEV",
+      "role": "entity",
+      "risk": 0.55,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "managedBy": "Okta",
+        "members": 48
+      },
+      "hop": 1,
+      "x": 639.4,
+      "y": 237.3,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "grp_platform",
+      "label": "Group",
+      "title": "Group: G-PLATFORM-READ",
+      "role": "alert",
+      "risk": 0.81,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "managedBy": "Entra ID",
+        "nestedDepth": 2
+      },
+      "hop": 2,
+      "x": 748.5,
+      "y": 242.4,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "grp_legacy",
+      "label": "Group",
+      "title": "Group: G-LEGACY-OPS (Orphaned)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 1,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "managedBy": "Unmanaged AD",
+        "lastReviewed": "2022-03"
+      },
+      "hop": 3,
+      "x": 856.6,
+      "y": 285.0,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "role_sre",
+      "label": "Role",
+      "title": "Role: PROD-DB-ADMIN",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 1,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "privileged": true,
+        "sodConflict": "Yes (Dev + Prod Write)"
+      },
+      "hop": 4,
+      "x": 927.7,
+      "y": 363.3,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "role_viewer",
+      "label": "Role",
+      "title": "Role: DOCS-VIEWER",
+      "role": "entity",
+      "risk": 0.1,
+      "community": 2,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "privileged": false,
+        "sodConflict": "None"
+      },
+      "hop": 2,
+      "x": 391.1,
+      "y": 427.4,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "ent_write",
+      "label": "Entitlement",
+      "title": "GRANT WRITE + EXPORT_PII",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 1,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "scope": "Production Finance",
+        "action": "edit"
+      },
+      "hop": 5,
+      "x": 228.6,
+      "y": 228.1
+    },
+    {
+      "id": "ent_read",
+      "label": "Entitlement",
+      "title": "GRANT READ_ONLY",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 2,
+      "centrality": 0.28,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "scope": "Public Wiki",
+        "action": "read"
+      },
+      "hop": 3,
+      "x": 294.2,
+      "y": 389.3
+    },
+    {
+      "id": "res_erp",
+      "label": "Resource",
+      "title": "SAP Finance & Payroll DB",
+      "role": "alert",
+      "risk": 1.0,
+      "community": 1,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "classification": "confidential",
+        "soxControlled": true
+      },
+      "hop": 6,
+      "x": 843.5,
+      "y": 568.5,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "res_ma",
+      "label": "Resource",
+      "title": "M&A Deal Room SharePoint",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "classification": "confidential",
+        "soxControlled": true
+      },
+      "hop": 6,
+      "x": 306.0,
+      "y": 135.2,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "res_wiki",
+      "label": "Resource",
+      "title": "Engineering Onboarding Wiki",
+      "role": "entity",
+      "risk": 0.05,
+      "community": 2,
+      "centrality": 0.24,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "classification": "public",
+        "soxControlled": false
+      },
+      "hop": 4,
+      "x": 363.9,
+      "y": 494.4,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "res_sandbox",
+      "label": "Resource",
+      "title": "Dev Sandbox API",
+      "role": "entity",
+      "risk": 0.15,
+      "community": 0,
+      "centrality": 0.39,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "classification": "public",
+        "soxControlled": false
+      },
+      "hop": 4,
+      "x": 411.1,
+      "y": 144.4,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "id_alex",
+      "target": "grp_dev",
+      "type": "MEMBER_OF",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e2",
+      "source": "grp_dev",
+      "target": "grp_platform",
+      "type": "NESTED_IN",
+      "properties": {
+        "inherited": true
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e3",
+      "source": "grp_platform",
+      "target": "grp_legacy",
+      "type": "NESTED_IN",
+      "properties": {
+        "toxicNesting": true
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e4",
+      "source": "grp_legacy",
+      "target": "role_sre",
+      "type": "GRANTS_ROLE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e5",
+      "source": "role_sre",
+      "target": "ent_write",
+      "type": "INCLUDES",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e6",
+      "source": "ent_write",
+      "target": "res_erp",
+      "type": "APPLIES_TO",
+      "properties": {
+        "permission": "WRITE"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "e7",
+      "source": "ent_write",
+      "target": "res_ma",
+      "type": "APPLIES_TO",
+      "properties": {
+        "permission": "READ+EXPORT"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e8",
+      "source": "grp_dev",
+      "target": "role_viewer",
+      "type": "GRANTS_ROLE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e9",
+      "source": "role_viewer",
+      "target": "ent_read",
+      "type": "INCLUDES",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e10",
+      "source": "ent_read",
+      "target": "res_wiki",
+      "type": "APPLIES_TO",
+      "properties": {
+        "permission": "READ"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e11",
+      "source": "ent_read",
+      "target": "res_sandbox",
+      "type": "APPLIES_TO",
+      "properties": {
+        "permission": "READ"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "e12",
+      "source": "id_priya",
+      "target": "role_sre",
+      "type": "HAS_ROLE",
+      "properties": {
+        "approved": true
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "id_alex",
+    "grp_dev",
+    "grp_platform",
+    "grp_legacy",
+    "role_sre",
+    "ent_write",
+    "res_erp"
+  ],
+  "explainabilitySummary": "External contractor Alex Rivera inherits SOX-violating WRITE access to SAP Finance & Payroll DB through 3 levels of forgotten Entra/AD group nesting (G-VENDOR-DEV -> G-PLATFORM-READ -> orphaned G-LEGACY-OPS).",
+  "telemetry": {
+    "dbHits": 118,
+    "rows": 13,
+    "elapsedMs": 5.9,
+    "sqlJoins": 7,
+    "sqlMs": 4120,
+    "sqlDbHits": 1620000
+  },
+  "personas": {
+    "iam_auditor": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full IAM Auditor view: confidential SOX resources, clearance levels, and emails visible."
+    },
+    "contractor_restricted": {
+      "redactedProperties": {
+        "id_alex": [
+          "clearanceLevel",
+          "employeeEmail"
+        ],
+        "id_priya": [
+          "clearanceLevel",
+          "employeeEmail"
+        ]
+      },
+      "prunedNodeIds": [
+        "res_erp",
+        "res_ma"
+      ],
+      "summary": "PBAC Sub-Graph view (`FOR (r:Resource) WHERE r.classification = 'public'`): 2 confidential SOX resources completely pruned + identity metadata redacted."
+    }
+  },
+  "whatIf": {
+    "title": "Break Toxic Nesting on G-LEGACY-OPS",
+    "description": "Remove the unreviewed NESTED_IN edge between G-PLATFORM-READ and G-LEGACY-OPS while keeping Priya Sharma's direct SRE access intact.",
+    "affectedNodeIds": [
+      "grp_legacy",
+      "grp_platform",
+      "id_alex",
+      "role_sre",
+      "ent_write",
+      "res_erp",
+      "res_ma"
+    ],
+    "metricDelta": "48 external contractors stripped of SOX Prod Write \u00b7 0 FTE outages"
+  },
+  "gds": {
+    "algorithm": "PageRank + Shadow Privilege Reachability (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Orphaned group G-LEGACY-OPS (centrality 0.92) grants shadow admin rights to 48 contractors",
+      "Segregation-of-Duties (SoD) violation detected on 100% of G-VENDOR-DEV members",
+      "Severing 1 nested link resolves all 48 SOX audit findings instantly"
+    ]
+  }
+}

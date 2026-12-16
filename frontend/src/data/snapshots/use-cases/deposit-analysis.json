@@ -1,0 +1,540 @@
+{
+  "useCase": {
+    "id": "deposit-analysis",
+    "number": 5,
+    "title": "Deposit Analysis",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_tx",
+    "isFlagship": true,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "pageRank",
+      "louvain"
+    ],
+    "sharedModels": [
+      "transaction-base-model"
+    ],
+    "relatedUseCases": [
+      "customer-churn",
+      "transaction-ring"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/deposit-analysis/",
+    "labels": [
+      "Account",
+      "Customer",
+      "Transaction"
+    ],
+    "relationships": [
+      "BENEFITS_TO",
+      "HAS_ACCOUNT",
+      "PERFORMS"
+    ],
+    "narrative": {
+      "tagline": "Spot coordinated deposit flight and liquidity hubs before outflows spike.",
+      "hook": "Retail deposits are quietly draining across seemingly unrelated checking accounts\u2014who are the central liquidity hubs driving the outflow?",
+      "discoveryPrompt": "Map Liquidity Communities",
+      "ahaMoment": "Serverless Louvain and PageRank uncover three tightly coupled depositor communities funneling liquidity into two external brokerages.",
+      "businessTakeaway": "Enables proactive treasury retention campaigns targeted at high-centrality deposit anchors.",
+      "kpiValue": "3 hubs",
+      "kpiLabel": "Drive 61% Outflow"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Consistent High-Value Depositor Identification\n// Find consistent high-value depositors for retention and premium pricing\nMATCH (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.type = \"CASH_DEPOSIT\" \nAND t.timestamp > datetime()-duration('P3M')\n\nWITH c, a, t,\n  CASE \n    WHEN t.timestamp > datetime()-duration('P1M') THEN 'current'\n    ELSE 'prior_two_months' \n  END AS period\n\nWITH c, period, SUM(t.amount) AS total_deposits, COUNT(t) AS transaction_count\nWHERE total_deposits > 0\n\nWITH c, \n  COALESCE(SUM(CASE WHEN period = 'current' THEN total_deposits END), 0) AS current_month,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN total_deposits END), 0) AS prior_two_months,\n  COALESCE(SUM(CASE WHEN period = 'current' THEN transaction_count END), 0) AS current_txn_count,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN transaction_count END), 0) AS prior_txn_count\n\n// Filter for consistent depositors (maintained at least 50% of deposit level)\nWHERE current_month > 0 \nAND prior_two_months > 0\nAND (current_month / prior_two_months) >= 0.5\n\n// Return customer analysis with retention priority scoring\nMATCH (c)-[:HAS_ACCOUNT]->(a:Account)\nRETURN \n    c.customerId,\n    current_month,\n    prior_two_months,\n    current_month + prior_two_months AS total_deposits_3m,\n    current_txn_count + prior_txn_count AS total_transactions,\n    (current_month + prior_two_months) / (current_txn_count + prior_txn_count) AS avg_deposit_size,\n    current_month / prior_two_months AS consistency_ratio,\n    count(DISTINCT a) AS account_count,\n    // Priority score for retention campaigns\n    (current_month + prior_two_months) * (current_month / prior_two_months) AS retention_priority_score\nORDER BY retention_priority_score DESC\n",
+    "gdsQuery": "gds.louvain.stream(G, relationship_weight_property=\"totalAmount\")\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 3100,
+      "sqlQuery": "SELECT a1.id, SUM(t.amount) FROM accounts a1\nJOIN transactions t ON t.src = a1.id\nJOIN accounts a2 ON t.dst = a2.id\nGROUP BY a1.id HAVING SUM(t.amount) > 50000;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "treasury_head",
+        "label": "Head of Treasury (Full)",
+        "neo4jRole": "treasury_head",
+        "summary": "Full VIP commercial deposit balances and RM contacts visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO treasury_head;"
+      },
+      {
+        "id": "branch_analyst",
+        "label": "Branch Analyst (VIP Redacted)",
+        "neo4jRole": "branch_analyst",
+        "summary": "VIP account balances and RM contact info masked via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_analyst;\nDENY READ {rmContact} ON GRAPH finserv_tx NODES Customer TO branch_analyst;\nDENY READ {balanceUsdM} ON GRAPH finserv_tx NODES Account TO branch_analyst;"
+      }
+    ]
+  },
+  "rootId": "c_meridian_treas",
+  "nodes": [
+    {
+      "id": "c_meridian_treas",
+      "label": "Customer",
+      "title": "Meridian Treasury Corp",
+      "role": "root",
+      "risk": 0.81,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "segment": "Commercial VIP",
+        "depositTier": "$25M+",
+        "rmContact": "r.vance@bank.com"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "c_apex_pay",
+      "label": "Customer",
+      "title": "Apex Payroll Services",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "segment": "Mid-Market",
+        "depositTier": "$10M+",
+        "rmContact": "j.kerr@bank.com"
+      },
+      "hop": 4,
+      "x": 869.7,
+      "y": 359.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "c_harbor_cap",
+      "label": "Customer",
+      "title": "Harbor Capital Partners",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 1,
+      "centrality": 0.87,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "segment": "Institutional",
+        "depositTier": "$40M+",
+        "rmContact": "m.chen@bank.com"
+      },
+      "hop": 8,
+      "x": 454.5,
+      "y": 614.4,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "c_sol_retail",
+      "label": "Customer",
+      "title": "Solstice Retail Group",
+      "role": "entity",
+      "risk": 0.32,
+      "community": 2,
+      "centrality": 0.45,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "segment": "SMB",
+        "depositTier": "$2M",
+        "rmContact": "a.patel@bank.com"
+      },
+      "hop": 4,
+      "x": 394.9,
+      "y": 470.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "a_mer_op",
+      "label": "Account",
+      "title": "Operating #901-01",
+      "role": "entity",
+      "risk": 0.78,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsdM": 18.4,
+        "netOutflow30dM": -6.2,
+        "apyPct": 3.1
+      },
+      "hop": 1,
+      "x": 633.4,
+      "y": 245.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "a_apex_hub",
+      "label": "Account",
+      "title": "Payroll Hub #901-44",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsdM": 11.2,
+        "netOutflow30dM": -8.9,
+        "apyPct": 2.8
+      },
+      "hop": 3,
+      "x": 814.9,
+      "y": 292.7,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "a_ext_mmf",
+      "label": "Account",
+      "title": "External High-Yield MMF",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 1,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsdM": 0.0,
+        "netOutflow30dM": 19.8,
+        "apyPct": 5.25
+      },
+      "hop": 5,
+      "x": 866.7,
+      "y": 443.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "a_harbor_esc",
+      "label": "Account",
+      "title": "Escrow #902-18",
+      "role": "entity",
+      "risk": 0.79,
+      "community": 1,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsdM": 24.5,
+        "netOutflow30dM": -4.7,
+        "apyPct": 3.0
+      },
+      "hop": 7,
+      "x": 648.7,
+      "y": 590.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "a_sol_chk",
+      "label": "Account",
+      "title": "Checking #903-09",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 2,
+      "centrality": 0.38,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "balanceUsdM": 1.9,
+        "netOutflow30dM": 0.4,
+        "apyPct": 2.4
+      },
+      "hop": 3,
+      "x": 331.6,
+      "y": 382.4,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tx_dep1",
+      "label": "Transaction",
+      "title": "ACH Sweep $4.2M",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.74,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 4200000,
+        "channel": "FedWire",
+        "date": "2026-02-10"
+      },
+      "hop": 2,
+      "x": 726.7,
+      "y": 253.7,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_dep2",
+      "label": "Transaction",
+      "title": "Treasury Sweep $7.8M",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 7800000,
+        "channel": "FedWire",
+        "date": "2026-02-12"
+      },
+      "hop": 4,
+      "x": 434.6,
+      "y": 175.3,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_dep3",
+      "label": "Transaction",
+      "title": "Institutional Outflow $4.7M",
+      "role": "entity",
+      "risk": 0.82,
+      "community": 1,
+      "centrality": 0.69,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 4700000,
+        "channel": "SWIFT",
+        "date": "2026-02-13"
+      },
+      "hop": 6,
+      "x": 792.4,
+      "y": 527.4,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_dep4",
+      "label": "Transaction",
+      "title": "Vendor Settlement $620K",
+      "role": "entity",
+      "risk": 0.24,
+      "community": 2,
+      "centrality": 0.34,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amountUsd": 620000,
+        "channel": "ACH",
+        "date": "2026-02-11"
+      },
+      "hop": 2,
+      "x": 410.6,
+      "y": 417.4,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "da1",
+      "source": "c_meridian_treas",
+      "target": "a_mer_op",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "da2",
+      "source": "a_mer_op",
+      "target": "tx_dep1",
+      "type": "PERFORMS",
+      "properties": {
+        "direction": "debit"
+      },
+      "onCriticalPath": true,
+      "weight": 4.2
+    },
+    {
+      "id": "da3",
+      "source": "tx_dep1",
+      "target": "a_apex_hub",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "direction": "credit"
+      },
+      "onCriticalPath": true,
+      "weight": 4.2
+    },
+    {
+      "id": "da4",
+      "source": "a_apex_hub",
+      "target": "tx_dep2",
+      "type": "PERFORMS",
+      "properties": {
+        "direction": "debit"
+      },
+      "onCriticalPath": true,
+      "weight": 7.8
+    },
+    {
+      "id": "da5",
+      "source": "tx_dep2",
+      "target": "a_ext_mmf",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "direction": "external_outflow"
+      },
+      "onCriticalPath": true,
+      "weight": 7.8
+    },
+    {
+      "id": "da6",
+      "source": "c_apex_pay",
+      "target": "a_apex_hub",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "da7",
+      "source": "c_harbor_cap",
+      "target": "a_harbor_esc",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "da8",
+      "source": "a_harbor_esc",
+      "target": "tx_dep3",
+      "type": "PERFORMS",
+      "properties": {
+        "direction": "debit"
+      },
+      "onCriticalPath": false,
+      "weight": 4.7
+    },
+    {
+      "id": "da9",
+      "source": "tx_dep3",
+      "target": "a_ext_mmf",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "direction": "external_outflow"
+      },
+      "onCriticalPath": false,
+      "weight": 4.7
+    },
+    {
+      "id": "da10",
+      "source": "c_sol_retail",
+      "target": "a_sol_chk",
+      "type": "HAS_ACCOUNT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "da11",
+      "source": "a_sol_chk",
+      "target": "tx_dep4",
+      "type": "PERFORMS",
+      "properties": {
+        "direction": "debit"
+      },
+      "onCriticalPath": false,
+      "weight": 0.62
+    },
+    {
+      "id": "da12",
+      "source": "tx_dep4",
+      "target": "a_mer_op",
+      "type": "BENEFITS_TO",
+      "properties": {
+        "direction": "credit"
+      },
+      "onCriticalPath": false,
+      "weight": 0.62
+    }
+  ],
+  "explainabilityPath": [
+    "c_meridian_treas",
+    "a_mer_op",
+    "tx_dep1",
+    "a_apex_hub",
+    "tx_dep2",
+    "a_ext_mmf"
+  ],
+  "explainabilitySummary": "5-hop liquidity flow traces 61% of 30-day deposit attrition through 3 commercial hubs sweeping balances into an external 5.25% money-market fund.",
+  "telemetry": {
+    "dbHits": 128,
+    "rows": 13,
+    "elapsedMs": 3.5,
+    "sqlJoins": 6,
+    "sqlMs": 2740,
+    "sqlDbHits": 760000
+  },
+  "personas": {
+    "treasury_head": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full VIP commercial deposit balances and RM contacts visible."
+    },
+    "branch_analyst": {
+      "redactedProperties": {
+        "Customer": [
+          "rmContact"
+        ],
+        "Account": [
+          "balanceUsdM"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "VIP account balances and RM contact info masked via RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Offer +140bps Promotional APY to Top 3 Outflow Hubs",
+    "description": "Model retaining balances at Meridian, Apex Payroll, and Harbor Capital without modifying AuraDB.",
+    "affectedNodeIds": [
+      "a_mer_op",
+      "a_apex_hub",
+      "a_harbor_esc"
+    ],
+    "metricDelta": "$19.8M deposit outflow halted (LCR +1.4%)"
+  },
+  "gds": {
+    "algorithm": "PageRank + Louvain Community (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "3 commercial hub accounts account for 61% of net 30-day liquidity drain",
+      "Louvain isolates the rate-sensitive sweep corridor targeting External High-Yield MMF"
+    ]
+  }
+}

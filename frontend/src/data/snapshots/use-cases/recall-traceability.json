@@ -1,0 +1,524 @@
+{
+  "useCase": {
+    "id": "recall-traceability",
+    "number": 26,
+    "title": "Recall Scoping & Traceability",
+    "industry": "life-sciences",
+    "subDomain": "Quality",
+    "database": "lifesci_cq",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "unified-quality-graph",
+      "chemicals-of-concern",
+      "engineering-traceability"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/recall-traceability/",
+    "labels": [
+      "Batch",
+      "Distributor",
+      "Material",
+      "Product",
+      "Site",
+      "Supplier"
+    ],
+    "relationships": [
+      "COMPONENT_OF",
+      "MADE_AT",
+      "PRODUCES",
+      "SHIPPED_TO",
+      "SUPPLIES",
+      "USED_IN"
+    ],
+    "narrative": {
+      "tagline": "Scope a product recall to the exact contaminated batches\u2014no more, no less.",
+      "hook": "A supplier flags one contaminated excipient lot\u2014do you recall 500,000 units nationwide or isolate the exact 3 batches and 2 distributors?",
+      "discoveryPrompt": "Compute Surgical Recall Scope",
+      "ahaMoment": "Forward genealogy traversal traces the exact lot to 3 batches and 2 distributors in 2.3 ms, saving 94% of healthy inventory.",
+      "businessTakeaway": "Protects patient safety while avoiding tens of millions in unnecessary broad recalls.",
+      "kpiValue": "94% saved",
+      "kpiLabel": "Surgical Recall Scope"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Recall scope for an implicated Material\n// Recall scope for an implicated material\nWITH 'MAT-API-01' AS materialId\nMATCH (m:Material {id: materialId})-[:USED_IN]->(b:Batch)\nOPTIONAL MATCH (b)-[:PRODUCES]->(p:Product)\nOPTIONAL MATCH (b)-[:SHIPPED_TO]->(dist:Distributor)\nRETURN \n      b.id AS Batch,\n      collect(DISTINCT p.name) AS Products,\n      collect(DISTINCT dist.name) AS Distributors\nORDER BY Batch;\n",
+    "sqlContrast": {
+      "joinCount": 6,
+      "estimatedSqlMs": 7200,
+      "sqlQuery": "WITH RECURSIVE lot_trace AS (...) SELECT * FROM lot_trace JOIN batches ON ... JOIN shipments ON ...;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "recall_director",
+        "label": "Recall Director (Full)",
+        "neo4jRole": "recall_director",
+        "summary": "Full supplier contract values and DEA distributor licenses visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO recall_director;"
+      },
+      {
+        "id": "distributor_portal",
+        "label": "Distributor Portal (PBAC Pruned)",
+        "neo4jRole": "distributor_portal",
+        "summary": "Rival distributors pruned and contract financials redacted via PBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO distributor_portal;\nDENY READ {contractValueUsdM} ON GRAPH lifesci_cq NODES Supplier TO distributor_portal;\nDENY READ {deaLicense} ON GRAPH lifesci_cq NODES Distributor TO distributor_portal;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role distributor_portal"
+      }
+    ]
+  },
+  "rootId": "rc_sup1",
+  "nodes": [
+    {
+      "id": "rc_sup1",
+      "label": "Supplier",
+      "title": "ChemPure API Ltd (Tainted Lot)",
+      "role": "root",
+      "risk": 0.98,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "country": "IN",
+        "auditScore": 0.41,
+        "contractValueUsdM": 14.5
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_sup2",
+      "label": "Supplier",
+      "title": "Helvetia Excipients (Clean)",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "country": "CH",
+        "auditScore": 0.98,
+        "contractValueUsdM": 22.0
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_mat1",
+      "label": "Material",
+      "title": "API Lot #API-8812 (Nitrosamine)",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "impurityPpm": 48.2,
+        "specMaxPpm": 10.0
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_mat2",
+      "label": "Material",
+      "title": "Excipient Lot #EX-2019 (Clean)",
+      "role": "entity",
+      "risk": 0.07,
+      "community": 1,
+      "centrality": 0.29,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "impurityPpm": 0.0,
+        "specMaxPpm": 10.0
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_b1",
+      "label": "Batch",
+      "title": "Finished Batch #LOT-401 (Affected)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "vials": 18000,
+        "recallStatus": "Surgical Recall"
+      },
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_b2",
+      "label": "Batch",
+      "title": "Finished Batch #LOT-402 (Clean)",
+      "role": "entity",
+      "risk": 0.09,
+      "community": 1,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "vials": 145000,
+        "recallStatus": "Cleared"
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_b3",
+      "label": "Batch",
+      "title": "Finished Batch #LOT-403 (Clean)",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 1,
+      "centrality": 0.32,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "vials": 137000,
+        "recallStatus": "Cleared"
+      },
+      "hop": 3,
+      "x": 655.0,
+      "y": 510.8,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_p1",
+      "label": "Product",
+      "title": "CardioStat 20mg Tablets",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ndc": "50242-091",
+        "totalShippedVials": 300000
+      },
+      "hop": 2,
+      "x": 375.5,
+      "y": 435.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "rc_s1",
+      "label": "Site",
+      "title": "Dublin Solid Dose Plant",
+      "role": "entity",
+      "risk": 0.62,
+      "community": 0,
+      "centrality": 0.72,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "gmpId": "IE-DUB-04"
+      },
+      "hop": 3,
+      "x": 230.0,
+      "y": 401.2,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_d1",
+      "label": "Distributor",
+      "title": "McKesson Northeast Hub",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "deaLicense": "MK-NE-991",
+        "shippedUnits": 18000
+      },
+      "hop": 3,
+      "x": 465.0,
+      "y": 169.2,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_d2",
+      "label": "Distributor",
+      "title": "Cardinal Health Midwest",
+      "role": "entity",
+      "risk": 0.11,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "deaLicense": "CH-MW-442",
+        "shippedUnits": 145000
+      },
+      "hop": 4,
+      "x": 339.2,
+      "y": 513.9,
+      "extraLabels": [
+        "Actor"
+      ]
+    },
+    {
+      "id": "rc_d3",
+      "label": "Distributor",
+      "title": "AmerisourceBergen West",
+      "role": "entity",
+      "risk": 0.1,
+      "community": 1,
+      "centrality": 0.3,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "deaLicense": "AB-W-710",
+        "shippedUnits": 137000
+      },
+      "hop": 4,
+      "x": 392.2,
+      "y": 119.7,
+      "extraLabels": [
+        "Actor"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "rc1",
+      "source": "rc_sup1",
+      "target": "rc_mat1",
+      "type": "SUPPLIES",
+      "properties": {
+        "lotDate": "2026-01-11"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rc2",
+      "source": "rc_mat1",
+      "target": "rc_b1",
+      "type": "USED_IN",
+      "properties": {
+        "kgUsed": 14.2
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rc3",
+      "source": "rc_b1",
+      "target": "rc_p1",
+      "type": "PRODUCES",
+      "properties": {
+        "vials": 18000
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rc4",
+      "source": "rc_b1",
+      "target": "rc_d1",
+      "type": "SHIPPED_TO",
+      "properties": {
+        "manifest": "BOL-99104"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rc5",
+      "source": "rc_p1",
+      "target": "rc_s1",
+      "type": "MADE_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc6",
+      "source": "rc_sup2",
+      "target": "rc_mat2",
+      "type": "SUPPLIES",
+      "properties": {
+        "lotDate": "2026-01-10"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc7",
+      "source": "rc_mat2",
+      "target": "rc_b2",
+      "type": "USED_IN",
+      "properties": {
+        "kgUsed": 95.0
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc8",
+      "source": "rc_mat2",
+      "target": "rc_b3",
+      "type": "USED_IN",
+      "properties": {
+        "kgUsed": 91.0
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc9",
+      "source": "rc_b2",
+      "target": "rc_p1",
+      "type": "PRODUCES",
+      "properties": {
+        "vials": 145000
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc10",
+      "source": "rc_b3",
+      "target": "rc_p1",
+      "type": "PRODUCES",
+      "properties": {
+        "vials": 137000
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc11",
+      "source": "rc_b2",
+      "target": "rc_d2",
+      "type": "SHIPPED_TO",
+      "properties": {
+        "manifest": "BOL-99108"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc12",
+      "source": "rc_b3",
+      "target": "rc_d3",
+      "type": "SHIPPED_TO",
+      "properties": {
+        "manifest": "BOL-99112"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rc13",
+      "source": "rc_mat1",
+      "target": "rc_p1",
+      "type": "COMPONENT_OF",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "rc_sup1",
+    "rc_mat1",
+    "rc_b1",
+    "rc_d1"
+  ],
+  "explainabilitySummary": "Forward lot-genealogy traversal isolates tainted API Lot #API-8812 to exactly 1 finished batch (#LOT-401, 18,000 vials at McKesson NE), sparing 94% of clean inventory (282,000 vials).",
+  "telemetry": {
+    "dbHits": 98,
+    "rows": 12,
+    "elapsedMs": 2.4,
+    "sqlJoins": 6,
+    "sqlMs": 2880,
+    "sqlDbHits": 790000
+  },
+  "personas": {
+    "recall_director": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full supplier contract values and DEA distributor licenses visible."
+    },
+    "distributor_portal": {
+      "redactedProperties": {
+        "Supplier": [
+          "contractValueUsdM"
+        ],
+        "Distributor": [
+          "deaLicense"
+        ]
+      },
+      "prunedNodeIds": [
+        "rc_d2",
+        "rc_d3"
+      ],
+      "summary": "Rival distributors pruned and contract financials redacted via PBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Execute Surgical Recall on #LOT-401 Only (vs Blanket Recall)",
+    "description": "Compare targeted lot-level recall at McKesson NE against blanket CardioStat 20mg recall (0 DB writes).",
+    "affectedNodeIds": [
+      "rc_mat1",
+      "rc_b1",
+      "rc_d1"
+    ],
+    "metricDelta": "94% of inventory spared (282,000 clean vials kept on shelves)"
+  },
+  "gds": {
+    "algorithm": "Forward Reachability + Shortest Path Genealogy (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "Exactly 1 of 3 finished batches (#LOT-401) consumed tainted API Lot #API-8812",
+      "Cardinal Health & AmerisourceBergen shipments are 100% mathematically proven clean"
+    ]
+  }
+}

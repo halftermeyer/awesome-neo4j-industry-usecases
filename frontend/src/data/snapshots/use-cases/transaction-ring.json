@@ -1,0 +1,504 @@
+{
+  "useCase": {
+    "id": "transaction-ring",
+    "number": 8,
+    "title": "Transaction Fraud Ring",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_tx",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [
+      "transaction-base-model"
+    ],
+    "relatedUseCases": [
+      "account-takeover-fraud",
+      "transaction-monitoring",
+      "mule-account-mitigation"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/transaction-ring/",
+    "labels": [
+      "Account",
+      "Transaction"
+    ],
+    "relationships": [
+      "BENEFITS_TO",
+      "PERFORMS"
+    ],
+    "narrative": {
+      "tagline": "Expose chronological circular money-laundering rings with Quantified Path Patterns.",
+      "hook": "\u20ac42,000 leaves Acct",
+      "discoveryPrompt": "Run Quantified Path Pattern (QPP) Ring Detection",
+      "ahaMoment": "Neo4j's Quantified Path Pattern validates chronological ordering (tx_i.date < tx_j.date), <20% amount variance (0.80 <= tx_i.amount / tx_j.amount <= 1.00), and unique accounts in 3.1 ms.",
+      "businessTakeaway": "Detects round-tripping and layering rings in real time with concise Cypher QPP instead of combinatorial SQL self-JOINs.",
+      "kpiValue": "4 accounts",
+      "kpiLabel": "QPP Ring in 3.1 ms"
+    },
+    "cypherQuery": "// Neo4j Compatibility: v5.9+\n// Identify transaction ring where dates are in chronological order\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx:Transaction)\n    // Relationship validation\n    ((tx_i:Transaction)-[:BENEFITS_TO]->(a_i:Account)-[:PERFORMS]->(tx_j:Transaction)\n        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx:Transaction)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path\n",
+    "sqlContrast": {
+      "joinCount": 12,
+      "estimatedSqlMs": 28000,
+      "sqlQuery": "SELECT t1.src FROM tx t1\nJOIN tx t2 ON t1.dst = t2.src JOIN tx t3 ON t2.dst = t3.src\nJOIN tx t4 ON t3.dst = t4.src JOIN tx t5 ON t4.dst = t5.src\nJOIN tx t6 ON t5.dst = t6.src AND t6.dst = t1.src;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "aml_officer",
+        "label": "AML Officer (Full)",
+        "neo4jRole": "aml_officer",
+        "summary": "Full IBAN and beneficial account owner visibility.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO aml_officer;"
+      },
+      {
+        "id": "ops_reviewer",
+        "label": "Ops Reviewer (IBAN Masked)",
+        "neo4jRole": "ops_reviewer",
+        "summary": "Customer IBANs and owner names masked by Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ops_reviewer;\nDENY READ {iban, owner} ON GRAPH finserv_tx NODES Account TO ops_reviewer;"
+      }
+    ]
+  },
+  "rootId": "acc_r1",
+  "nodes": [
+    {
+      "id": "acc_r1",
+      "label": "Account",
+      "title": "Acct #7701 (Originator)",
+      "role": "root",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "iban": "DE89-7701",
+        "owner": "Shell Import UG",
+        "kycTier": "Basic"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_r2",
+      "label": "Account",
+      "title": "Acct #7702 (Layer 1)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "iban": "NL41-7702",
+        "owner": "Vortex Trade BV",
+        "kycTier": "Basic"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_r3",
+      "label": "Account",
+      "title": "Acct #7703 (Layer 2)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "iban": "CY18-7703",
+        "owner": "Cyprus Freight Ltd",
+        "kycTier": "Offshore"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_r4",
+      "label": "Account",
+      "title": "Acct #7704 (Layer 3)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "iban": "MT29-7704",
+        "owner": "Valletta Digital",
+        "kycTier": "Offshore"
+      },
+      "hop": 2,
+      "x": 617.4,
+      "y": 497.8,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_leg1",
+      "label": "Account",
+      "title": "Acct #2201 (Payroll)",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.33,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "iban": "DE89-2201",
+        "owner": "Nordic Solar GmbH",
+        "kycTier": "Enterprise"
+      },
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "acc_leg2",
+      "label": "Account",
+      "title": "Acct #2202 (Supplier)",
+      "role": "entity",
+      "risk": 0.12,
+      "community": 1,
+      "centrality": 0.29,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "iban": "FR76-2202",
+        "owner": "Lyon Optics SAS",
+        "kycTier": "Enterprise"
+      },
+      "hop": 4,
+      "x": 126.4,
+      "y": 312.5,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "tx_r1",
+      "label": "Transaction",
+      "title": "SEPA \u20ac42,000 (10:02)",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amount": 42000.0,
+        "date": "2026-02-14T10:02:00Z",
+        "currency": "EUR",
+        "flag": "Ring hop 1 (origin)"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_r2",
+      "label": "Transaction",
+      "title": "SEPA \u20ac45,000 (10:19)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amount": 45000.0,
+        "date": "2026-02-14T10:19:00Z",
+        "currency": "EUR",
+        "flag": "Ratio 0.93 \u00b7 +17 min"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_r3",
+      "label": "Transaction",
+      "title": "SEPA \u20ac47,200 (10:38)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amount": 47200.0,
+        "date": "2026-02-14T10:38:00Z",
+        "currency": "EUR",
+        "flag": "Ratio 0.95 \u00b7 cross-border"
+      },
+      "hop": 3,
+      "x": 484.5,
+      "y": 541.9,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_r4",
+      "label": "Transaction",
+      "title": "SEPA \u20ac49,600 (11:01)",
+      "role": "alert",
+      "risk": 0.98,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "amount": 49600.0,
+        "date": "2026-02-14T11:01:00Z",
+        "currency": "EUR",
+        "flag": "Ratio 0.95 \u00b7 return to #7701"
+      },
+      "hop": 1,
+      "x": 677.8,
+      "y": 433.8,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_leg1",
+      "label": "Transaction",
+      "title": "Invoice #8841 \u20ac14,200",
+      "role": "entity",
+      "risk": 0.11,
+      "community": 1,
+      "centrality": 0.26,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amount": 14200.0,
+        "date": "2026-02-14T08:40:00Z",
+        "currency": "EUR",
+        "flag": "Normal"
+      },
+      "hop": 3,
+      "x": 264.3,
+      "y": 185.2,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    },
+    {
+      "id": "tx_leg2",
+      "label": "Transaction",
+      "title": "Payroll Batch \u20ac82,000",
+      "role": "entity",
+      "risk": 0.09,
+      "community": 1,
+      "centrality": 0.25,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "amount": 82000.0,
+        "date": "2026-02-14T07:00:00Z",
+        "currency": "EUR",
+        "flag": "Normal"
+      },
+      "hop": 1,
+      "x": 337.3,
+      "y": 353.4,
+      "extraLabels": [
+        "FinancialEvent"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "tr1",
+      "source": "acc_r1",
+      "target": "tx_r1",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 42.0
+    },
+    {
+      "id": "tr2",
+      "source": "tx_r1",
+      "target": "acc_r2",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 42.0
+    },
+    {
+      "id": "tr3",
+      "source": "acc_r2",
+      "target": "tx_r2",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 45.0
+    },
+    {
+      "id": "tr4",
+      "source": "tx_r2",
+      "target": "acc_r3",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 45.0
+    },
+    {
+      "id": "tr5",
+      "source": "acc_r3",
+      "target": "tx_r3",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 47.2
+    },
+    {
+      "id": "tr6",
+      "source": "tx_r3",
+      "target": "acc_r4",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 47.2
+    },
+    {
+      "id": "tr7",
+      "source": "acc_r4",
+      "target": "tx_r4",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 49.6
+    },
+    {
+      "id": "tr8",
+      "source": "tx_r4",
+      "target": "acc_r1",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 49.6
+    },
+    {
+      "id": "tr9",
+      "source": "acc_leg1",
+      "target": "tx_leg1",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 14.2
+    },
+    {
+      "id": "tr10",
+      "source": "tx_leg1",
+      "target": "acc_leg2",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 14.2
+    },
+    {
+      "id": "tr11",
+      "source": "acc_leg1",
+      "target": "tx_leg2",
+      "type": "PERFORMS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 82.0
+    },
+    {
+      "id": "tr12",
+      "source": "tx_leg2",
+      "target": "acc_r1",
+      "type": "BENEFITS_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 82.0
+    }
+  ],
+  "explainabilityPath": [
+    "acc_r1",
+    "tx_r1",
+    "acc_r2",
+    "tx_r2",
+    "acc_r3",
+    "tx_r3",
+    "acc_r4",
+    "tx_r4"
+  ],
+  "explainabilitySummary": "Quantified Path Pattern (QPP) closes a chronological 4-account ring (\u20ac42,000 -> \u20ac45,000 -> \u20ac47,200 -> \u20ac49,600, all 0.80 <= tx_i.amount/tx_j.amount <= 1.00) back to originator Acct #7701 in 3.1ms.",
+  "telemetry": {
+    "dbHits": 112,
+    "rows": 12,
+    "elapsedMs": 3.1,
+    "sqlJoins": 8,
+    "sqlMs": 5420,
+    "sqlDbHits": 1480000
+  },
+  "personas": {
+    "aml_officer": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full IBAN and beneficial account owner visibility."
+    },
+    "ops_reviewer": {
+      "redactedProperties": {
+        "Account": [
+          "iban",
+          "owner"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Customer IBANs and owner names masked by Neo4j RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Intercept Cycle at Layer 2 (Acct #7703)",
+    "description": "Simulate SAR hold on Acct #7703 to break the circular laundering loop with 0 DB writes.",
+    "affectedNodeIds": [
+      "acc_r3",
+      "tx_r3",
+      "acc_r4",
+      "tx_r4"
+    ],
+    "metricDelta": "\u20ac49,600 circular laundering loop severed before return hop"
+  },
+  "gds": {
+    "algorithm": "Strongly Connected Components + Cycle Detection (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "SCC isolates 4-account closed money-laundering cycle with 0.98 velocity risk",
+      "Structured transfers stay systematically 0.4%\u20132.8% below the \u20ac50K CTR threshold"
+    ]
+  }
+}

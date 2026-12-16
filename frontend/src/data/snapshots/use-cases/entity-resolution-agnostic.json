@@ -1,0 +1,497 @@
+{
+  "useCase": {
+    "id": "entity-resolution-agnostic",
+    "number": 35,
+    "title": "Entity Resolution (Spatial & Fuzzy Matching)",
+    "industry": "agnostic",
+    "subDomain": "Master Data & MDM",
+    "database": "agnostic_ent",
+    "isFlagship": true,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "wcc"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "entity-resolution-retail",
+      "synthetic-identity-fraud"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/agnostic/entity-resolution/",
+    "labels": [
+      "Address",
+      "Entity"
+    ],
+    "relationships": [
+      "LOCATED_AT",
+      "SIMILAR_ADDRESS"
+    ],
+    "narrative": {
+      "tagline": "Link noisy real-world addresses with geospatial + fuzzy text evidence.",
+      "hook": "Two corporate filings list slightly scrambled street lines for the exact same Aberdeen office\u2014how do you resolve duplicates transparently?",
+      "discoveryPrompt": "Inspect Fuzzy & Spatial Linkages",
+      "ahaMoment": "Combining point.distance() + Levenshtein similarity surfaces auditable :SIMILAR_ADDRESS edges grouped into clean WCC entity clusters.",
+      "businessTakeaway": "Creates explainable master-data linkage with zero black-box matching logic.",
+      "kpiValue": "98.6%",
+      "kpiLabel": "Resolution Precision"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 4.2. Similarity Score Address Nodes\n// Parallel Similarity Scoring Version\nMATCH (a:Address)\nWITH COLLECT(DISTINCT(left(a.RegAddressPostCode, 3))) AS postcodes\nCALL apoc.cypher.mapParallel2(\"\n    MATCH (a:Address), (b:Address)\n        WHERE id(a) > id(b) AND a.RegAddressPostCode STARTS WITH _ AND b.RegAddressPostCode STARTS WITH _\n        // Pass Variables\n        WITH a, b,\n        // Build similarity scores\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine1, b.RegAddressAddressLine1) AS line_1_sim,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine2, b.RegAddressAddressLine2) AS line_2_sim,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine1, b.RegAddressAddressLine2) AS a_b_line_1,\n        apoc.text.levenshteinSimilarity(a.RegAddressAddressLine2, b.RegAddressAddressLine1) AS b_a_line_1,\n        apoc.text.levenshteinSimilarity(a.RegAddressPostCode, b.RegAddressPostCode) AS post_sim,\n        apoc.text.levenshteinSimilarity(a.FullAddress, b.FullAddress) AS full_address_sim\n        WITH a, b, line_1_sim, line_2_sim, a_b_line_1, b_a_line_1, post_sim, full_address_sim, ((line_1_sim + line_2_sim) / 2) as add_1_2_calculation\n\n        // Selection logic //\n\n        // Limit the similarity of the full address\n        WHERE full_address_sim > 0.6\n\n        // Postcodes can not be too far apart\n            AND post_sim > 0.7\n            // Looks at addresses that have prefixes, e.g. 37 ALBYN PLACE vs COMPANY NAME 37 ALBYN PLACE\n            // This addition pushes the address into Line 2\n            AND ((line_1_sim = 1 OR a_b_line_1 = 1 OR b_a_line_1 = 1) AND post_sim > 0.85)\n            AND NOT (add_1_2_calculation > 0.6 AND full_address_sim > 0.91 AND post_sim > 0.9)\n\n        RETURN id(a) as a_id, a.FullAddress as a_FullAddress,id(b) as b_id, b.FullAddress as b_FullAddress, full_address_sim;\n    \",\n    {parallel:True, batchSize:1000, concurrency:6}, postcodes, 6) YIELD value\nRETURN value.a_id AS a_id, value.a_FullAddress AS a_full_address, value.b_id AS b_id, value.b_FullAddress AS b_full_address, value.full_address_sim AS full_address_similarity;\n",
+    "gdsQuery": "gds.wcc.stream(G)\n",
+    "sqlContrast": {
+      "joinCount": 3,
+      "estimatedSqlMs": 4700,
+      "sqlQuery": "SELECT a1.id, a2.id FROM addresses a1 CROSS JOIN addresses a2\nWHERE ST_Distance(a1.geom, a2.geom) < 50 AND levenshtein(a1.line1, a2.line1) < 4;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "data_governance_lead",
+        "label": "Data Governance Lead (Full)",
+        "neo4jRole": "data_governance_lead",
+        "summary": "Full vendor EIN tax IDs and spatial coordinates visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO data_governance_lead;"
+      },
+      {
+        "id": "procurement_viewer",
+        "label": "Procurement Viewer (EIN Masked)",
+        "neo4jRole": "procurement_viewer",
+        "summary": "Vendor EIN tax IDs masked by Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO procurement_viewer;\nDENY READ {taxId} ON GRAPH agnostic_ent NODES Entity TO procurement_viewer;"
+      }
+    ]
+  },
+  "rootId": "era_e1",
+  "nodes": [
+    {
+      "id": "era_e1",
+      "label": "Entity",
+      "title": "Apex Logistics LLC (ERP)",
+      "role": "root",
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "taxId": "EIN-84-22910",
+        "source": "SAP-ERP"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "era_e2",
+      "label": "Entity",
+      "title": "Apex Logistix Inc. (Vendor Portal)",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "taxId": "EIN-84-22910",
+        "source": "Coupa"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "era_e3",
+      "label": "Entity",
+      "title": "APEX LOGISTICS GROUP (Customs)",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "taxId": "EIN-84-22910",
+        "source": "CBP-Manifest"
+      },
+      "hop": 3,
+      "x": 484.5,
+      "y": 541.9,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "era_e4",
+      "label": "Entity",
+      "title": "BlueLine Freight Co. (Distinct)",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 1,
+      "centrality": 0.32,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "taxId": "EIN-31-99402",
+        "source": "SAP-ERP"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "era_e5",
+      "label": "Entity",
+      "title": "BlueLine Freight Corp (Alias)",
+      "role": "entity",
+      "risk": 0.48,
+      "community": 1,
+      "centrality": 0.56,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "taxId": "EIN-31-99402",
+        "source": "Salesforce"
+      },
+      "hop": 4,
+      "x": 512.5,
+      "y": 590.4,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "era_a1",
+      "label": "Address",
+      "title": "4500 Harbor Blvd Ste 200, LA",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lat": 33.7421,
+        "lon": -118.2712,
+        "normalized": "4500 HARBOR BLVD"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "era_a2",
+      "label": "Address",
+      "title": "4500 S. Harbor Boulevard #200",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lat": 33.7422,
+        "lon": -118.2711,
+        "normalized": "4500 HARBOR BLVD"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "era_a3",
+      "label": "Address",
+      "title": "4500 Harbor Blv, San Pedro CA",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.9,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "lat": 33.742,
+        "lon": -118.2713,
+        "normalized": "4500 HARBOR BLVD"
+      },
+      "hop": 2,
+      "x": 617.4,
+      "y": 497.8,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "era_a4",
+      "label": "Address",
+      "title": "1200 Port Way, Oakland CA",
+      "role": "entity",
+      "risk": 0.15,
+      "community": 1,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "lat": 37.7955,
+        "lon": -122.2791,
+        "normalized": "1200 PORT WAY"
+      },
+      "hop": 4,
+      "x": 76.1,
+      "y": 309.4,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "era_a5",
+      "label": "Address",
+      "title": "1200 Port Wy, Oakland CA 94607",
+      "role": "entity",
+      "risk": 0.36,
+      "community": 1,
+      "centrality": 0.48,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "lat": 37.7956,
+        "lon": -122.279,
+        "normalized": "1200 PORT WAY"
+      },
+      "hop": 4,
+      "x": 607.5,
+      "y": 89.6,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    },
+    {
+      "id": "era_e6",
+      "label": "Entity",
+      "title": "Pacific Container Terminal",
+      "role": "entity",
+      "risk": 0.18,
+      "community": 2,
+      "centrality": 0.29,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "taxId": "EIN-77-10284",
+        "source": "EDI-Feed"
+      },
+      "hop": 3,
+      "x": 264.3,
+      "y": 185.2,
+      "extraLabels": [
+        "Principal"
+      ]
+    },
+    {
+      "id": "era_a6",
+      "label": "Address",
+      "title": "880 Pier A Plaza, Long Beach",
+      "role": "entity",
+      "risk": 0.12,
+      "community": 2,
+      "centrality": 0.24,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "lat": 33.7669,
+        "lon": -118.2194,
+        "normalized": "880 PIER A PLAZA"
+      },
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0,
+      "extraLabels": [
+        "EnterpriseAsset"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "ea1",
+      "source": "era_e1",
+      "target": "era_a1",
+      "type": "LOCATED_AT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ea2",
+      "source": "era_a1",
+      "target": "era_a2",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "jaroWinkler": 0.94,
+        "distanceM": 14
+      },
+      "onCriticalPath": true,
+      "weight": 0.94
+    },
+    {
+      "id": "ea3",
+      "source": "era_e2",
+      "target": "era_a2",
+      "type": "LOCATED_AT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ea4",
+      "source": "era_a2",
+      "target": "era_a3",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "jaroWinkler": 0.91,
+        "distanceM": 22
+      },
+      "onCriticalPath": true,
+      "weight": 0.91
+    },
+    {
+      "id": "ea5",
+      "source": "era_e3",
+      "target": "era_a3",
+      "type": "LOCATED_AT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "ea6",
+      "source": "era_a1",
+      "target": "era_a3",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "jaroWinkler": 0.89,
+        "distanceM": 18
+      },
+      "onCriticalPath": false,
+      "weight": 0.89
+    },
+    {
+      "id": "ea7",
+      "source": "era_e4",
+      "target": "era_a4",
+      "type": "LOCATED_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ea8",
+      "source": "era_a4",
+      "target": "era_a5",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "jaroWinkler": 0.95,
+        "distanceM": 11
+      },
+      "onCriticalPath": false,
+      "weight": 0.95
+    },
+    {
+      "id": "ea9",
+      "source": "era_e5",
+      "target": "era_a5",
+      "type": "LOCATED_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ea10",
+      "source": "era_e6",
+      "target": "era_a6",
+      "type": "LOCATED_AT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "ea11",
+      "source": "era_a1",
+      "target": "era_a6",
+      "type": "SIMILAR_ADDRESS",
+      "properties": {
+        "jaroWinkler": 0.21,
+        "distanceM": 5420
+      },
+      "onCriticalPath": false,
+      "weight": 0.21
+    }
+  ],
+  "explainabilityPath": [
+    "era_e1",
+    "era_a1",
+    "era_a2",
+    "era_a3",
+    "era_e3"
+  ],
+  "explainabilitySummary": "Spatial point.distance (<25m) + Jaro-Winkler fuzzy matching + WCC unifies 3 noisy vendor records ('Apex Logistics LLC', 'Apex Logistix Inc.', 'APEX LOGISTICS GROUP') with 98.6% precision.",
+  "telemetry": {
+    "dbHits": 89,
+    "rows": 12,
+    "elapsedMs": 2.3,
+    "sqlJoins": 5,
+    "sqlMs": 2380,
+    "sqlDbHits": 660000
+  },
+  "personas": {
+    "data_governance_lead": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full vendor EIN tax IDs and spatial coordinates visible."
+    },
+    "procurement_viewer": {
+      "redactedProperties": {
+        "Entity": [
+          "taxId"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Vendor EIN tax IDs masked by Neo4j RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Consolidate Duplicate Vendor Records for Spend Rebate",
+    "description": "Preview merging 3 Apex Logistics vendor IDs into 1 master supplier record (0 DB writes).",
+    "affectedNodeIds": [
+      "era_e1",
+      "era_e2",
+      "era_e3",
+      "era_a1",
+      "era_a2",
+      "era_a3"
+    ],
+    "metricDelta": "98.6% resolution precision; 3 duplicate vendor silos collapsed to 1"
+  },
+  "gds": {
+    "algorithm": "Weakly Connected Components + Spatial Proximity (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Combined Jaro-Winkler >= 0.89 AND spatial distance < 25m eliminates cross-port false positives",
+      "WCC cleanly separates Los Angeles, Oakland, and Long Beach supplier clusters"
+    ]
+  }
+}

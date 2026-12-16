@@ -1,0 +1,655 @@
+{
+  "useCase": {
+    "id": "mutual-fund-dependency",
+    "number": 1,
+    "title": "Mutual Fund Dependency Analytics",
+    "industry": "finserv",
+    "subDomain": "Investment Banking",
+    "database": "finserv_corp",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "portfolio-diversification",
+      "ubo-company-ownership"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/investment-banking/mutual-fund-dependency/",
+    "labels": [
+      "Fund",
+      "Holdings",
+      "Stock"
+    ],
+    "relationships": [
+      "HOLDINGS",
+      "INVESTED_IN"
+    ],
+    "narrative": {
+      "tagline": "Uncover hidden fund-of-funds concentration across nested holdings.",
+      "hook": "When a single semiconductor stock drops 18%, which of your \"diversified\" mutual funds are doubly exposed through nested fund-of-funds holdings?",
+      "discoveryPrompt": "Trace indirect equity exposure across holding tiers",
+      "ahaMoment": "Multi-hop holdings aggregation exposes a 23.4% hidden overlap across four supposedly independent retail funds in 3 ms.",
+      "businessTakeaway": "Prevents silent portfolio concentration shocks and satisfies investment risk compliance with auditable exposure lineage.",
+      "kpiValue": "23.4%",
+      "kpiLabel": "Hidden Overlap Found"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Show all funds that have a 100% overlap in stocks\n// Return fund with 100% overlap of stocks\nMATCH path = (f1:Fund)-[:HOLDINGS]->(:Holdings)-[i1:INVESTED_IN]->(:Stock)<-[i2:INVESTED_IN]-(:Holdings)<-[:HOLDINGS]-(f2:Fund)\nWHERE ID(f1) > ID(f2)\nWITH f1, f2, COUNT(i1) AS fund1Count, COUNT(i2) AS fund2Count\nWHERE fund1Count = fund2Count\nRETURN f1.name AS fund1Name, fund1Count, fund2Count, f2.name AS fund2Name\n",
+    "sqlContrast": {
+      "joinCount": 4,
+      "estimatedSqlMs": 1850,
+      "sqlQuery": "WITH RECURSIVE fund_tree AS (\n  SELECT fund_id, holding_id, 1 AS depth FROM fund_holdings\n  UNION ALL\n  SELECT ft.fund_id, fh.holding_id, ft.depth + 1\n  FROM fund_tree ft JOIN fund_holdings fh ON ft.holding_id = fh.fund_id\n  WHERE ft.depth < 4\n)\nSELECT * FROM fund_tree JOIN stocks ON ... WHERE ticker = 'NVDA';\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "portfolio_risk_vp",
+        "label": "Portfolio Risk VP (Full)",
+        "neo4jRole": "portfolio_risk_vp",
+        "summary": "Full institutional 13F holdings visibility across all funds.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO portfolio_risk_vp;"
+      },
+      {
+        "id": "retail_advisor",
+        "label": "Retail Advisor (PBAC Redacted)",
+        "neo4jRole": "retail_advisor",
+        "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO retail_advisor;\nDENY READ {portfolioCode} ON GRAPH finserv_corp NODES Fund TO retail_advisor;\nDENY READ {positions} ON GRAPH finserv_corp NODES Holdings TO retail_advisor;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role retail_advisor"
+      }
+    ]
+  },
+  "rootId": "f_vanguard_500",
+  "nodes": [
+    {
+      "id": "f_vanguard_500",
+      "label": "Fund",
+      "title": "Vanguard 500 Index (VFIAX)",
+      "role": "root",
+      "risk": 0.48,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "aumUsdBn": 482.5,
+        "expenseBps": 4,
+        "manager": "Vanguard Group",
+        "portfolioCode": "VF-500-US"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "f_fidelity_blue",
+      "label": "Fund",
+      "title": "Fidelity Blue Chip Growth",
+      "role": "alert",
+      "risk": 0.84,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "aumUsdBn": 68.4,
+        "expenseBps": 69,
+        "manager": "Fidelity",
+        "portfolioCode": "FB-GRW-US"
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "f_trowe_tech",
+      "label": "Fund",
+      "title": "T. Rowe Price Global Tech",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 1,
+      "centrality": 0.81,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "aumUsdBn": 14.2,
+        "expenseBps": 76,
+        "manager": "T. Rowe Price",
+        "portfolioCode": "TR-TEC-GL"
+      },
+      "hop": 4,
+      "x": 519.3,
+      "y": 554.4,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "f_invesco_qqq",
+      "label": "Fund",
+      "title": "Invesco QQQ Trust",
+      "role": "entity",
+      "risk": 0.72,
+      "community": 1,
+      "centrality": 0.78,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "aumUsdBn": 291.0,
+        "expenseBps": 20,
+        "manager": "Invesco",
+        "portfolioCode": "IV-QQQ-US"
+      },
+      "hop": 4,
+      "x": 145.8,
+      "y": 313.8,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "f_pimco_bal",
+      "label": "Fund",
+      "title": "PIMCO Balanced Income",
+      "role": "entity",
+      "risk": 0.26,
+      "community": 2,
+      "centrality": 0.42,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "aumUsdBn": 19.6,
+        "expenseBps": 55,
+        "manager": "PIMCO",
+        "portfolioCode": "PM-BAL-GL"
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "h_vf_q4",
+      "label": "Holdings",
+      "title": "VFIAX Q4 Filing (13F)",
+      "role": "entity",
+      "risk": 0.52,
+      "community": 0,
+      "centrality": 0.74,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "filingDate": "2026-01-15",
+        "positions": 503,
+        "top10WeightPct": 34.2
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "h_fb_q4",
+      "label": "Holdings",
+      "title": "Fidelity Blue Chip 13F",
+      "role": "entity",
+      "risk": 0.79,
+      "community": 0,
+      "centrality": 0.71,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "filingDate": "2026-01-15",
+        "positions": 142,
+        "top10WeightPct": 58.6
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "h_tr_q4",
+      "label": "Holdings",
+      "title": "T. Rowe Global Tech 13F",
+      "role": "entity",
+      "risk": 0.83,
+      "community": 1,
+      "centrality": 0.69,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "filingDate": "2026-01-15",
+        "positions": 64,
+        "top10WeightPct": 63.1
+      },
+      "hop": 3,
+      "x": 494.4,
+      "y": 515.3,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "h_qqq_q4",
+      "label": "Holdings",
+      "title": "QQQ Constituents Q4",
+      "role": "entity",
+      "risk": 0.68,
+      "community": 1,
+      "centrality": 0.64,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "filingDate": "2026-01-15",
+        "positions": 101,
+        "top10WeightPct": 51.4
+      },
+      "hop": 3,
+      "x": 303.2,
+      "y": 205.6,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "h_pm_q4",
+      "label": "Holdings",
+      "title": "PIMCO Income Sleeve Q4",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 2,
+      "centrality": 0.35,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "filingDate": "2026-01-15",
+        "positions": 218,
+        "top10WeightPct": 19.0
+      },
+      "hop": 5,
+      "x": 181.0,
+      "y": 464.7,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "st_nvda",
+      "label": "Stock",
+      "title": "NVIDIA Corp (NVDA)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.97,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "NVDA",
+        "sector": "Semiconductors",
+        "sharedOverlapPct": 23.4,
+        "beta": 1.68
+      },
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "st_msft",
+      "label": "Stock",
+      "title": "Microsoft Corp (MSFT)",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "MSFT",
+        "sector": "Enterprise Software",
+        "sharedOverlapPct": 19.8,
+        "beta": 1.12
+      },
+      "hop": 2,
+      "x": 611.0,
+      "y": 480.0,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "st_tsmc",
+      "label": "Stock",
+      "title": "TSMC ADR (TSM)",
+      "role": "entity",
+      "risk": 0.76,
+      "community": 1,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "TSM",
+        "sector": "Semiconductors",
+        "sharedOverlapPct": 14.1,
+        "beta": 1.34
+      },
+      "hop": 4,
+      "x": 600.7,
+      "y": 125.6,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "st_aapl",
+      "label": "Stock",
+      "title": "Apple Inc. (AAPL)",
+      "role": "entity",
+      "risk": 0.62,
+      "community": 1,
+      "centrality": 0.68,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "AAPL",
+        "sector": "Consumer Tech",
+        "sharedOverlapPct": 16.5,
+        "beta": 1.19
+      },
+      "hop": 2,
+      "x": 297.2,
+      "y": 290.3,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    },
+    {
+      "id": "st_jnj",
+      "label": "Stock",
+      "title": "Johnson & Johnson (JNJ)",
+      "role": "entity",
+      "risk": 0.14,
+      "community": 2,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "ticker": "JNJ",
+        "sector": "Healthcare",
+        "sharedOverlapPct": 3.1,
+        "beta": 0.54
+      },
+      "hop": 5,
+      "x": 562.7,
+      "y": 58.9,
+      "extraLabels": [
+        "LegalEntity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "mf1",
+      "source": "f_vanguard_500",
+      "target": "h_vf_q4",
+      "type": "HOLDINGS",
+      "properties": {
+        "quarter": "2026Q1"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mf2",
+      "source": "f_fidelity_blue",
+      "target": "h_fb_q4",
+      "type": "HOLDINGS",
+      "properties": {
+        "quarter": "2026Q1"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mf3",
+      "source": "f_trowe_tech",
+      "target": "h_tr_q4",
+      "type": "HOLDINGS",
+      "properties": {
+        "quarter": "2026Q1"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "mf4",
+      "source": "f_invesco_qqq",
+      "target": "h_qqq_q4",
+      "type": "HOLDINGS",
+      "properties": {
+        "quarter": "2026Q1"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mf5",
+      "source": "f_pimco_bal",
+      "target": "h_pm_q4",
+      "type": "HOLDINGS",
+      "properties": {
+        "quarter": "2026Q1"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "mf6",
+      "source": "h_vf_q4",
+      "target": "st_nvda",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 6.8,
+        "valueUsdBn": 32.8
+      },
+      "onCriticalPath": true,
+      "weight": 6.8
+    },
+    {
+      "id": "mf7",
+      "source": "h_fb_q4",
+      "target": "st_nvda",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 11.4,
+        "valueUsdBn": 7.8
+      },
+      "onCriticalPath": true,
+      "weight": 11.4
+    },
+    {
+      "id": "mf8",
+      "source": "h_tr_q4",
+      "target": "st_nvda",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 10.2,
+        "valueUsdBn": 1.45
+      },
+      "onCriticalPath": true,
+      "weight": 10.2
+    },
+    {
+      "id": "mf9",
+      "source": "h_qqq_q4",
+      "target": "st_nvda",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 8.6,
+        "valueUsdBn": 25.0
+      },
+      "onCriticalPath": false,
+      "weight": 8.6
+    },
+    {
+      "id": "mf10",
+      "source": "h_vf_q4",
+      "target": "st_msft",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 6.5,
+        "valueUsdBn": 31.3
+      },
+      "onCriticalPath": false,
+      "weight": 6.5
+    },
+    {
+      "id": "mf11",
+      "source": "h_fb_q4",
+      "target": "st_msft",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 9.1,
+        "valueUsdBn": 6.2
+      },
+      "onCriticalPath": true,
+      "weight": 9.1
+    },
+    {
+      "id": "mf12",
+      "source": "h_tr_q4",
+      "target": "st_msft",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 7.8,
+        "valueUsdBn": 1.11
+      },
+      "onCriticalPath": true,
+      "weight": 7.8
+    },
+    {
+      "id": "mf13",
+      "source": "h_qqq_q4",
+      "target": "st_aapl",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 8.9,
+        "valueUsdBn": 25.9
+      },
+      "onCriticalPath": false,
+      "weight": 8.9
+    },
+    {
+      "id": "mf14",
+      "source": "h_tr_q4",
+      "target": "st_tsmc",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 6.4,
+        "valueUsdBn": 0.91
+      },
+      "onCriticalPath": false,
+      "weight": 6.4
+    },
+    {
+      "id": "mf15",
+      "source": "h_pm_q4",
+      "target": "st_jnj",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 4.2,
+        "valueUsdBn": 0.82
+      },
+      "onCriticalPath": false,
+      "weight": 4.2
+    },
+    {
+      "id": "mf16",
+      "source": "h_vf_q4",
+      "target": "st_aapl",
+      "type": "INVESTED_IN",
+      "properties": {
+        "weightPct": 6.9,
+        "valueUsdBn": 33.2
+      },
+      "onCriticalPath": false,
+      "weight": 6.9
+    }
+  ],
+  "explainabilityPath": [
+    "f_vanguard_500",
+    "h_vf_q4",
+    "st_nvda",
+    "h_fb_q4",
+    "f_fidelity_blue"
+  ],
+  "explainabilitySummary": "4-hop holdings overlap exposes 23.4% correlated concentration across Vanguard 500, Fidelity Blue Chip, and T. Rowe Global Tech anchored on NVDA & MSFT.",
+  "telemetry": {
+    "dbHits": 118,
+    "rows": 15,
+    "elapsedMs": 3.4,
+    "sqlJoins": 5,
+    "sqlMs": 1840,
+    "sqlDbHits": 580000
+  },
+  "personas": {
+    "portfolio_risk_vp": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full institutional 13F holdings visibility across all funds."
+    },
+    "retail_advisor": {
+      "redactedProperties": {
+        "Fund": [
+          "portfolioCode"
+        ],
+        "Holdings": [
+          "positions"
+        ]
+      },
+      "prunedNodeIds": [
+        "f_trowe_tech",
+        "h_tr_q4"
+      ],
+      "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Simulate -20% Semiconductor Drawdown (NVDA + TSMC)",
+    "description": "Propagate a -20% semiconductor shock across all 13F holdings sleeves without mutating AuraDB.",
+    "affectedNodeIds": [
+      "st_nvda",
+      "st_tsmc",
+      "h_fb_q4",
+      "f_fidelity_blue",
+      "h_tr_q4",
+      "f_trowe_tech"
+    ],
+    "metricDelta": "-3.8% correlated NAV impact across 4 funds (0 DB writes)"
+  },
+  "gds": {
+    "algorithm": "Node Similarity + Louvain Community (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "NVDA & MSFT drive 23.4% Jaccard holdings overlap between VFIAX and Fidelity Blue Chip",
+      "PIMCO Balanced Income forms an uncorrelated defensive community (overlap < 4%)"
+    ]
+  }
+}

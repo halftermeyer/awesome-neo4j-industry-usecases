@@ -1,0 +1,1652 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { buildLabelColorMap } from "../lib/labelColors";
+import {
+  createOrbitCamera,
+  draw3DOrbitalRing,
+  draw3DSphere,
+  eval3DArc,
+  projectPoint,
+  screenDeltaToWorld3D,
+  stepOrbitCamera,
+  type ProjectedPoint,
+  type Vec3,
+  type ViewDimension,
+} from "../lib/projection3d";
+import {
+  extractGraphSchema,
+  type DerivedNodeType,
+  type DerivedRelType,
+  type LabelSupertype,
+  type SchemaScope,
+} from "../lib/schemaArtifacts";
+import type { UseCaseGraphPayload } from "../types/demo";
+
+export type SchemaSelection =
+  | { kind: "node"; label: string }
+  | { kind: "rel"; key: string }
+  | { kind: "supertype"; label: string }
+  | null;
+
+type HierarchyMode = "venn" | "isa";
+
+interface GraphModelStageProps {
+  graph: UseCaseGraphPayload;
+  theme: "nocturnal" | "boardroom";
+  dimension: ViewDimension;
+  scope: SchemaScope;
+  onChangeScope: (scope: SchemaScope) => void;
+  industryColor: string;
+  selection: SchemaSelection;
+  onSelect: (selection: SchemaSelection) => void;
+  onBackToInstance: () => void;
+}
+
+export function makeRelKey(r: Pick<DerivedRelType, "sourceLabel" | "type" | "targetLabel">): string {
+  return `${r.sourceLabel}::${r.type}::${r.targetLabel}`;
+}
+
+interface SchemaEdgeRender {
+  rel: DerivedRelType;
+  key: string;
+  isSelfLoop: boolean;
+  pairIndex: number;
+  pairTotal: number;
+}
+
+interface RenderNodeInstance {
+  key: string;
+  nt: DerivedNodeType;
+  supertypeLabel: string | null;
+  isDuplicate: boolean;
+}
+
+function superZoneRadius(childCount: number): number {
+  if (childCount <= 1) return 72;
+  if (childCount === 2) return 98;
+  if (childCount === 3) return 116;
+  if (childCount === 4) return 132;
+  return 154;
+}
+
+/**
+ * Non-overlapping Venn layout (both 2D & 3D):
+ *  - Each supertype gets its own cleanly separated container circle/sphere (never overlapping)
+ *  - Multi-label intersection nodes are duplicated inside each supertype they belong to
+ *  - Duplicate copies are oriented toward their sibling container so subtle `≡` equivalence links are short & clean
+ */
+function computeVennSeparatedLayout(
+  nodeTypes: DerivedNodeType[],
+  supertypes: LabelSupertype[],
+  is2D: boolean
+): {
+  instances: RenderNodeInstance[];
+  nodePos: Map<string, Vec3>;
+  superAnchors: Map<string, Vec3>;
+} {
+  const instances: RenderNodeInstance[] = [];
+  const nodePos = new Map<string, Vec3>();
+  const superAnchors = new Map<string, Vec3>();
+  const nodeByLabel = new Map(nodeTypes.map((n) => [n.label, n]));
+
+  const stCount = supertypes.length;
+  const radii = supertypes.map((st) => superZoneRadius(st.childLabels.length));
+  const maxR = radii.length > 0 ? Math.max(...radii) : 90;
+  const gap = is2D ? 72 : 68;
+
+  supertypes.forEach((st, idx) => {
+    if (stCount === 1) {
+      superAnchors.set(st.label, { x: 0, y: 12, z: 0 });
+    } else if (stCount === 2) {
+      const halfSpan = (radii[0] + radii[1]) * 0.5 + gap * 0.65;
+      superAnchors.set(st.label, { x: idx === 0 ? -halfSpan : halfSpan, y: 12, z: 0 });
+    } else if (stCount === 3 && is2D) {
+      // Crisp non-overlapping triangle: Supertype 0 on top, 1 on bottom-right, 2 on bottom-left
+      const sep = maxR * 2 + gap;
+      if (idx === 0) {
+        superAnchors.set(st.label, { x: 0, y: -sep * 0.42 + 12, z: 0 });
+      } else if (idx === 1) {
+        superAnchors.set(st.label, { x: sep * 0.56, y: sep * 0.36 + 12, z: 0 });
+      } else {
+        superAnchors.set(st.label, { x: -sep * 0.56, y: sep * 0.36 + 12, z: 0 });
+      }
+    } else {
+      const ringR = Math.max(
+        maxR * 1.45 + gap * 0.6,
+        (maxR * 2 + gap) / (2 * Math.sin(Math.PI / Math.max(stCount, 3)))
+      );
+      const ang = (idx / stCount) * Math.PI * 2 - Math.PI / 2;
+      if (is2D) {
+        superAnchors.set(st.label, {
+          x: Math.cos(ang) * ringR,
+          y: Math.sin(ang) * ringR * 0.86 + 12,
+          z: 0,
+        });
+      } else {
+        superAnchors.set(st.label, {
+          x: Math.cos(ang) * ringR,
+          y: idx % 2 === 0 ? 18 : -18,
+          z: Math.sin(ang) * ringR,
+        });
+      }
+    }
+  });
+
+  // Populate each supertype container with its own concrete child instances (duplicating multi-label nodes)
+  for (const st of supertypes) {
+    const anchor = superAnchors.get(st.label) || { x: 0, y: 0, z: 0 };
+    const children = st.childLabels
+      .map((lbl) => nodeByLabel.get(lbl))
+      .filter((n): n is DerivedNodeType => Boolean(n));
+
+    if (children.length === 0) continue;
+
+    // Sort children by preferred angle toward their other parent supertype(s) so equivalence links are short
+    const withAngles = children.map((nt, idx) => {
+      const otherParents = nt.parentLabels.filter((p) => p !== st.label);
+      let prefAngle: number | null = null;
+      if (otherParents.length > 0) {
+        let tx = 0,
+          ty = 0;
+        for (const op of otherParents) {
+          const oa = superAnchors.get(op);
+          if (oa) {
+            tx += oa.x - anchor.x;
+            ty += (is2D ? oa.y - anchor.y : oa.z - anchor.z);
+          }
+        }
+        if (Math.hypot(tx, ty) > 1) prefAngle = Math.atan2(ty, tx);
+      }
+      return { nt, idx, prefAngle };
+    });
+
+    const childCount = withAngles.length;
+    const childRingR =
+      childCount <= 1
+        ? 0
+        : childCount === 2
+          ? 48
+          : childCount === 3
+            ? 60
+            : childCount === 4
+              ? 72
+              : 88;
+
+    // Compute evenly spaced slots rotated to best align any multi-label child with its sibling container
+    let baseAngle = -Math.PI / 2;
+    const firstMulti = withAngles.find((w) => w.prefAngle !== null);
+    if (firstMulti && firstMulti.prefAngle !== null) {
+      baseAngle = firstMulti.prefAngle;
+    }
+    // Order so multi-label children with prefAngle get assigned closest slots first
+    const slots = Array.from({ length: childCount }, (_, i) => baseAngle + (i / childCount) * Math.PI * 2);
+    const usedSlots = new Set<number>();
+    const assigned = new Map<string, number>();
+
+    for (const item of withAngles) {
+      if (item.prefAngle === null) continue;
+      let bestSlot = 0;
+      let bestDiff = Infinity;
+      for (let s = 0; s < slots.length; s++) {
+        if (usedSlots.has(s)) continue;
+        const diff = Math.abs(Math.atan2(Math.sin(slots[s] - item.prefAngle), Math.cos(slots[s] - item.prefAngle)));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestSlot = s;
+        }
+      }
+      usedSlots.add(bestSlot);
+      assigned.set(item.nt.label, slots[bestSlot]);
+    }
+    let nextSlot = 0;
+    for (const item of withAngles) {
+      if (!assigned.has(item.nt.label)) {
+        while (usedSlots.has(nextSlot)) nextSlot++;
+        usedSlots.add(nextSlot);
+        assigned.set(item.nt.label, slots[nextSlot] ?? 0);
+      }
+    }
+
+    for (const { nt } of withAngles) {
+      const key = `${st.label}::${nt.label}`;
+      const ang = assigned.get(nt.label) ?? 0;
+      instances.push({
+        key,
+        nt,
+        supertypeLabel: st.label,
+        isDuplicate: nt.parentLabels.length > 1,
+      });
+      if (childCount === 1) {
+        nodePos.set(key, { x: anchor.x, y: anchor.y, z: anchor.z });
+      } else if (is2D) {
+        nodePos.set(key, {
+          x: anchor.x + Math.cos(ang) * childRingR,
+          y: anchor.y + Math.sin(ang) * childRingR * 0.9,
+          z: 0,
+        });
+      } else {
+        nodePos.set(key, {
+          x: anchor.x + Math.cos(ang) * childRingR,
+          y: anchor.y + Math.sin(ang * 2) * 20,
+          z: anchor.z + Math.sin(ang) * childRingR,
+        });
+      }
+    }
+  }
+
+  // Standalone nodes (no parent supertype) placed cleanly in a row below the containers
+  const standalones = nodeTypes.filter((nt) => nt.parentLabels.length === 0);
+  const bottomY =
+    supertypes.reduce((m, st, i) => {
+      const a = superAnchors.get(st.label);
+      return Math.max(m, (a?.y ?? 0) + radii[i]);
+    }, 100) + 64;
+
+  standalones.forEach((nt, idx) => {
+    const key = `__standalone__::${nt.label}`;
+    instances.push({ key, nt, supertypeLabel: null, isDuplicate: false });
+    const x = (idx - (standalones.length - 1) / 2) * 124;
+    nodePos.set(key, { x, y: bottomY, z: 0 });
+  });
+
+  return { instances, nodePos, superAnchors };
+}
+
+/**
+ * IS_A taxonomy layout (single instance per concrete node below the abstract supertype row).
+ */
+function computeIsaLayout(
+  nodeTypes: DerivedNodeType[],
+  supertypes: LabelSupertype[],
+  is2D: boolean
+): {
+  instances: RenderNodeInstance[];
+  nodePos: Map<string, Vec3>;
+  superAnchors: Map<string, Vec3>;
+} {
+  const instances: RenderNodeInstance[] = nodeTypes.map((nt) => ({
+    key: nt.label,
+    nt,
+    supertypeLabel: null,
+    isDuplicate: false,
+  }));
+  const nodePos = new Map<string, Vec3>();
+  const superAnchors = new Map<string, Vec3>();
+
+  supertypes.forEach((st, idx) => {
+    const x = (idx - (supertypes.length - 1) / 2) * 195;
+    superAnchors.set(st.label, { x, y: -185, z: 0 });
+  });
+
+  const count = nodeTypes.length;
+  if (count === 0) return { instances, nodePos, superAnchors };
+  if (count === 1) {
+    nodePos.set(nodeTypes[0].label, { x: 0, y: 40, z: 0 });
+    return { instances, nodePos, superAnchors };
+  }
+
+  if (is2D) {
+    // Clean 1 or 2 horizontal rows below the abstract supertype row
+    const perRow = count <= 5 ? count : Math.ceil(count / 2);
+    nodeTypes.forEach((nt, idx) => {
+      const row = Math.floor(idx / perRow);
+      const col = idx % perRow;
+      const colsInRow = row === 0 ? Math.min(perRow, count) : count - perRow;
+      const x = (col - (colsInRow - 1) / 2) * 138;
+      const y = 32 + row * 124;
+      nodePos.set(nt.label, { x, y, z: 0 });
+    });
+  } else {
+    const ringR = count <= 4 ? 145 : 195;
+    nodeTypes.forEach((nt, idx) => {
+      const theta = (idx / count) * Math.PI * 2 - Math.PI / 6;
+      nodePos.set(nt.label, {
+        x: Math.cos(theta) * ringR,
+        y: 52 + (idx % 2 === 0 ? 14 : -14),
+        z: Math.sin(theta) * ringR,
+      });
+    });
+  }
+
+  return { instances, nodePos, superAnchors };
+}
+
+function drawArrowhead(
+  ctx: CanvasRenderingContext2D,
+  fromX: number,
+  fromY: number,
+  tipX: number,
+  tipY: number,
+  size: number,
+  color: string,
+  alpha: number,
+  hollow = false
+): void {
+  const angle = Math.atan2(tipY - fromY, tipX - fromX);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(tipX - size * Math.cos(angle - 0.42), tipY - size * Math.sin(angle - 0.42));
+  ctx.lineTo(tipX - size * Math.cos(angle + 0.42), tipY - size * Math.sin(angle + 0.42));
+  ctx.closePath();
+  if (hollow) {
+    ctx.fillStyle = "#030814";
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export const GraphModelStage: React.FC<GraphModelStageProps> = ({
+  graph,
+  theme,
+  dimension,
+  scope,
+  onChangeScope,
+  industryColor,
+  selection,
+  onSelect,
+  onBackToInstance,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [hierarchyMode, setHierarchyMode] = useState<HierarchyMode>("venn");
+  const [autoOrbit, setAutoOrbit] = useState(true);
+  const [cursorStyle, setCursorStyle] = useState<"default" | "grab" | "grabbing" | "pointer">("grab");
+  const is2D = dimension === "2d";
+
+  const reducedMotion = useMemo(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    []
+  );
+
+  const labelColorMap = useMemo(
+    () => buildLabelColorMap(graph, industryColor),
+    [graph, industryColor]
+  );
+
+  const { nodeTypes, relTypes, supertypes, totalNodeTypes, usedNodeCount } = useMemo(
+    () => extractGraphSchema(graph, scope),
+    [graph, scope]
+  );
+
+  const schemaEdges: SchemaEdgeRender[] = useMemo(() => {
+    const pairGroups = new Map<string, DerivedRelType[]>();
+    for (const r of relTypes) {
+      const pk = [r.sourceLabel, r.targetLabel].sort().join("--");
+      const arr = pairGroups.get(pk) || [];
+      arr.push(r);
+      pairGroups.set(pk, arr);
+    }
+    const list: SchemaEdgeRender[] = [];
+    for (const group of pairGroups.values()) {
+      group.forEach((rel, i) => {
+        list.push({
+          rel,
+          key: makeRelKey(rel),
+          isSelfLoop: rel.sourceLabel === rel.targetLabel,
+          pairIndex: i,
+          pairTotal: group.length,
+        });
+      });
+    }
+    return list;
+  }, [relTypes]);
+
+  const { instances: renderInstances, nodePos: baseLayout, superAnchors } = useMemo(
+    () =>
+      hierarchyMode === "venn"
+        ? computeVennSeparatedLayout(nodeTypes, supertypes, is2D)
+        : computeIsaLayout(nodeTypes, supertypes, is2D),
+    [nodeTypes, supertypes, hierarchyMode, is2D]
+  );
+
+  const livePosRef = useRef<Map<string, Vec3>>(new Map());
+  useEffect(() => {
+    const fresh = new Map<string, Vec3>();
+    for (const [k, p] of baseLayout.entries()) fresh.set(k, { ...p });
+    livePosRef.current = fresh;
+  }, [baseLayout]);
+
+  const camRef = useRef(createOrbitCamera(0.38, 0.28, 820, 760));
+  const orbitDragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
+  const nodeDragRef = useRef<{
+    active: boolean;
+    key: string | null;
+    label: string | null;
+    moved: boolean;
+    lastX: number;
+    lastY: number;
+    scaleAtNode: number;
+  }>({ active: false, key: null, label: null, moved: false, lastX: 0, lastY: 0, scaleAtNode: 1 });
+
+  const hoveredNodeRef = useRef<string | null>(null);
+  const hoveredRelRef = useRef<string | null>(null);
+  const hoveredSuperRef = useRef<string | null>(null);
+  const projectedNodesRef = useRef<Array<{ inst: RenderNodeInstance; proj: ProjectedPoint; radius: number }>>([]);
+  const projectedRelsRef = useRef<Array<{ key: string; lx: number; ly: number }>>([]);
+  const projectedSupersRef = useRef<Array<{ label: string; lx: number; ly: number; hitR: number }>>([]);
+
+  useEffect(() => {
+    const cam = camRef.current;
+    cam.targetDistance = is2D ? 1120 : 900;
+    cam.targetPitch = 0.28;
+    cam.targetCenter = { x: 0, y: is2D ? -30 : 0, z: 0 };
+  }, [graph.useCase.id, is2D, hierarchyMode, scope]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let rafId = 0;
+
+    // Subtle multi-hue cosmic starfield matching GraphAtlas & ElectricWaveStage
+    const stars = Array.from({ length: 115 }, (_, i) => {
+      const theta = i * 2.39996;
+      const u = ((i * 0.6180339) % 1) * 2 - 1;
+      const r = 680 + (i % 5) * 130;
+      const s = Math.sqrt(1 - u * u);
+      return {
+        pos: { x: r * s * Math.cos(theta), y: r * u * 0.72, z: r * s * Math.sin(theta) },
+        size: 0.7 + (i % 3) * 0.45,
+        phase: i * 0.75,
+      };
+    });
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    let lastTime = performance.now();
+
+    const draw = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const t = now * 0.001;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const cx = w * 0.5;
+      const cy = h * 0.5 - 6;
+      const cam = camRef.current;
+      const isLight = theme === "boardroom";
+      const posMap = livePosRef.current;
+
+      if (
+        !is2D &&
+        autoOrbit &&
+        !orbitDragRef.current.active &&
+        !nodeDragRef.current.active &&
+        !reducedMotion
+      ) {
+        cam.targetYaw += dt * 0.095;
+      }
+      stepOrbitCamera(cam, 0.11);
+
+      const projPt = (p: Vec3): ProjectedPoint => projectPoint(p, cam, cx, cy, dimension);
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Subtle multi-hue cosmic starfield
+      if (!isLight) {
+        const starColors = ["180,218,255", "255,215,150", "160,240,215", "210,225,255"];
+        for (let si = 0; si < stars.length; si++) {
+          const s = stars[si];
+          const p = projPt(s.pos);
+          if (!p.visible) continue;
+          const twinkle = 0.12 + 0.15 * Math.sin(t * 0.85 + s.phase);
+          ctx.fillStyle = `rgba(${starColors[si % starColors.length]}, ${(twinkle * p.fog).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, Math.max(0.5, s.size * p.scale * 0.9), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Active focus sets (supertype focus illuminates entire inheritance family!)
+      const activeNodeFocus =
+        hoveredNodeRef.current || (selection?.kind === "node" ? selection.label : null);
+      const activeRelFocus =
+        hoveredRelRef.current || (selection?.kind === "rel" ? selection.key : null);
+      const activeSuperFocus =
+        hoveredSuperRef.current || (selection?.kind === "supertype" ? selection.label : null);
+
+      const litLabels = new Set<string>();
+      const litSupers = new Set<string>();
+
+      if (activeSuperFocus) {
+        litSupers.add(activeSuperFocus);
+        const st = supertypes.find((s) => s.label === activeSuperFocus);
+        if (st) st.childLabels.forEach((c) => litLabels.add(c));
+      } else if (activeNodeFocus) {
+        litLabels.add(activeNodeFocus);
+        const nt = nodeTypes.find((n) => n.label === activeNodeFocus);
+        if (nt) nt.parentLabels.forEach((p) => litSupers.add(p));
+        for (const se of schemaEdges) {
+          if (se.rel.sourceLabel === activeNodeFocus) litLabels.add(se.rel.targetLabel);
+          if (se.rel.targetLabel === activeNodeFocus) litLabels.add(se.rel.sourceLabel);
+        }
+      } else if (activeRelFocus) {
+        const match = schemaEdges.find((se) => se.key === activeRelFocus);
+        if (match) {
+          litLabels.add(match.rel.sourceLabel);
+          litLabels.add(match.rel.targetLabel);
+        }
+      }
+      const hasFocus = Boolean(activeNodeFocus || activeRelFocus || activeSuperFocus);
+
+      // Compute dynamic bounding spheres/circles for each supertype (encloses ONLY its own live child instances!)
+      const superHitAnchors: Array<{ label: string; lx: number; ly: number; hitR: number }> = [];
+      const superSpheres = supertypes.map((st, stIdx) => {
+        const childPts = st.childLabels
+          .map((lbl) => posMap.get(hierarchyMode === "venn" ? `${st.label}::${lbl}` : lbl))
+          .filter((p): p is Vec3 => Boolean(p));
+        let cx3 = 0,
+          cy3 = 0,
+          cz3 = 0;
+        if (childPts.length > 0) {
+          for (const p of childPts) {
+            cx3 += p.x;
+            cy3 += p.y;
+            cz3 += p.z;
+          }
+          cx3 /= childPts.length;
+          cy3 /= childPts.length;
+          cz3 /= childPts.length;
+        } else {
+          const a = superAnchors.get(st.label) || { x: 0, y: 0, z: 0 };
+          cx3 = a.x;
+          cy3 = a.y;
+          cz3 = a.z;
+        }
+        let maxD = childPts.length <= 1 ? 26 : 48;
+        for (const p of childPts) {
+          const d = is2D
+            ? Math.hypot(p.x - cx3, p.y - cy3)
+            : Math.hypot(p.x - cx3, p.y - cy3, p.z - cz3);
+          if (d > maxD) maxD = d;
+        }
+        const center3D: Vec3 = { x: cx3, y: cy3, z: is2D ? 0 : cz3 };
+        const radius3D = Math.max(superZoneRadius(st.childLabels.length), maxD + 48);
+        // Upper taxonomy row (clean horizontal row in 2D, elevated plane in 3D)
+        const isaPos3D: Vec3 = is2D
+          ? {
+              x: (stIdx - (supertypes.length - 1) / 2) * 195,
+              y: -185,
+              z: 0,
+            }
+          : { x: cx3 * 0.72, y: -168, z: cz3 * 0.72 };
+        return {
+          st,
+          center3D,
+          radius3D,
+          proj: projPt(center3D),
+          isaPos3D,
+          isaProj: projPt(isaPos3D),
+        };
+      });
+
+      // 2A. VENN MODE: Translucent 3D Cosmic Nebula / Glass Containment Shells (sorted back-to-front)
+      if (hierarchyMode === "venn") {
+        const sortedShells = [...superSpheres].sort((a, b) => b.proj.zCam - a.proj.zCam);
+        let groupCx = 0,
+          groupCy = 0,
+          visCount = 0;
+        for (const s of sortedShells) {
+          if (!s.proj.visible) continue;
+          groupCx += s.proj.sx;
+          groupCy += s.proj.sy;
+          visCount++;
+        }
+        if (visCount > 0) {
+          groupCx /= visCount;
+          groupCy /= visCount;
+        }
+        for (const sh of sortedShells) {
+          if (!sh.proj.visible) continue;
+          const { st, center3D, radius3D, proj } = sh;
+          const screenR = Math.max(46, radius3D * proj.scale);
+          const isHot = !hasFocus || litSupers.has(st.label);
+          const isDirect = activeSuperFocus === st.label;
+
+          ctx.save();
+          if (!isLight) ctx.globalCompositeOperation = "lighter";
+
+          // Soft translucent nebula/glass sphere fill (blends cleanly in Venn intersections!)
+          const fillAlpha = isDirect ? 0.22 : isHot ? 0.12 : 0.03;
+          const grad = ctx.createRadialGradient(
+            proj.sx - screenR * 0.22,
+            proj.sy - screenR * 0.22,
+            screenR * 0.08,
+            proj.sx,
+            proj.sy,
+            screenR
+          );
+          grad.addColorStop(0, `${st.color}38`);
+          grad.addColorStop(0.55, `${st.color}20`);
+          grad.addColorStop(0.88, `${st.color}32`);
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.globalAlpha = Math.min(1, fillAlpha * 3.8 * proj.fog);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(proj.sx, proj.sy, screenR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Luminous outer glass rim
+          ctx.globalAlpha = isDirect ? 0.85 : isHot ? 0.42 * proj.fog : 0.1 * proj.fog;
+          ctx.strokeStyle = st.color;
+          ctx.lineWidth = isDirect ? 2.0 : 1.15;
+          ctx.beginPath();
+          ctx.arc(proj.sx, proj.sy, screenR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          // Subtle 3D equatorial meridian ellipse only in 3D mode (2D stays a razor-clean Venn circle)
+          if (!is2D) {
+            draw3DOrbitalRing(
+              ctx,
+              cam,
+              cx,
+              cy,
+              center3D,
+              radius3D * 0.96,
+              0.22,
+              0.12,
+              st.color,
+              isDirect ? 0.42 : isHot ? 0.18 * proj.fog : 0.04,
+              0.9,
+              true
+            );
+          }
+
+          // Place `:Supertype (abstract)` on the outward-facing rim away from the Venn cluster centroid
+          // so lower circles never overlap upper nodes!
+          let headerX = proj.sx;
+          let headerY = proj.sy - screenR - 8;
+          let align: CanvasTextAlign = "center";
+          let baseline: CanvasTextBaseline = "bottom";
+          if (visCount >= 2 && is2D) {
+            const dx = proj.sx - groupCx;
+            const dy = proj.sy - groupCy;
+            const dist = Math.hypot(dx, dy) || 1;
+            const ux = dx / dist;
+            const uy = dy / dist;
+            if (uy > 0.15) {
+              // Lower-left or lower-right Venn circle -> anchor cleanly below the circle rim, staying inside stage bounds
+              headerX = proj.sx + ux * screenR * 0.35;
+              headerY = proj.sy + screenR + 10;
+              align = "center";
+              baseline = "top";
+            } else {
+              // Top Venn circle -> anchor cleanly at top rim (shifted slightly left of top self-loop if any)
+              headerX = proj.sx;
+              headerY = proj.sy - screenR - 10;
+              align = "center";
+              baseline = "bottom";
+            }
+          }
+          superHitAnchors.push({ label: st.label, lx: headerX, ly: headerY, hitR: 48 });
+
+          ctx.save();
+          ctx.globalAlpha = isDirect ? 1.0 : isHot ? 0.92 : 0.22;
+          ctx.font = '700 10.5px "Fira Code", monospace';
+          ctx.textAlign = align;
+          ctx.textBaseline = baseline;
+          const hdr = `:${st.label} (abstract)`;
+          ctx.lineWidth = 3;
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
+          ctx.strokeText(hdr, headerX, headerY);
+          ctx.fillStyle = st.color;
+          ctx.fillText(hdr, headerX, headerY);
+          ctx.restore();
+        }
+      }
+
+      // Pre-project all concrete schema node instances (duplicated across supertypes in Venn mode!)
+      const projMap = new Map<string, ProjectedPoint>();
+      const copiesByLabel = new Map<string, Array<{ inst: RenderNodeInstance; pos3D: Vec3; proj: ProjectedPoint }>>();
+      const projectedList: Array<{ inst: RenderNodeInstance; proj: ProjectedPoint; radius: number }> = [];
+      for (const inst of renderInstances) {
+        const p3 = posMap.get(inst.key) || { x: 0, y: 0, z: 0 };
+        const proj = projPt(p3);
+        projMap.set(inst.key, proj);
+        const list = copiesByLabel.get(inst.nt.label) || [];
+        list.push({ inst, pos3D: p3, proj });
+        copiesByLabel.set(inst.nt.label, list);
+        if (proj.visible) {
+          const baseR = 11 + Math.min(4.2, Math.sqrt(Math.max(inst.nt.count, 1)) * 1.35);
+          projectedList.push({
+            inst,
+            proj,
+            radius: Math.max(5.5, baseR * proj.scale * 1.05),
+          });
+        }
+      }
+
+      // 2A-eq. VENN MODE: Subtle dotted `≡` equivalence links connecting duplicated multi-label node copies
+      if (hierarchyMode === "venn") {
+        for (const [lbl, copies] of copiesByLabel.entries()) {
+          if (copies.length < 2) continue;
+          const color = labelColorMap.get(lbl) || industryColor;
+          const isHot = !hasFocus || activeNodeFocus === lbl || litLabels.has(lbl);
+          const isDirect = activeNodeFocus === lbl;
+          for (let ci = 0; ci < copies.length - 1; ci++) {
+            const a = copies[ci];
+            const b = copies[ci + 1];
+            if (!a.proj.visible || !b.proj.visible) continue;
+            const eqAlpha = isDirect ? 0.88 : isHot ? 0.38 : 0.09;
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = eqAlpha;
+            ctx.lineWidth = isDirect ? 1.6 : 1.05;
+            ctx.setLineDash([3, 5]);
+            ctx.beginPath();
+            for (let s = 0; s <= 14; s++) {
+              const pp = projPt(eval3DArc(a.pos3D, b.pos3D, is2D ? 10 : 18, s / 14));
+              if (s === 0) ctx.moveTo(pp.sx, pp.sy);
+              else ctx.lineTo(pp.sx, pp.sy);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // Tiny crisp `≡` equivalence pill badge at midpoint
+            const mid = projPt(eval3DArc(a.pos3D, b.pos3D, is2D ? 10 : 18, 0.5));
+            if (mid.visible) {
+              ctx.save();
+              ctx.globalAlpha = isDirect ? 0.96 : isHot ? 0.68 : 0.16;
+              ctx.fillStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(4,10,24,0.9)";
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.arc(mid.sx, mid.sy, 7.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.font = '700 9.5px "Fira Code", monospace';
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillStyle = color;
+              ctx.fillText("≡", mid.sx, mid.sy + 0.5);
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      // 2B. IS_A MODE: Dashed `:IS_A` inheritance filaments pointing UP to elevated supertype stars
+      if (hierarchyMode === "isa") {
+        for (const sh of superSpheres) {
+          const { st, isaPos3D, isaProj } = sh;
+          if (!isaProj.visible) continue;
+          const isSuperHot = !hasFocus || litSupers.has(st.label);
+          const isSuperDirect = activeSuperFocus === st.label;
+
+          for (const childLbl of st.childLabels) {
+            const c3 = posMap.get(childLbl);
+            const cProj = projMap.get(childLbl);
+            if (!c3 || !cProj?.visible) continue;
+            const isIsaHot =
+              !hasFocus ||
+              isSuperDirect ||
+              activeNodeFocus === childLbl;
+            const isaAlpha = isSuperDirect || activeNodeFocus === childLbl ? 0.92 : isIsaHot ? 0.56 : 0.1;
+
+            ctx.save();
+            if (!isLight) ctx.globalCompositeOperation = "lighter";
+            ctx.strokeStyle = st.color;
+            ctx.globalAlpha = isaAlpha;
+            ctx.lineWidth = isSuperDirect || activeNodeFocus === childLbl ? 1.8 : 1.1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            for (let i = 0; i <= 14; i++) {
+              const pp = projPt(eval3DArc(c3, isaPos3D, is2D ? 8 : 16, i / 14));
+              if (i === 0) ctx.moveTo(pp.sx, pp.sy);
+              else ctx.lineTo(pp.sx, pp.sy);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // Hollow UML/ontology IS_A arrowhead pointing up to the abstract supertype star
+            const preArr = projPt(eval3DArc(c3, isaPos3D, is2D ? 8 : 16, 0.8));
+            const tipArr = projPt(eval3DArc(c3, isaPos3D, is2D ? 8 : 16, 0.88));
+            if (preArr.visible && tipArr.visible) {
+              drawArrowhead(ctx, preArr.sx, preArr.sy, tipArr.sx, tipArr.sy, 8, st.color, isaAlpha, true);
+            }
+
+            // `:IS_A` midpoint micro-label
+            if (isIsaHot) {
+              const mid = projPt(eval3DArc(c3, isaPos3D, is2D ? 8 : 16, 0.5));
+              if (mid.visible) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(0.9, isaAlpha + 0.15);
+                ctx.font = '600 8.5px "Fira Code", monospace';
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
+                ctx.strokeText(":IS_A", mid.sx, mid.sy);
+                ctx.fillStyle = st.color;
+                ctx.fillText(":IS_A", mid.sx, mid.sy);
+                ctx.restore();
+              }
+            }
+          }
+
+          // Render elevated abstract supertype star with outer dashed taxonomic halo
+          const starR = Math.max(6.5, 11 * isaProj.scale);
+          superHitAnchors.push({ label: st.label, lx: isaProj.sx, ly: isaProj.sy, hitR: Math.max(20, starR + 12) });
+
+          if (!is2D) {
+            draw3DOrbitalRing(
+              ctx,
+              cam,
+              cx,
+              cy,
+              isaPos3D,
+              19,
+              0.65,
+              t * 0.4,
+              st.color,
+              isSuperDirect ? 0.92 : isSuperHot ? 0.55 : 0.14,
+              1.3,
+              true
+            );
+          } else {
+            ctx.save();
+            ctx.strokeStyle = st.color;
+            ctx.globalAlpha = isSuperDirect ? 0.92 : isSuperHot ? 0.55 : 0.14;
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.arc(isaProj.sx, isaProj.sy, starR + 7, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          draw3DSphere(
+            ctx,
+            isaProj.sx,
+            isaProj.sy,
+            isSuperDirect ? starR * 1.2 : starR,
+            st.color,
+            isSuperDirect ? 1.0 : isSuperHot ? 0.95 : 0.22,
+            isLight,
+            isSuperDirect ? 1.65 : 1.3,
+            isSuperDirect
+          );
+
+          ctx.save();
+          ctx.globalAlpha = isSuperDirect ? 1.0 : isSuperHot ? 0.96 : 0.24;
+          ctx.font = '700 11px "Fira Code", monospace';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
+          ctx.strokeText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
+          ctx.fillStyle = st.color;
+          ctx.fillText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
+
+          ctx.font = '500 8.5px "Fira Code", monospace';
+          ctx.strokeText("«abstract»", isaProj.sx, isaProj.sy - starR - 21);
+          ctx.fillStyle = isLight ? "#475569" : "#94a3b8";
+          ctx.fillText("«abstract»", isaProj.sx, isaProj.sy - starR - 21);
+          ctx.restore();
+        }
+      }
+
+      projectedSupersRef.current = superHitAnchors;
+
+      // Lookup supertype 3D spheres by label so supertype-declared relationships (e.g. (:WorkflowStep)-[:PRECEDES]->(:WorkflowStep))
+      // anchor cleanly onto the Venn shell rim in Venn mode or onto the abstract star in IS_A mode!
+      const superSphereByLabel = new Map(superSpheres.map((sh) => [sh.st.label, sh]));
+
+      // 3. Draw Solid Domain Directed Relationship Filaments + Arrowheads + Labels
+      const relHitAnchors: Array<{ key: string; lx: number; ly: number }> = [];
+
+      for (const se of schemaEdges) {
+        const { rel, key, isSelfLoop, pairIndex, pairTotal } = se;
+        const superSrc = superSphereByLabel.get(rel.sourceLabel);
+        const superTgt = superSphereByLabel.get(rel.targetLabel);
+
+        const resolveSuperEndpoint = (superMatch: typeof superSrc): Vec3 | undefined => {
+          if (!superMatch) return undefined;
+          if (hierarchyMode === "isa") return superMatch.isaPos3D;
+          const c = superMatch.center3D;
+          return {
+            x: c.x,
+            y: c.y - superMatch.radius3D * 0.96,
+            z: c.z,
+          };
+        };
+
+        let p3S: Vec3 | undefined = resolveSuperEndpoint(superSrc);
+        let p3T: Vec3 | undefined = resolveSuperEndpoint(superTgt);
+
+        if (!p3S || !p3T) {
+          const srcCopies = copiesByLabel.get(rel.sourceLabel) || [];
+          const tgtCopies = copiesByLabel.get(rel.targetLabel) || [];
+          if (!p3S && !p3T && srcCopies.length > 0 && tgtCopies.length > 0) {
+            // Route once between the best pair of copies (preferring copies inside the SAME supertype container!)
+            let bestS = srcCopies[0];
+            let bestT = tgtCopies[0];
+            let bestScore = Infinity;
+            for (const sc of srcCopies) {
+              for (const tc of tgtCopies) {
+                const d = Math.hypot(
+                  sc.pos3D.x - tc.pos3D.x,
+                  sc.pos3D.y - tc.pos3D.y,
+                  sc.pos3D.z - tc.pos3D.z
+                );
+                const sameZone =
+                  sc.inst.supertypeLabel &&
+                  sc.inst.supertypeLabel === tc.inst.supertypeLabel;
+                const score = sameZone ? d * 0.45 : d;
+                if (score < bestScore) {
+                  bestScore = score;
+                  bestS = sc;
+                  bestT = tc;
+                }
+              }
+            }
+            p3S = bestS.pos3D;
+            p3T = bestT.pos3D;
+          } else {
+            if (!p3S && srcCopies.length > 0) p3S = srcCopies[0].pos3D;
+            if (!p3T && tgtCopies.length > 0) p3T = tgtCopies[0].pos3D;
+          }
+        }
+
+        const prS = p3S ? projPt(p3S) : undefined;
+        const prT = p3T ? projPt(p3T) : undefined;
+        if (!p3S || !p3T || !prS?.visible || !prT?.visible) continue;
+
+        const srcColor = superSrc?.st.color || labelColorMap.get(rel.sourceLabel) || industryColor;
+        const tgtColor = superTgt?.st.color || labelColorMap.get(rel.targetLabel) || industryColor;
+
+        const isEdgeHot =
+          !hasFocus ||
+          activeRelFocus === key ||
+          (activeNodeFocus !== null &&
+            (rel.sourceLabel === activeNodeFocus ||
+              rel.targetLabel === activeNodeFocus ||
+              Boolean(rel.appliesToSubtypes?.includes(activeNodeFocus)))) ||
+          (activeSuperFocus !== null &&
+            (rel.sourceLabel === activeSuperFocus ||
+              rel.targetLabel === activeSuperFocus ||
+              (litLabels.has(rel.sourceLabel) && litLabels.has(rel.targetLabel))));
+        const isDirectlySelected = activeRelFocus === key;
+        const avgFog = (prS.fog + prT.fog) * 0.5;
+        const edgeAlpha = isDirectlySelected ? 1.0 : isEdgeHot ? 0.85 * avgFog : 0.14 * avgFog;
+
+        if (isSelfLoop) {
+          // Sleek, generous circular arc self-loop (Bloom / Arrows.app style) anchored symmetrically
+          // on the node or supertype perimeter — never a pinched teardrop.
+          const isVennSuper = Boolean(superSrc && hierarchyMode === "venn");
+          const isIsaSuper = Boolean(superSrc && hierarchyMode === "isa");
+          const anchorCenter: Vec3 = isVennSuper
+            ? superSrc!.center3D
+            : isIsaSuper
+              ? superSrc!.isaPos3D
+              : p3S;
+          const anchorRadius = isVennSuper
+            ? superSrc!.radius3D
+            : isIsaSuper
+              ? 18
+              : 16;
+
+          // Compute clean outward unit normal N and orthonormal tangent T
+          let nx = 0;
+          let ny = -1;
+          let nz = 0;
+          let tx = 1;
+          let ty = 0;
+          let tz = 0;
+
+          if (is2D) {
+            let baseAngle = -Math.PI / 2;
+            if (isVennSuper) {
+              // Angle cleanly to the side away from `:Supertype (abstract)` (top-center on top circles, bottom on lower circles)
+              if (anchorCenter.y > 20) {
+                baseAngle = anchorCenter.x >= 0 ? -Math.PI * 0.12 : -Math.PI * 0.88;
+              } else {
+                baseAngle = -Math.PI * 0.10;
+              }
+            } else if (isIsaSuper) {
+              // Clear the `:Supertype` + `«abstract»` labels above the star by bowing cleanly to the upper-left/right
+              baseAngle = anchorCenter.x <= 0 ? -Math.PI * 0.82 : -Math.PI * 0.18;
+            } else if (hierarchyMode === "venn") {
+              // Point outward from containing supertype center when possible
+              const hostCopy = (copiesByLabel.get(rel.sourceLabel) || [])[0];
+              const hostSuper = hostCopy?.inst.supertypeLabel
+                ? superSphereByLabel.get(hostCopy.inst.supertypeLabel)
+                : undefined;
+              if (hostSuper) {
+                const dx = anchorCenter.x - hostSuper.center3D.x;
+                const dy = anchorCenter.y - hostSuper.center3D.y;
+                if (Math.hypot(dx, dy) > 6) {
+                  baseAngle = Math.atan2(dy, dx);
+                }
+              }
+            }
+            const fanAngle = baseAngle + (pairIndex - (pairTotal - 1) / 2) * 0.58;
+            nx = Math.cos(fanAngle);
+            ny = Math.sin(fanAngle);
+            nz = 0;
+            tx = -ny;
+            ty = nx;
+            tz = 0;
+          } else {
+            const radLen = Math.hypot(anchorCenter.x, anchorCenter.z);
+            const rx = radLen > 1 ? anchorCenter.x / radLen : 0.7;
+            const rz = radLen > 1 ? anchorCenter.z / radLen : 0.7;
+            const tilt = (pairIndex - (pairTotal - 1) / 2) * 0.52 + (isVennSuper ? 0.45 : 0);
+            const cosT = Math.cos(tilt);
+            const sinT = Math.sin(tilt);
+            const rawNx = rx * 0.55 * cosT - rz * 0.55 * sinT;
+            const rawNy = -0.83;
+            const rawNz = rx * 0.55 * sinT + rz * 0.55 * cosT;
+            const nLen = Math.hypot(rawNx, rawNy, rawNz) || 1;
+            nx = rawNx / nLen;
+            ny = rawNy / nLen;
+            nz = rawNz / nLen;
+            // Tangent perpendicular to N in the horizontal-ish plane
+            const rawTx = -nz;
+            const rawTy = 0;
+            const rawTz = nx;
+            const tLen = Math.hypot(rawTx, rawTy, rawTz) || 1;
+            tx = rawTx / tLen;
+            ty = rawTy / tLen;
+            tz = rawTz / tLen;
+          }
+
+          // Exact circular arc intersecting host perimeter at symmetric ±halfAlpha (~38° on nodes, ~18° on Venn shells)
+          const halfAlpha = isVennSuper ? 0.31 : 0.66;
+          const halfChord = anchorRadius * Math.sin(halfAlpha);
+          const loopRadius = isVennSuper
+            ? Math.max(36, halfChord * 1.24) + pairIndex * 18
+            : 27 + pairIndex * 14;
+          const b = Math.sqrt(Math.max(4, loopRadius * loopRadius - halfChord * halfChord));
+          const centerDist = anchorRadius * Math.cos(halfAlpha) + b;
+          const loopCenter: Vec3 = {
+            x: anchorCenter.x + nx * centerDist,
+            y: anchorCenter.y + ny * centerDist,
+            z: anchorCenter.z + nz * centerDist,
+          };
+
+          const phiEdge = Math.atan2(halfChord, b);
+          const sweepHalf = Math.PI - phiEdge;
+          const evalLoop = (u: number): Vec3 => {
+            const phi = -sweepHalf + u * (2 * sweepHalf);
+            const c = Math.cos(phi);
+            const s = Math.sin(phi);
+            return {
+              x: loopCenter.x + loopRadius * (c * nx + s * tx),
+              y: loopCenter.y + loopRadius * (c * ny + s * ty),
+              z: loopCenter.z + loopRadius * (c * nz + s * tz),
+            };
+          };
+
+          const steps = 36;
+          const loopPts: ProjectedPoint[] = [];
+          for (let i = 0; i <= steps; i++) {
+            loopPts.push(projPt(evalLoop(i / steps)));
+          }
+
+          ctx.save();
+          if (!isLight) ctx.globalCompositeOperation = "lighter";
+
+          if (isDirectlySelected && !isLight) {
+            ctx.globalAlpha = 0.35;
+            ctx.strokeStyle = "#ffd36b";
+            ctx.lineWidth = 5.5;
+            ctx.beginPath();
+            loopPts.forEach((pt, idx) => {
+              if (idx === 0) ctx.moveTo(pt.sx, pt.sy);
+              else ctx.lineTo(pt.sx, pt.sy);
+            });
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = isDirectlySelected ? "#ffd36b" : srcColor;
+          ctx.globalAlpha = edgeAlpha;
+          ctx.lineWidth = isDirectlySelected ? 2.4 : isEdgeHot ? 1.45 : 0.85;
+          ctx.beginPath();
+          loopPts.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.sx, pt.sy);
+            else ctx.lineTo(pt.sx, pt.sy);
+          });
+          ctx.stroke();
+
+          if (isEdgeHot && !reducedMotion) {
+            const sparkU = (t * 0.45 + pairIndex * 0.27) % 1;
+            const sp = projPt(evalLoop(sparkU));
+            if (sp.visible) {
+              ctx.globalAlpha = isDirectlySelected ? 0.98 : 0.78 * avgFog;
+              ctx.fillStyle = "#ffffff";
+              ctx.beginPath();
+              ctx.arc(sp.sx, sp.sy, Math.max(1.6, 2.4 * sp.scale), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+
+          // Crisp directional arrowhead tangent at the return perimeter entry point
+          const preTip = projPt(evalLoop(0.92));
+          const tip = projPt(evalLoop(0.99));
+          if (preTip.visible && tip.visible) {
+            drawArrowhead(
+              ctx,
+              preTip.sx,
+              preTip.sy,
+              tip.sx,
+              tip.sy,
+              isDirectlySelected ? 8 : 6.5,
+              isDirectlySelected ? "#ffd36b" : srcColor,
+              edgeAlpha
+            );
+          }
+
+          // Place `:RELATIONSHIP` cleanly outside the outer apex with generous padding
+          const apexPt = projPt(evalLoop(0.5));
+          const centerProj = projPt(loopCenter);
+          if (apexPt.visible) {
+            let outDx = apexPt.sx - centerProj.sx;
+            let outDy = apexPt.sy - centerProj.sy;
+            const outLen = Math.hypot(outDx, outDy);
+            if (outLen > 0.5) {
+              outDx /= outLen;
+              outDy /= outLen;
+            } else {
+              outDx = 0;
+              outDy = -1;
+            }
+            const labelPad = 17;
+            const lx = apexPt.sx + outDx * labelPad;
+            const ly = apexPt.sy + outDy * labelPad;
+            relHitAnchors.push({ key, lx, ly });
+            ctx.save();
+            ctx.globalAlpha = isEdgeHot ? 0.96 : 0.22;
+            ctx.font = `${isDirectlySelected ? 700 : 600} 9.5px "Fira Code", monospace`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
+            ctx.strokeText(`:${rel.type}`, lx, ly);
+            ctx.fillStyle = isDirectlySelected ? "#ffd36b" : isLight ? "#0f172a" : "#e2f2ff";
+            ctx.fillText(`:${rel.type}`, lx, ly);
+            ctx.restore();
+          }
+          continue;
+        }
+
+        // Directed curved 3D filament between distinct node labels
+        const archH = pairTotal === 1 ? 24 : 18 + (pairIndex - (pairTotal - 1) / 2) * 44;
+
+        ctx.save();
+        if (!isLight) ctx.globalCompositeOperation = "lighter";
+        const grad = ctx.createLinearGradient(prS.sx, prS.sy, prT.sx, prT.sy);
+        if (isDirectlySelected) {
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.5, "#ffd36b");
+          grad.addColorStop(1, "#ffffff");
+        } else {
+          grad.addColorStop(0, srcColor);
+          grad.addColorStop(0.5, isLight ? "#475569" : "#bae6fd");
+          grad.addColorStop(1, tgtColor);
+        }
+
+        if (isDirectlySelected && !isLight) {
+          ctx.globalAlpha = 0.35;
+          ctx.strokeStyle = "#ffd36b";
+          ctx.lineWidth = 5.5;
+          ctx.beginPath();
+          for (let i = 0; i <= 18; i++) {
+            const pp = projPt(eval3DArc(p3S, p3T, archH, i / 18));
+            if (i === 0) ctx.moveTo(pp.sx, pp.sy);
+            else ctx.lineTo(pp.sx, pp.sy);
+          }
+          ctx.stroke();
+        }
+
+        ctx.globalAlpha = edgeAlpha;
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = isDirectlySelected ? 2.4 : isEdgeHot ? 1.3 : 0.8;
+        ctx.beginPath();
+        for (let i = 0; i <= 18; i++) {
+          const pp = projPt(eval3DArc(p3S, p3T, archH, i / 18));
+          if (i === 0) ctx.moveTo(pp.sx, pp.sy);
+          else ctx.lineTo(pp.sx, pp.sy);
+        }
+        ctx.stroke();
+
+        if (isEdgeHot && !reducedMotion) {
+          const sparkU = (t * 0.42 + pairIndex * 0.31) % 1;
+          const sp = projPt(eval3DArc(p3S, p3T, archH, sparkU));
+          if (sp.visible) {
+            ctx.globalAlpha = isDirectlySelected ? 0.98 : 0.72 * avgFog;
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(sp.sx, sp.sy, Math.max(1.6, 2.4 * sp.scale), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+
+        const preArr = projPt(eval3DArc(p3S, p3T, archH, 0.82));
+        const arrTip = projPt(eval3DArc(p3S, p3T, archH, 0.88));
+        if (preArr.visible && arrTip.visible) {
+          drawArrowhead(
+            ctx,
+            preArr.sx,
+            preArr.sy,
+            arrTip.sx,
+            arrTip.sy,
+            isDirectlySelected ? 8 : 6.5,
+            isDirectlySelected ? "#ffd36b" : isLight ? "#0284c7" : "#bae6fd",
+            edgeAlpha
+          );
+        }
+
+        const midPt = projPt(eval3DArc(p3S, p3T, archH, 0.5));
+        if (midPt.visible) {
+          relHitAnchors.push({ key, lx: midPt.sx, ly: midPt.sy - 6 });
+          ctx.save();
+          ctx.globalAlpha = isEdgeHot ? 0.95 : 0.2;
+          ctx.font = `${isDirectlySelected ? 700 : 600} 9.5px "Fira Code", monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
+          ctx.strokeText(`:${rel.type}`, midPt.sx, midPt.sy - 6);
+          ctx.fillStyle = isDirectlySelected ? "#ffd36b" : isLight ? "#0f172a" : "#ccecff";
+          ctx.fillText(`:${rel.type}`, midPt.sx, midPt.sy - 6);
+          ctx.restore();
+        }
+      }
+
+      projectedRelsRef.current = relHitAnchors;
+
+      // 4. Painter's Algorithm Depth Sort & Additive Starlight Node Label Orbs
+      projectedList.sort((a, b) => b.proj.zCam - a.proj.zCam);
+      projectedNodesRef.current = projectedList;
+
+      for (const item of projectedList) {
+        const { inst, proj, radius } = item;
+        const { nt, isDuplicate } = inst;
+        const color = labelColorMap.get(nt.label) || industryColor;
+        const isSelected = selection?.kind === "node" && selection.label === nt.label;
+        const isHover = hoveredNodeRef.current === nt.label;
+        const isDragged = nodeDragRef.current.active && nodeDragRef.current.key === inst.key;
+        const isLit = !hasFocus || litLabels.has(nt.label);
+        const isUnusedInFull = scope === "full" && !nt.usedInDemo;
+        const baseAlpha =
+          isSelected || isHover ? 1.0 : isLit ? Math.min(1, proj.fog + 0.16) : 0.2 * proj.fog;
+        const alpha = isUnusedInFull && !isSelected && !isHover ? baseAlpha * 0.42 : baseAlpha;
+
+        draw3DSphere(
+          ctx,
+          proj.sx,
+          proj.sy,
+          isSelected || isHover ? radius * 1.18 : isUnusedInFull ? radius * 0.86 : radius,
+          color,
+          alpha,
+          isLight,
+          isSelected || isHover || isDragged ? 1.6 : isUnusedInFull ? 0.85 : 1.18,
+          isSelected || isHover || isDragged
+        );
+
+        // Subtle dashed outer ring on duplicated multi-label instances so it's unmistakable they're linked copies
+        if (isDuplicate && hierarchyMode === "venn") {
+          ctx.save();
+          ctx.globalAlpha = isSelected || isHover ? 0.9 : alpha * 0.55;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.1;
+          ctx.setLineDash([2.5, 3]);
+          ctx.beginPath();
+          ctx.arc(proj.sx, proj.sy, radius + 4.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        const labelBaseAlpha =
+          isSelected || isHover ? 1.0 : isLit ? Math.min(0.98, proj.fog + 0.2) : 0.22;
+        ctx.globalAlpha =
+          isUnusedInFull && !isSelected && !isHover ? labelBaseAlpha * 0.5 : labelBaseAlpha;
+        const fontSize = Math.max(
+          10.5,
+          Math.round(12 * Math.min(1.16, Math.max(0.88, proj.scale * 1.05)))
+        );
+        ctx.font = `700 ${fontSize}px "Public Sans", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const ly = proj.sy + radius + 8;
+        ctx.lineWidth = 3;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.9)";
+        const titleText = isDuplicate && hierarchyMode === "venn" ? `:${nt.label} ≡` : `:${nt.label}`;
+        ctx.strokeText(titleText, proj.sx, ly);
+        ctx.fillStyle = isLight ? "#0b162e" : "#ffffff";
+        ctx.fillText(titleText, proj.sx, ly);
+
+        ctx.font = '500 8.8px "Fira Code", monospace';
+        const meta = isUnusedInFull
+          ? nt.parentLabels.length > 0
+            ? `unused · ${nt.parentLabels.map((p) => `:${p}`).join(" & ")}`
+            : `unused · 0 nodes`
+          : isDuplicate && hierarchyMode === "venn"
+            ? `${nt.parentLabels.map((p) => `:${p}`).join(" ∩ ")}`
+            : `${nt.properties.length} props · ${nt.count} nodes`;
+        ctx.strokeText(meta, proj.sx, ly + fontSize + 3);
+        ctx.fillStyle = isUnusedInFull ? "rgba(148, 179, 214, 0.78)" : color;
+        ctx.fillText(meta, proj.sx, ly + fontSize + 3);
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(draw);
+    };
+
+    rafId = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+    };
+  }, [
+    graph,
+    theme,
+    dimension,
+    scope,
+    is2D,
+    industryColor,
+    labelColorMap,
+    nodeTypes,
+    renderInstances,
+    supertypes,
+    superAnchors,
+    schemaEdges,
+    selection,
+    hierarchyMode,
+    autoOrbit,
+    reducedMotion,
+  ]);
+
+  const hitNode = (clientX: number, clientY: number) => {
+    const list = projectedNodesRef.current;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const item = list[i];
+      const dx = clientX - item.proj.sx;
+      const dy = clientY - item.proj.sy;
+      const hitR = Math.max(item.radius + 10, 18);
+      if (dx * dx + dy * dy <= hitR * hitR) return item;
+    }
+    return null;
+  };
+
+  const hitRel = (clientX: number, clientY: number) => {
+    for (const r of projectedRelsRef.current) {
+      if (Math.abs(clientX - r.lx) <= 42 && Math.abs(clientY - r.ly) <= 13) return r.key;
+    }
+    return null;
+  };
+
+  const hitSuper = (clientX: number, clientY: number) => {
+    for (const s of projectedSupersRef.current) {
+      if (Math.abs(clientX - s.lx) <= s.hitR && Math.abs(clientY - s.ly) <= 18) return s.label;
+    }
+    return null;
+  };
+
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      <canvas
+        ref={canvasRef}
+        aria-label={`${dimension.toUpperCase()} Graph Model (${hierarchyMode.toUpperCase()}) for ${graph.useCase.title}`}
+        onMouseMove={(e) => {
+          if (nodeDragRef.current.active && nodeDragRef.current.key) {
+            const dx = e.clientX - nodeDragRef.current.lastX;
+            const dy = e.clientY - nodeDragRef.current.lastY;
+            if (Math.abs(dx) + Math.abs(dy) > 2) nodeDragRef.current.moved = true;
+            const cur = livePosRef.current.get(nodeDragRef.current.key);
+            if (cur) {
+              if (is2D) {
+                const inv = 1 / Math.max(nodeDragRef.current.scaleAtNode, 0.15);
+                cur.x += dx * inv;
+                cur.y += dy * inv;
+              } else {
+                const delta3D = screenDeltaToWorld3D(
+                  dx,
+                  dy,
+                  nodeDragRef.current.scaleAtNode,
+                  camRef.current
+                );
+                cur.x += delta3D.x;
+                cur.y += delta3D.y;
+                cur.z += delta3D.z;
+              }
+            }
+            nodeDragRef.current.lastX = e.clientX;
+            nodeDragRef.current.lastY = e.clientY;
+            return;
+          }
+
+          if (orbitDragRef.current.active) {
+            const dx = e.clientX - orbitDragRef.current.lastX;
+            const dy = e.clientY - orbitDragRef.current.lastY;
+            if (Math.abs(dx) + Math.abs(dy) > 2) orbitDragRef.current.moved = true;
+            if (is2D) {
+              const scale = camRef.current.fov / Math.max(camRef.current.distance, 120);
+              camRef.current.targetCenter.x -= dx / scale;
+              camRef.current.targetCenter.y -= dy / scale;
+            } else {
+              camRef.current.targetYaw += dx * 0.0068;
+              camRef.current.targetPitch = Math.max(
+                -1.05,
+                Math.min(1.05, camRef.current.targetPitch + dy * 0.0055)
+              );
+            }
+            orbitDragRef.current.lastX = e.clientX;
+            orbitDragRef.current.lastY = e.clientY;
+            return;
+          }
+
+          const nh = hitNode(e.clientX, e.clientY);
+          if (nh) {
+            hoveredNodeRef.current = nh.inst.nt.label;
+            hoveredRelRef.current = null;
+            hoveredSuperRef.current = null;
+            setCursorStyle("grab");
+            return;
+          }
+          hoveredNodeRef.current = null;
+
+          const sh = hitSuper(e.clientX, e.clientY);
+          if (sh) {
+            hoveredSuperRef.current = sh;
+            hoveredRelRef.current = null;
+            setCursorStyle("pointer");
+            return;
+          }
+          hoveredSuperRef.current = null;
+
+          const rh = hitRel(e.clientX, e.clientY);
+          hoveredRelRef.current = rh;
+          setCursorStyle(rh ? "pointer" : "default");
+        }}
+        onMouseDown={(e) => {
+          const nh = hitNode(e.clientX, e.clientY);
+          setAutoOrbit(false);
+          if (nh) {
+            nodeDragRef.current = {
+              active: true,
+              key: nh.inst.key,
+              label: nh.inst.nt.label,
+              moved: false,
+              lastX: e.clientX,
+              lastY: e.clientY,
+              scaleAtNode: nh.proj.scale,
+            };
+            setCursorStyle("grabbing");
+            return;
+          }
+          orbitDragRef.current = {
+            active: true,
+            moved: false,
+            lastX: e.clientX,
+            lastY: e.clientY,
+          };
+          setCursorStyle("grabbing");
+        }}
+        onMouseUp={(e) => {
+          if (nodeDragRef.current.active) {
+            const wasClick = !nodeDragRef.current.moved;
+            const lbl = nodeDragRef.current.label;
+            nodeDragRef.current.active = false;
+            nodeDragRef.current.label = null;
+            setCursorStyle("grab");
+            if (wasClick && lbl) onSelect({ kind: "node", label: lbl });
+            return;
+          }
+          const wasBgClick = orbitDragRef.current.active && !orbitDragRef.current.moved;
+          orbitDragRef.current.active = false;
+          if (wasBgClick) {
+            const sh = hitSuper(e.clientX, e.clientY);
+            if (sh) {
+              onSelect({ kind: "supertype", label: sh });
+            } else {
+              const rh = hitRel(e.clientX, e.clientY);
+              onSelect(rh ? { kind: "rel", key: rh } : null);
+            }
+          }
+          setCursorStyle(hitNode(e.clientX, e.clientY) ? "grab" : "default");
+        }}
+        onMouseLeave={() => {
+          nodeDragRef.current.active = false;
+          nodeDragRef.current.label = null;
+          orbitDragRef.current.active = false;
+          hoveredNodeRef.current = null;
+          hoveredRelRef.current = null;
+          hoveredSuperRef.current = null;
+          setCursorStyle("default");
+        }}
+        onWheel={(e) => {
+          const factor = e.deltaY > 0 ? 1.09 : 0.91;
+          camRef.current.targetDistance = Math.max(
+            420,
+            Math.min(1400, camRef.current.targetDistance * factor)
+          );
+        }}
+        style={{ display: "block", width: "100%", height: "100%", cursor: cursorStyle }}
+      />
+
+      {/* Compact Top-of-Stage Schema Controls Pill with Venn | IS_A Toggle */}
+      <div
+        className="glass-pill"
+        style={{
+          position: "fixed",
+          top: 114,
+          left: 376,
+          zIndex: 28,
+          padding: "4px 8px",
+          fontSize: 11,
+        }}
+      >
+        <span style={{ color: "var(--accent-cyan)", fontWeight: 700 }}>
+          {dimension.toUpperCase()} Graph Model
+        </span>
+        <div
+          className="segmented"
+          role="group"
+          aria-label="Label hierarchy visualization mode"
+          style={{ padding: 2, boxShadow: "none" }}
+        >
+          <button
+            className={hierarchyMode === "venn" ? "active" : ""}
+            style={{ padding: "2px 8px", fontSize: 10.5 }}
+            onClick={() => setHierarchyMode("venn")}
+            title="Translucent Venn/Euler containment shells"
+          >
+            Venn
+          </button>
+          <button
+            className={hierarchyMode === "isa" ? "active" : ""}
+            style={{ padding: "2px 8px", fontSize: 10.5 }}
+            onClick={() => setHierarchyMode("isa")}
+            title="Taxonomy :IS_A inheritance view"
+          >
+            IS_A
+          </button>
+        </div>
+        <div
+          className="segmented"
+          role="group"
+          aria-label="Graph model domain scope"
+          style={{ padding: 2, boxShadow: "none" }}
+        >
+          <button
+            className={scope === "used" ? "active" : ""}
+            style={{ padding: "2px 8px", fontSize: 10.5 }}
+            onClick={() => onChangeScope("used")}
+            title={`Used in demo (${usedNodeCount} of ${totalNodeTypes} domain node types)`}
+          >
+            Used
+          </button>
+          <button
+            className={scope === "full" ? "active" : ""}
+            style={{ padding: "2px 8px", fontSize: 10.5 }}
+            onClick={() => onChangeScope("full")}
+            title={`Full domain (${totalNodeTypes} node types in shared database)`}
+          >
+            Full
+          </button>
+        </div>
+        {!is2D && (
+          <button
+            className={`icon-btn ${autoOrbit ? "active" : ""}`}
+            style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+            onClick={() => setAutoOrbit((v) => !v)}
+          >
+            {autoOrbit ? "Orbit: On" : "Orbit: Off"}
+          </button>
+        )}
+        <button
+          className="icon-btn"
+          style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+          onClick={() => {
+            camRef.current.targetYaw = 0.38;
+            camRef.current.targetPitch = 0.28;
+            camRef.current.targetDistance = is2D ? 1120 : 900;
+            camRef.current.targetCenter = { x: 0, y: is2D ? -30 : 0, z: 0 };
+            const fresh = new Map<string, Vec3>();
+            for (const [lbl, p] of baseLayout.entries()) fresh.set(lbl, { ...p });
+            livePosRef.current = fresh;
+          }}
+        >
+          Reset
+        </button>
+        <button
+          className="icon-btn active"
+          style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+          onClick={onBackToInstance}
+        >
+          Back to Graph <span className="kbd">M</span>
+        </button>
+      </div>
+    </div>
+  );
+};

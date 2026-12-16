@@ -1,0 +1,562 @@
+{
+  "useCase": {
+    "id": "patent-intelligence",
+    "number": 19,
+    "title": "Patent Intelligence",
+    "industry": "life-sciences",
+    "subDomain": "Competitive Intelligence",
+    "database": "lifesci_rd",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "pipeline-intelligence",
+      "publication-intelligence"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/competitive-intelligence/patent-intelligence/",
+    "labels": [
+      "Claim",
+      "Disease",
+      "Family",
+      "Mechanism",
+      "Owner",
+      "Patent",
+      "Target"
+    ],
+    "relationships": [
+      "BELONGS_TO",
+      "CITES",
+      "HAS_CLAIM",
+      "HAS_OWNER",
+      "HAS_SUBCLAIM",
+      "MENTIONS_TARGET",
+      "TREATS"
+    ],
+    "narrative": {
+      "tagline": "Navigate recursive patent claim trees and freedom-to-operate citations.",
+      "hook": "Does a competitor's nested dependent claim tree block our new mRNA delivery mechanism?",
+      "discoveryPrompt": "Trace Claim & Citation Lineage",
+      "ahaMoment": "Recursive :HAS_SUBCLAIM and :CITES traversals untangle complex freedom-to-operate blockers visually in milliseconds.",
+      "businessTakeaway": "Accelerates IP due diligence and reduces late-stage litigation surprises.",
+      "kpiValue": "5 tiers",
+      "kpiLabel": "Claim Tree Resolved"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 What diseases is a company working on based on their patents?\nWITH \"Pfizer Inc.\" AS companyName\nMATCH (company:Owner {name: companyName})<-[:HAS_OWNER]-(patent:Patent)-[:TREATS]->(disease:Disease)\nRETURN company.name, collect(DISTINCT disease.name) AS diseases\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 3400,
+      "sqlQuery": "WITH RECURSIVE claim_tree AS (\n  SELECT id, parent_id FROM claims WHERE parent_id IS NULL\n  UNION ALL SELECT c.id, c.parent_id FROM claims c JOIN claim_tree ct ON c.parent_id = ct.id\n) SELECT * FROM claim_tree;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "ip_counsel",
+        "label": "IP Counsel (Full)",
+        "neo4jRole": "ip_counsel",
+        "summary": "Full attorney-client FTO notes and claim trees visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO ip_counsel;"
+      },
+      {
+        "id": "rd_scientist",
+        "label": "R&D Scientist (Legal Redacted)",
+        "neo4jRole": "rd_scientist",
+        "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO rd_scientist;\nDENY READ {legalCounselNote} ON GRAPH lifesci_rd NODES Patent TO rd_scientist;"
+      }
+    ]
+  },
+  "rootId": "pat_1",
+  "nodes": [
+    {
+      "id": "pat_1",
+      "label": "Patent",
+      "title": "US-11,842,910-B2 (Core Composition)",
+      "role": "root",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "filingYear": 2021,
+        "expiry": "2041-06",
+        "ftoRisk": "Blocking",
+        "legalCounselNote": "Requires license or design-around"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pat_2",
+      "label": "Patent",
+      "title": "EP-4,119,022-A1 (Formulation)",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "filingYear": 2022,
+        "expiry": "2042-09",
+        "ftoRisk": "High",
+        "legalCounselNote": "Dependent on US-11,842,910"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "pat_3",
+      "label": "Patent",
+      "title": "WO-2024/198402 (Combination)",
+      "role": "entity",
+      "risk": 0.66,
+      "community": 1,
+      "centrality": 0.72,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "filingYear": 2024,
+        "expiry": "2044-03",
+        "ftoRisk": "Medium",
+        "legalCounselNote": "Pending PCT examination"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "fam_1",
+      "label": "Family",
+      "title": "INPADOC Family #882104",
+      "role": "entity",
+      "risk": 0.82,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "jurisdictions": 14,
+        "activeCount": 11
+      },
+      "hop": 1,
+      "x": 759.5,
+      "y": 352.2,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "own_1",
+      "label": "Owner",
+      "title": "NovaGen Therapeutics AG",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "country": "CH",
+        "litigationScore": 0.91
+      },
+      "hop": 1,
+      "x": 606.3,
+      "y": 466.5,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "own_2",
+      "label": "Owner",
+      "title": "Kestrel BioLabs Ltd",
+      "role": "entity",
+      "risk": 0.45,
+      "community": 1,
+      "centrality": 0.52,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "country": "UK",
+        "litigationScore": 0.42
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "ResearchActor"
+      ]
+    },
+    {
+      "id": "cl_1",
+      "label": "Claim",
+      "title": "Claim 1 (Independent Markush)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "claimNo": 1,
+        "scope": "Broad",
+        "breadthScore": 0.97
+      },
+      "hop": 1,
+      "x": 386.1,
+      "y": 397.8,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "cl_2",
+      "label": "Claim",
+      "title": "Claim 4 (Linker Subclaim)",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.87,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "claimNo": 4,
+        "scope": "Dependent",
+        "breadthScore": 0.84
+      },
+      "hop": 2,
+      "x": 617.4,
+      "y": 497.8,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "cl_3",
+      "label": "Claim",
+      "title": "Claim 12 (Cleavable Payload)",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.83,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "claimNo": 12,
+        "scope": "Dependent",
+        "breadthScore": 0.78
+      },
+      "hop": 3,
+      "x": 219.4,
+      "y": 403.2,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "cl_4",
+      "label": "Claim",
+      "title": "Claim 19 (Dosing Regimen)",
+      "role": "entity",
+      "risk": 0.59,
+      "community": 1,
+      "centrality": 0.61,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "claimNo": 19,
+        "scope": "Method",
+        "breadthScore": 0.62
+      },
+      "hop": 2,
+      "x": 263.9,
+      "y": 284.0,
+      "extraLabels": [
+        "KnowledgeArtifact"
+      ]
+    },
+    {
+      "id": "tgt_1",
+      "label": "Target",
+      "title": "HER2 / ERBB2 Receptor",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "uniprot": "P04626",
+        "patentDensity": "Very High"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "mech_1",
+      "label": "Mechanism",
+      "title": "Topoisomerase-I Inhibitor ADC",
+      "role": "entity",
+      "risk": 0.79,
+      "community": 0,
+      "centrality": 0.76,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "class": "ADC Payload"
+      },
+      "hop": 4,
+      "x": 126.4,
+      "y": 312.5,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    },
+    {
+      "id": "dis_bc",
+      "label": "Disease",
+      "title": "HER2-Low Breast Cancer",
+      "role": "entity",
+      "risk": 0.74,
+      "community": 0,
+      "centrality": 0.71,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "icd10": "C50.9"
+      },
+      "hop": 1,
+      "x": 393.8,
+      "y": 253.4,
+      "extraLabels": [
+        "BiomedicalEntity"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "pa1",
+      "source": "pat_1",
+      "target": "fam_1",
+      "type": "BELONGS_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa2",
+      "source": "pat_2",
+      "target": "fam_1",
+      "type": "BELONGS_TO",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa3",
+      "source": "pat_1",
+      "target": "own_1",
+      "type": "HAS_OWNER",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pa4",
+      "source": "pat_2",
+      "target": "own_1",
+      "type": "HAS_OWNER",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa5",
+      "source": "pat_3",
+      "target": "own_2",
+      "type": "HAS_OWNER",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa6",
+      "source": "pat_1",
+      "target": "cl_1",
+      "type": "HAS_CLAIM",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pa7",
+      "source": "cl_1",
+      "target": "cl_2",
+      "type": "HAS_SUBCLAIM",
+      "properties": {
+        "tier": 2
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pa8",
+      "source": "cl_2",
+      "target": "cl_3",
+      "type": "HAS_SUBCLAIM",
+      "properties": {
+        "tier": 3
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pa9",
+      "source": "cl_3",
+      "target": "tgt_1",
+      "type": "MENTIONS_TARGET",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "pa10",
+      "source": "pat_2",
+      "target": "pat_1",
+      "type": "CITES",
+      "properties": {
+        "citationType": "backward"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa11",
+      "source": "pat_3",
+      "target": "pat_2",
+      "type": "CITES",
+      "properties": {
+        "citationType": "backward"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa12",
+      "source": "pat_2",
+      "target": "cl_4",
+      "type": "HAS_CLAIM",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa13",
+      "source": "cl_3",
+      "target": "mech_1",
+      "type": "MENTIONS_TARGET",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa14",
+      "source": "cl_4",
+      "target": "dis_bc",
+      "type": "MENTIONS_TARGET",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa15",
+      "source": "pat_1",
+      "target": "dis_bc",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "pa16",
+      "source": "pat_2",
+      "target": "dis_bc",
+      "type": "TREATS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "pat_1",
+    "cl_1",
+    "cl_2",
+    "cl_3",
+    "tgt_1"
+  ],
+  "explainabilitySummary": "Multi-tier HAS_SUBCLAIM traversal resolves 5 claim dependency levels in US-11,842,910-B2, pinpointing the exact cleavable linker subclaim blocking HER2-low ADC freedom-to-operate.",
+  "telemetry": {
+    "dbHits": 114,
+    "rows": 13,
+    "elapsedMs": 2.9,
+    "sqlJoins": 7,
+    "sqlMs": 3040,
+    "sqlDbHits": 820000
+  },
+  "personas": {
+    "ip_counsel": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full attorney-client FTO notes and claim trees visible."
+    },
+    "rd_scientist": {
+      "redactedProperties": {
+        "Patent": [
+          "legalCounselNote"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Design Around Claim 4 Cleavable Linker Chemistry",
+    "description": "Assess clearing FTO blocker by substituting non-cleavable linker outside Claim 4 -> Claim 12 subtree.",
+    "affectedNodeIds": [
+      "cl_2",
+      "cl_3",
+      "pat_1",
+      "tgt_1"
+    ],
+    "metricDelta": "Blocking Claim 4/12 subtree cleared; $22M royalty exposure avoided"
+  },
+  "gds": {
+    "algorithm": "Citation PageRank + Dependency Depth (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "Claim 1 -> Claim 4 -> Claim 12 forms the highest-risk FTO bottleneck on HER2 ADCs",
+      "NovaGen Therapeutics controls 11 active INPADOC family members across 14 jurisdictions"
+    ]
+  }
+}

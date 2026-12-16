@@ -1,0 +1,526 @@
+{
+  "useCase": {
+    "id": "synthetic-identity-fraud",
+    "number": 7,
+    "title": "Synthetic Identity Fraud",
+    "industry": "finserv",
+    "subDomain": "Retail Banking",
+    "database": "finserv_tx",
+    "isFlagship": true,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "wcc"
+    ],
+    "sharedModels": [
+      "transaction-base-model"
+    ],
+    "relatedUseCases": [
+      "account-takeover-fraud",
+      "claims-fraud",
+      "entity-resolution-retail"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/retail-banking/synthetic-identity-fraud/",
+    "labels": [
+      "Customer",
+      "Email",
+      "Passport",
+      "Phone"
+    ],
+    "relationships": [
+      "HAS_EMAIL",
+      "HAS_PASSPORT",
+      "HAS_PHONE",
+      "LINKED"
+    ],
+    "narrative": {
+      "tagline": "Bust out synthetic identity factories sharing recycled PII fragments.",
+      "hook": "Twelve newly approved credit applicants each look clean individually\u2014yet they quietly recycle the same 3 burner phones and 2 synthetic addresses.",
+      "discoveryPrompt": "Run WCC Ring Detection",
+      "ahaMoment": "Weakly Connected Components instantly lights up a 12-identity synthetic bust-out factory before credit lines are maxed out.",
+      "businessTakeaway": "Prevents coordinated credit bust-out losses that bypass traditional per-applicant credit scoring.",
+      "kpiValue": "12 IDs",
+      "kpiLabel": "1 Synthetic Ring"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.1. Identify Customers sharing the same email:\n// Match all customers sharing an email\nMATCH path=(c1:Customer)-[:HAS_EMAIL]->(email)<-[:HAS_EMAIL]-(c2:Customer)\nRETURN path\n",
+    "gdsQuery": "gds.wcc.stream(G)\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 4100,
+      "sqlQuery": "SELECT c1.id, c2.id FROM customer_pii c1\nJOIN customer_pii c2 ON c1.pii_val = c2.pii_val AND c1.customer_id < c2.customer_id;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "fraud_investigator",
+        "label": "Fraud Investigator (Full)",
+        "neo4jRole": "fraud_investigator",
+        "summary": "Full synthetic ring PII and passport anomaly metadata visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fraud_investigator;"
+      },
+      {
+        "id": "credit_underwriter",
+        "label": "Credit Underwriter (PII Masked)",
+        "neo4jRole": "credit_underwriter",
+        "summary": "Raw SSNs masked while preserving graph ring connectivity.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO credit_underwriter;\nDENY READ {ssn} ON GRAPH finserv_tx NODES Customer TO credit_underwriter;\nDENY READ {ocrAnomaly} ON GRAPH finserv_tx NODES Passport TO credit_underwriter;"
+      }
+    ]
+  },
+  "rootId": "syn_c1",
+  "nodes": [
+    {
+      "id": "syn_c1",
+      "label": "Customer",
+      "title": "Jason Holloway (Synth #1)",
+      "role": "root",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "creditLimitUsd": 28000,
+        "ssn": "XXX-XX-9011",
+        "openedDate": "2025-10-03",
+        "bustOutRisk": "Critical"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "syn_c2",
+      "label": "Customer",
+      "title": "Derek Vance (Synth #2)",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "creditLimitUsd": 34000,
+        "ssn": "XXX-XX-9012",
+        "openedDate": "2025-10-14",
+        "bustOutRisk": "Critical"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "syn_c3",
+      "label": "Customer",
+      "title": "Kevin Brooks (Synth #3)",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "creditLimitUsd": 22500,
+        "ssn": "XXX-XX-9013",
+        "openedDate": "2025-11-02",
+        "bustOutRisk": "Critical"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "syn_c4",
+      "label": "Customer",
+      "title": "Nadia Alvarez (Synth #4)",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "creditLimitUsd": 31000,
+        "ssn": "XXX-XX-9014",
+        "openedDate": "2025-11-19",
+        "bustOutRisk": "High"
+      },
+      "hop": 2,
+      "x": 352.1,
+      "y": 447.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "syn_c5",
+      "label": "Customer",
+      "title": "Rachel Kim (Legitimate)",
+      "role": "entity",
+      "risk": 0.11,
+      "community": 1,
+      "centrality": 0.28,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "creditLimitUsd": 15000,
+        "ssn": "XXX-XX-4410",
+        "openedDate": "2021-04-12",
+        "bustOutRisk": "Low"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "Party"
+      ]
+    },
+    {
+      "id": "syn_em1",
+      "label": "Email",
+      "title": "j.holloway.fin@fastmail.fm",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.86,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "domain": "fastmail.fm",
+        "ageDays": 98
+      },
+      "hop": 1,
+      "x": 743.2,
+      "y": 387.3,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_em2",
+      "label": "Email",
+      "title": "rachel.kim@university.edu",
+      "role": "entity",
+      "risk": 0.09,
+      "community": 1,
+      "centrality": 0.22,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "domain": "university.edu",
+        "ageDays": 1820
+      },
+      "hop": 4,
+      "x": 512.5,
+      "y": 590.4,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_ph1",
+      "label": "Phone",
+      "title": "+1-702-555-0194 (VoIP)",
+      "role": "alert",
+      "risk": 0.97,
+      "community": 0,
+      "centrality": 0.96,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "carrier": "Bandwidth VoIP",
+        "sharedCount": 4
+      },
+      "hop": 1,
+      "x": 468.7,
+      "y": 458.1,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_ph2",
+      "label": "Phone",
+      "title": "+1-305-555-0148 (VoIP)",
+      "role": "alert",
+      "risk": 0.88,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "carrier": "Twilio VoIP",
+        "sharedCount": 2
+      },
+      "hop": 1,
+      "x": 376.8,
+      "y": 292.7,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_ph3",
+      "label": "Phone",
+      "title": "+1-415-555-0122 (AT&T)",
+      "role": "entity",
+      "risk": 0.1,
+      "community": 1,
+      "centrality": 0.24,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "carrier": "AT&T Wireless",
+        "sharedCount": 1
+      },
+      "hop": 4,
+      "x": 76.1,
+      "y": 309.4,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_pp1",
+      "label": "Passport",
+      "title": "US-992104811 (Altered DOB)",
+      "role": "alert",
+      "risk": 0.94,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "issuingCountry": "US",
+        "ocrAnomaly": "Font mismatch"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    },
+    {
+      "id": "syn_pp2",
+      "label": "Passport",
+      "title": "US-441028371 (Verified)",
+      "role": "entity",
+      "risk": 0.08,
+      "community": 1,
+      "centrality": 0.21,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "issuingCountry": "US",
+        "ocrAnomaly": "None"
+      },
+      "hop": 4,
+      "x": 607.5,
+      "y": 89.6,
+      "extraLabels": [
+        "IdentityCredential"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "sy1",
+      "source": "syn_c1",
+      "target": "syn_em1",
+      "type": "HAS_EMAIL",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sy2",
+      "source": "syn_c2",
+      "target": "syn_em1",
+      "type": "HAS_EMAIL",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sy3",
+      "source": "syn_c2",
+      "target": "syn_ph1",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sy4",
+      "source": "syn_c3",
+      "target": "syn_ph1",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sy5",
+      "source": "syn_c3",
+      "target": "syn_pp1",
+      "type": "HAS_PASSPORT",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "sy6",
+      "source": "syn_c1",
+      "target": "syn_ph1",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy7",
+      "source": "syn_c4",
+      "target": "syn_ph1",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy8",
+      "source": "syn_c4",
+      "target": "syn_ph2",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy9",
+      "source": "syn_c1",
+      "target": "syn_ph2",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy10",
+      "source": "syn_c1",
+      "target": "syn_c2",
+      "type": "LINKED",
+      "properties": {
+        "reason": "Same VoIP & Email"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy11",
+      "source": "syn_c2",
+      "target": "syn_c3",
+      "type": "LINKED",
+      "properties": {
+        "reason": "Sequential SSN block"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy12",
+      "source": "syn_c5",
+      "target": "syn_em2",
+      "type": "HAS_EMAIL",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy13",
+      "source": "syn_c5",
+      "target": "syn_ph3",
+      "type": "HAS_PHONE",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "sy14",
+      "source": "syn_c5",
+      "target": "syn_pp2",
+      "type": "HAS_PASSPORT",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "syn_c1",
+    "syn_em1",
+    "syn_c2",
+    "syn_ph1",
+    "syn_c3",
+    "syn_pp1"
+  ],
+  "explainabilitySummary": "5-hop shared-PII chain links 4 seemingly clean credit applicants via recycled VoIP phone +1-702-555-0194, shared email, and an altered passport into 1 bust-out ring ($115.5K exposure).",
+  "telemetry": {
+    "dbHits": 109,
+    "rows": 12,
+    "elapsedMs": 2.7,
+    "sqlJoins": 6,
+    "sqlMs": 3120,
+    "sqlDbHits": 890000
+  },
+  "personas": {
+    "fraud_investigator": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full synthetic ring PII and passport anomaly metadata visible."
+    },
+    "credit_underwriter": {
+      "redactedProperties": {
+        "Customer": [
+          "ssn"
+        ],
+        "Passport": [
+          "ocrAnomaly"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Raw SSNs masked while preserving graph ring connectivity."
+    }
+  },
+  "whatIf": {
+    "title": "Block Credit Line Increases for WCC Ring #0",
+    "description": "Freeze pending bust-out credit draws across all identities sharing VoIP hub +1-702-555-0194.",
+    "affectedNodeIds": [
+      "syn_c1",
+      "syn_c2",
+      "syn_c3",
+      "syn_c4"
+    ],
+    "metricDelta": "$115,500 pre-bust-out credit exposure blocked in 2.7ms"
+  },
+  "gds": {
+    "algorithm": "Weakly Connected Components (AGA .stream())",
+    "highlightMetric": "risk",
+    "topFindings": [
+      "WCC collapses 4 synthetic profiles into 1 ring bridged by +1-702-555-0194",
+      "Verified customer Rachel Kim remains completely isolated in Component #1"
+    ]
+  }
+}

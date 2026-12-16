@@ -1,0 +1,506 @@
+{
+  "useCase": {
+    "id": "deviation-root-cause",
+    "number": 25,
+    "title": "Deviation Root Cause & CAPA",
+    "industry": "life-sciences",
+    "subDomain": "Quality",
+    "database": "lifesci_cq",
+    "isFlagship": true,
+    "writeMode": "read_only",
+    "pillars": [
+      "V",
+      "E",
+      "M"
+    ],
+    "gdsAlgorithms": [],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "unified-quality-graph",
+      "recall-traceability"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/life-sciences/quality/deviation-root-cause/",
+    "labels": [
+      "Batch",
+      "CAPA",
+      "Deviation",
+      "Equipment",
+      "RootCause"
+    ],
+    "relationships": [
+      "AFFECTS",
+      "CAUSED_BY",
+      "ON",
+      "RESOLVED_BY"
+    ],
+    "narrative": {
+      "tagline": "Prove whether a CAPA actually stopped recurring plant deviations.",
+      "hook": "Three deviations across two plants look unrelated in LIMS tickets\u2014yet all trace to the same sterilizer valve model and a failed CAPA.",
+      "discoveryPrompt": "Trace Systemic CAPA Pattern",
+      "ahaMoment": "Shared equipment and root-cause traversal reveals systemic recurrence patterns hidden across isolated quality tickets.",
+      "businessTakeaway": "Cuts FDA deviation investigation cycles and prevents repeat GMP audit findings.",
+      "kpiValue": "3 plants",
+      "kpiLabel": "1 Shared Root Cause"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Trace a failure to its full context\n// Full context of an end-of-line failure\nWITH 'DEV-02' AS deviationId\nMATCH (d:Deviation {id: deviationId})\nOPTIONAL MATCH (d)-[:AFFECTS]->(b:Batch)\nOPTIONAL MATCH (d)-[:ON]->(e:Equipment)\nOPTIONAL MATCH (d)-[:CAUSED_BY]->(rc:RootCause)\nOPTIONAL MATCH (d)-[:RESOLVED_BY]->(c:CAPA)\nRETURN \n    d.description AS Deviation, \n    b.id AS Batch, \n    e.name AS Equipment,\n    rc.description AS `Root Cause``, \n    c.description AS CAPA, \n    c.effective AS `CAPA Effective``;\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 3100,
+      "sqlQuery": "SELECT d1.id, d2.id, rc.name FROM deviations d1 JOIN deviations d2 ON d1.equip_id = d2.equip_id\nJOIN root_causes rc ON d1.rc_id = rc.id JOIN capas c ON c.rc_id = rc.id;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "global_qa_vp",
+        "label": "Global QA VP (Full)",
+        "neo4jRole": "global_qa_vp",
+        "summary": "Full cross-plant QA leads and CAPA savings visible.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO global_qa_vp;"
+      },
+      {
+        "id": "fda_inspector",
+        "label": "FDA Inspector (Cost Redacted)",
+        "neo4jRole": "fda_inspector",
+        "summary": "Internal cost metrics and individual QA names redacted via RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO fda_inspector;\nDENY READ {qaLead} ON GRAPH lifesci_cq NODES Deviation TO fda_inspector;\nDENY READ {costSavingsUsdK} ON GRAPH lifesci_cq NODES CAPA TO fda_inspector;"
+      }
+    ]
+  },
+  "rootId": "dv_1",
+  "nodes": [
+    {
+      "id": "dv_1",
+      "label": "Deviation",
+      "title": "DEV-2026-0412 (Particulate)",
+      "role": "root",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.94,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "severity": "Critical",
+        "plant": "Cork",
+        "qaLead": "E. Gallagher"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_2",
+      "label": "Deviation",
+      "title": "DEV-2026-0419 (Seal Torque)",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 0,
+      "centrality": 0.89,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "severity": "Major",
+        "plant": "Basel",
+        "qaLead": "M. Keller"
+      },
+      "hop": 2,
+      "x": 792.0,
+      "y": 219.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_3",
+      "label": "Deviation",
+      "title": "DEV-2026-0428 (Fill Weight)",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 0,
+      "centrality": 0.87,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "severity": "Critical",
+        "plant": "Singapore",
+        "qaLead": "W. Tan"
+      },
+      "hop": 2,
+      "x": 746.4,
+      "y": 460.1,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_4",
+      "label": "Deviation",
+      "title": "DEV-2026-0301 (Label Print)",
+      "role": "entity",
+      "risk": 0.22,
+      "community": 1,
+      "centrality": 0.31,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "severity": "Minor",
+        "plant": "Cork",
+        "qaLead": "S. Byrne"
+      },
+      "hop": 4,
+      "x": 1043.9,
+      "y": 370.6,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_b1",
+      "label": "Batch",
+      "title": "Batch #B-99410 (mAb Vial)",
+      "role": "alert",
+      "risk": 0.92,
+      "community": 0,
+      "centrality": 0.85,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "units": 48000,
+        "status": "Quarantined"
+      },
+      "hop": 1,
+      "x": 651.3,
+      "y": 221.9,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_b2",
+      "label": "Batch",
+      "title": "Batch #B-99422 (mAb Vial)",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.82,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "units": 52000,
+        "status": "Quarantined"
+      },
+      "hop": 3,
+      "x": 940.0,
+      "y": 269.5,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_b3",
+      "label": "Batch",
+      "title": "Batch #B-99435 (mAb Vial)",
+      "role": "alert",
+      "risk": 0.87,
+      "community": 0,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "units": 41000,
+        "status": "On Hold"
+      },
+      "hop": 3,
+      "x": 219.4,
+      "y": 403.2,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_eq1",
+      "label": "Equipment",
+      "title": "Aseptic Filler Line-4 (Bosch)",
+      "role": "alert",
+      "risk": 0.95,
+      "community": 0,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "model": "FXS-5100",
+        "calibrationDue": "Overdue 9d"
+      },
+      "hop": 1,
+      "x": 677.8,
+      "y": 433.8,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_eq2",
+      "label": "Equipment",
+      "title": "Aseptic Filler Line-2 (Basel)",
+      "role": "alert",
+      "risk": 0.9,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "model": "FXS-5100",
+        "calibrationDue": "Overdue 6d"
+      },
+      "hop": 2,
+      "x": 328.0,
+      "y": 460.1,
+      "extraLabels": [
+        "RegulatedMaterial"
+      ]
+    },
+    {
+      "id": "dv_rc1",
+      "label": "RootCause",
+      "title": "FXS-5100 Firmware v4.2 Valve Drift",
+      "role": "alert",
+      "risk": 0.99,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "category": "Equipment Software",
+        "plantsAffected": 3
+      },
+      "hop": 1,
+      "x": 337.3,
+      "y": 353.4,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_rc2",
+      "label": "RootCause",
+      "title": "Thermal Ribbon Misalignment",
+      "role": "entity",
+      "risk": 0.19,
+      "community": 1,
+      "centrality": 0.27,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "category": "Packaging",
+        "plantsAffected": 1
+      },
+      "hop": 4,
+      "x": 126.4,
+      "y": 312.5,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    },
+    {
+      "id": "dv_capa1",
+      "label": "CAPA",
+      "title": "CAPA-2026-088 (Global Firmware Rollback)",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 0,
+      "centrality": 0.93,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "owner": "Global GMP Eng",
+        "dueDate": "2026-03-01",
+        "costSavingsUsdK": 1420
+      },
+      "hop": 2,
+      "x": 373.6,
+      "y": 219.9,
+      "extraLabels": [
+        "ClinicalOrQualityEvent"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "dv1",
+      "source": "dv_1",
+      "target": "dv_b1",
+      "type": "AFFECTS",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "dv2",
+      "source": "dv_1",
+      "target": "dv_eq1",
+      "type": "ON",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "dv3",
+      "source": "dv_1",
+      "target": "dv_rc1",
+      "type": "CAUSED_BY",
+      "properties": {
+        "confidence": 0.97
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "dv4",
+      "source": "dv_rc1",
+      "target": "dv_capa1",
+      "type": "RESOLVED_BY",
+      "properties": {},
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "dv5",
+      "source": "dv_2",
+      "target": "dv_b2",
+      "type": "AFFECTS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "dv6",
+      "source": "dv_2",
+      "target": "dv_eq2",
+      "type": "ON",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "dv7",
+      "source": "dv_2",
+      "target": "dv_rc1",
+      "type": "CAUSED_BY",
+      "properties": {
+        "confidence": 0.95
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "dv8",
+      "source": "dv_3",
+      "target": "dv_b3",
+      "type": "AFFECTS",
+      "properties": {},
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "dv9",
+      "source": "dv_3",
+      "target": "dv_rc1",
+      "type": "CAUSED_BY",
+      "properties": {
+        "confidence": 0.94
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "dv10",
+      "source": "dv_4",
+      "target": "dv_rc2",
+      "type": "CAUSED_BY",
+      "properties": {
+        "confidence": 0.99
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "dv11",
+      "source": "dv_eq1",
+      "target": "dv_rc1",
+      "type": "CAUSED_BY",
+      "properties": {
+        "firmware": "v4.2"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "dv12",
+      "source": "dv_eq2",
+      "target": "dv_rc1",
+      "type": "CAUSED_BY",
+      "properties": {
+        "firmware": "v4.2"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "dv_1",
+    "dv_eq1",
+    "dv_rc1",
+    "dv_capa1"
+  ],
+  "explainabilitySummary": "Cross-site deviation graph links 3 seemingly unrelated sterile-fill deviations across Cork, Basel, and Singapore to 1 shared Bosch FXS-5100 v4.2 valve-drift root cause, unified under CAPA-2026-088.",
+  "telemetry": {
+    "dbHits": 103,
+    "rows": 12,
+    "elapsedMs": 2.6,
+    "sqlJoins": 5,
+    "sqlMs": 2240,
+    "sqlDbHits": 620000
+  },
+  "personas": {
+    "global_qa_vp": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full cross-plant QA leads and CAPA savings visible."
+    },
+    "fda_inspector": {
+      "redactedProperties": {
+        "Deviation": [
+          "qaLead"
+        ],
+        "CAPA": [
+          "costSavingsUsdK"
+        ]
+      },
+      "prunedNodeIds": [],
+      "summary": "Internal cost metrics and individual QA names redacted via RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Deploy CAPA-2026-088 Firmware Rollback Across All 3 Plants",
+    "description": "Simulate closing all 3 cross-site deviations and releasing 141,000 quarantined vials (0 DB writes).",
+    "affectedNodeIds": [
+      "dv_rc1",
+      "dv_1",
+      "dv_2",
+      "dv_3",
+      "dv_b1",
+      "dv_b2",
+      "dv_b3"
+    ],
+    "metricDelta": "3 global plants remediated via 1 unified CAPA ($1.42M saved)"
+  },
+  "gds": {
+    "algorithm": "Weakly Connected Components + Degree Centrality (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "FXS-5100 Firmware v4.2 Valve Drift is the #1 shared root-cause hub across 3 continents",
+      "Cork packaging deviation DEV-2026-0301 is cleanly isolated (separate root cause)"
+    ]
+  }
+}

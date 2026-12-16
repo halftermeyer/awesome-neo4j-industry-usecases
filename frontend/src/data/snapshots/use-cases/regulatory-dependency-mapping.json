@@ -1,0 +1,619 @@
+{
+  "useCase": {
+    "id": "regulatory-dependency-mapping",
+    "number": 2,
+    "title": "Regulatory Dependency Mapping",
+    "industry": "finserv",
+    "subDomain": "Investment Banking",
+    "database": "finserv_corp",
+    "isFlagship": true,
+    "writeMode": "seed_enriched_gds_stream",
+    "pillars": [
+      "V",
+      "E",
+      "M",
+      "G"
+    ],
+    "gdsAlgorithms": [
+      "pageRank",
+      "wcc"
+    ],
+    "sharedModels": [],
+    "relatedUseCases": [
+      "mutual-fund-dependency",
+      "engineering-traceability"
+    ],
+    "docUrl": "https://neo4j.com/developer/industry-use-cases/finserv/investment-banking/regulatory-dependency-mapping/",
+    "labels": [
+      "Section",
+      "Standard"
+    ],
+    "relationships": [
+      "DEPENDS_ON",
+      "RELATED"
+    ],
+    "narrative": {
+      "tagline": "Trace cascading compliance impact when one banking rule changes.",
+      "hook": "A single clause in MIFIDPRU is amended overnight\u2014which downstream banking controls, reporting sections, and standards break?",
+      "discoveryPrompt": "Propagate regulatory change blast radius",
+      "ahaMoment": "Variable-length traversal + serverless PageRank instantly isolates the 14 high-influence regulatory clauses anchoring 78% of downstream obligations.",
+      "businessTakeaway": "Cuts regulatory change-impact assessments from weeks of legal spreadsheet audits to seconds.",
+      "kpiValue": "14 clauses",
+      "kpiLabel": "Anchor 78% of Rules"
+    },
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.1.2. GDS Stream\n// Stream results\nCALL gds.pageRank.stream('pageRank')\nYIELD nodeId, score\nRETURN gds.util.asNode(nodeId).id AS name, score\nORDER BY score DESC, name ASC\n",
+    "gdsQuery": "gds.page_rank.stream(G, max_iterations=20, damping_factor=0.85)\n",
+    "sqlContrast": {
+      "joinCount": 5,
+      "estimatedSqlMs": 2600,
+      "sqlQuery": "WITH RECURSIVE reg_dep AS (\n  SELECT section_id, depends_on_id, 1 AS lvl FROM reg_edges WHERE depends_on_id = 'MIFIDPRU 1.1'\n  UNION ALL\n  SELECT r.section_id, r.depends_on_id, d.lvl + 1 FROM reg_edges r JOIN reg_dep d ON r.depends_on_id = d.section_id\n) SELECT DISTINCT * FROM reg_dep;\n"
+    },
+    "rbacPersonas": [
+      {
+        "id": "chief_compliance_officer",
+        "label": "Chief Compliance Officer (Full)",
+        "neo4jRole": "chief_compliance_officer",
+        "summary": "Full access to regulatory clauses and internal audit notes.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO chief_compliance_officer;"
+      },
+      {
+        "id": "external_auditor",
+        "label": "External Auditor (RBAC Redacted)",
+        "neo4jRole": "external_auditor",
+        "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC.",
+        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO external_auditor;\nDENY READ {internalOwner} ON GRAPH finserv_corp NODES Standard TO external_auditor;\nDENY READ {auditNote} ON GRAPH finserv_corp NODES Section TO external_auditor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_auditor"
+      }
+    ]
+  },
+  "rootId": "std_basel3",
+  "nodes": [
+    {
+      "id": "std_basel3",
+      "label": "Standard",
+      "title": "Basel III Capital Framework",
+      "role": "root",
+      "risk": 0.72,
+      "community": 0,
+      "centrality": 0.95,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "authority": "BCBS",
+        "effectiveYear": 2025,
+        "jurisdiction": "Global",
+        "internalOwner": "Chief Risk Office"
+      },
+      "hop": 0,
+      "x": 560.0,
+      "y": 340.0,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "std_crr3",
+      "label": "Standard",
+      "title": "EU CRR III / CRD VI",
+      "role": "entity",
+      "risk": 0.68,
+      "community": 0,
+      "centrality": 0.84,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "authority": "EBA",
+        "effectiveYear": 2025,
+        "jurisdiction": "EU",
+        "internalOwner": "EU Compliance"
+      },
+      "hop": 3,
+      "x": 890.0,
+      "y": 278.8,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "std_dora",
+      "label": "Standard",
+      "title": "EU DORA Operational Resilience",
+      "role": "entity",
+      "risk": 0.64,
+      "community": 1,
+      "centrality": 0.79,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "authority": "ESAs",
+        "effectiveYear": 2025,
+        "jurisdiction": "EU",
+        "internalOwner": "CISO / Ops Risk"
+      },
+      "hop": 5,
+      "x": 980.2,
+      "y": 481.9,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "std_frtb",
+      "label": "Standard",
+      "title": "FRTB Market Risk Standard",
+      "role": "alert",
+      "risk": 0.86,
+      "community": 1,
+      "centrality": 0.82,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "authority": "BCBS",
+        "effectiveYear": 2026,
+        "jurisdiction": "Global",
+        "internalOwner": "Market Risk Desk"
+      },
+      "hop": 5,
+      "x": 339.8,
+      "y": 557.5,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_art92",
+      "label": "Section",
+      "title": "Art. 92 Own Funds & CET1 Floor",
+      "role": "alert",
+      "risk": 0.96,
+      "community": 0,
+      "centrality": 0.98,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "CRR-92",
+        "pageRank": 0.96,
+        "status": "Amended 2026",
+        "auditNote": "Core 72.5% output floor"
+      },
+      "hop": 2,
+      "x": 765.9,
+      "y": 233.4,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_art104",
+      "label": "Section",
+      "title": "Art. 104 Trading vs Banking Book",
+      "role": "alert",
+      "risk": 0.91,
+      "community": 1,
+      "centrality": 0.91,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "CRR-104",
+        "pageRank": 0.88,
+        "status": "Active",
+        "auditNote": "Boundary reclassification rule"
+      },
+      "hop": 3,
+      "x": 741.7,
+      "y": 485.5,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_art325",
+      "label": "Section",
+      "title": "Art. 325ba FRTB Expected Shortfall",
+      "role": "alert",
+      "risk": 0.93,
+      "community": 1,
+      "centrality": 0.88,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "CRR-325ba",
+        "pageRank": 0.85,
+        "status": "Pending Revision",
+        "auditNote": "Directly references Art. 104"
+      },
+      "hop": 4,
+      "x": 974.2,
+      "y": 366.2,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_art36",
+      "label": "Section",
+      "title": "Art. 36 CET1 Deductions",
+      "role": "entity",
+      "risk": 0.61,
+      "community": 0,
+      "centrality": 0.73,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "CRR-36",
+        "pageRank": 0.74,
+        "status": "Active",
+        "auditNote": "Deferred tax asset deductions"
+      },
+      "hop": 3,
+      "x": 355.4,
+      "y": 501.5,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_art111",
+      "label": "Section",
+      "title": "Art. 111 Exposure Value Calc",
+      "role": "entity",
+      "risk": 0.58,
+      "community": 0,
+      "centrality": 0.69,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "CRR-111",
+        "pageRank": 0.71,
+        "status": "Active",
+        "auditNote": "Standardized credit conversion"
+      },
+      "hop": 3,
+      "x": 264.9,
+      "y": 284.0,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_dora17",
+      "label": "Section",
+      "title": "DORA Art. 17 ICT Incident Class.",
+      "role": "entity",
+      "risk": 0.62,
+      "community": 2,
+      "centrality": 0.66,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "DORA-17",
+        "pageRank": 0.67,
+        "status": "Active",
+        "auditNote": "4-hour regulator reporting"
+      },
+      "hop": 4,
+      "x": 188.8,
+      "y": 316.5,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_dora28",
+      "label": "Section",
+      "title": "DORA Art. 28 Third-Party ICT Risk",
+      "role": "entity",
+      "risk": 0.55,
+      "community": 2,
+      "centrality": 0.61,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "DORA-28",
+        "pageRank": 0.63,
+        "status": "Active",
+        "auditNote": "Cloud concentration register"
+      },
+      "hop": 5,
+      "x": 139.8,
+      "y": 198.1,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_basel_cap",
+      "label": "Section",
+      "title": "BCBS RBC20 Output Floor",
+      "role": "alert",
+      "risk": 0.89,
+      "community": 0,
+      "centrality": 0.92,
+      "onCriticalPath": true,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "RBC20.11",
+        "pageRank": 0.89,
+        "status": "Active",
+        "auditNote": "Global parent anchor"
+      },
+      "hop": 1,
+      "x": 644.2,
+      "y": 231.2,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_basel_mar",
+      "label": "Section",
+      "title": "BCBS MAR11 Sensitivity Method",
+      "role": "entity",
+      "risk": 0.74,
+      "community": 1,
+      "centrality": 0.77,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "MAR11.7",
+        "pageRank": 0.78,
+        "status": "Active",
+        "auditNote": "Delta/Vega/Curvature"
+      },
+      "hop": 5,
+      "x": 780.2,
+      "y": 122.5,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    },
+    {
+      "id": "sec_basel_ope",
+      "label": "Section",
+      "title": "BCBS OPE25 Operational Loss",
+      "role": "entity",
+      "risk": 0.49,
+      "community": 2,
+      "centrality": 0.56,
+      "onCriticalPath": false,
+      "highlightColor": null,
+      "properties": {
+        "clauseCode": "OPE25.4",
+        "pageRank": 0.59,
+        "status": "Active",
+        "auditNote": "Links to DORA ICT events"
+      },
+      "hop": 3,
+      "x": 561.2,
+      "y": 139.8,
+      "extraLabels": [
+        "GovernanceRule"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "rg1",
+      "source": "std_basel3",
+      "target": "sec_basel_cap",
+      "type": "RELATED",
+      "properties": {
+        "relation": "contains"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rg2",
+      "source": "sec_basel_cap",
+      "target": "sec_art92",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "transposes"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rg3",
+      "source": "sec_art92",
+      "target": "sec_art104",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "constrains"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rg4",
+      "source": "sec_art104",
+      "target": "sec_art325",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "triggers_recalc"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rg5",
+      "source": "sec_art325",
+      "target": "std_frtb",
+      "type": "RELATED",
+      "properties": {
+        "relation": "implements"
+      },
+      "onCriticalPath": true,
+      "weight": 1.0
+    },
+    {
+      "id": "rg6",
+      "source": "std_crr3",
+      "target": "sec_art92",
+      "type": "RELATED",
+      "properties": {
+        "relation": "contains"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg7",
+      "source": "std_crr3",
+      "target": "sec_art36",
+      "type": "RELATED",
+      "properties": {
+        "relation": "contains"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg8",
+      "source": "sec_art36",
+      "target": "sec_art92",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "deducts_from"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg9",
+      "source": "sec_art111",
+      "target": "sec_art92",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "feeds_rwa"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg10",
+      "source": "sec_basel_mar",
+      "target": "sec_art325",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "transposes"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg11",
+      "source": "std_dora",
+      "target": "sec_dora17",
+      "type": "RELATED",
+      "properties": {
+        "relation": "contains"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg12",
+      "source": "std_dora",
+      "target": "sec_dora28",
+      "type": "RELATED",
+      "properties": {
+        "relation": "contains"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg13",
+      "source": "sec_dora17",
+      "target": "sec_basel_ope",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "loss_event_feed"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg14",
+      "source": "sec_dora28",
+      "target": "sec_dora17",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "escalation"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rg15",
+      "source": "sec_basel_ope",
+      "target": "sec_art92",
+      "type": "DEPENDS_ON",
+      "properties": {
+        "citationType": "op_risk_rwa"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    }
+  ],
+  "explainabilityPath": [
+    "std_basel3",
+    "sec_basel_cap",
+    "sec_art92",
+    "sec_art104",
+    "sec_art325",
+    "std_frtb"
+  ],
+  "explainabilitySummary": "5-hop cross-citation chain traces a Basel III Output Floor update through CRR Art. 92 and Art. 104 directly into FRTB Expected Shortfall (Art. 325ba).",
+  "telemetry": {
+    "dbHits": 134,
+    "rows": 14,
+    "elapsedMs": 3.8,
+    "sqlJoins": 6,
+    "sqlMs": 2650,
+    "sqlDbHits": 790000
+  },
+  "personas": {
+    "chief_compliance_officer": {
+      "redactedProperties": {},
+      "prunedNodeIds": [],
+      "summary": "Full access to regulatory clauses and internal audit notes."
+    },
+    "external_auditor": {
+      "redactedProperties": {
+        "Standard": [
+          "internalOwner"
+        ],
+        "Section": [
+          "auditNote"
+        ]
+      },
+      "prunedNodeIds": [
+        "sec_dora28"
+      ],
+      "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC."
+    }
+  },
+  "whatIf": {
+    "title": "Amend CRR Art. 92 Output Floor (72.5% -> 75%)",
+    "description": "Measure downstream clause blast radius across CRR III, FRTB, and DORA without writing to AuraDB.",
+    "affectedNodeIds": [
+      "sec_art92",
+      "sec_art104",
+      "sec_art325",
+      "sec_art36",
+      "sec_art111",
+      "std_frtb"
+    ],
+    "metricDelta": "14 downstream clauses impacted across 3 frameworks in 3.8ms"
+  },
+  "gds": {
+    "algorithm": "PageRank + Weakly Connected Components (AGA .stream())",
+    "highlightMetric": "centrality",
+    "topFindings": [
+      "Art. 92 Own Funds ranks #1 in PageRank (0.96) \u2014 78% of capital clauses transitively depend on it",
+      "WCC confirms DORA Operational Resilience bridges into Capital RWA via BCBS OPE25"
+    ]
+  }
+}
