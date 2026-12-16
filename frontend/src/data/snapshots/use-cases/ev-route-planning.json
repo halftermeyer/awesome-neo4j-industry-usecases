@@ -39,7 +39,27 @@
       "kpiValue": "2 stops",
       "kpiLabel": "Optimal Fast-Charge Path"
     },
-    "cypherQuery": "MATCH p = SHORTEST 1 (start:City {name: 'Le Havre'})\n          ((a:City)-[r:ROAD WHERE r.distance <= 320]->(b:City))+\n          (end:City {name: 'Nice'})\nRETURN p\n",
+    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.2. Full Stateful Route Planning\nCYPHER 25 runtime=parallel\nMATCH (c:Car {id: $car_id})\nMATCH REPEATABLE ELEMENTS p = (a:Geo {name: $source_geo_name})\n  (() -[rels:ROAD|CHARGE]- (x:Geo\n     WHERE point.distance(x.geo, b.geo) < $detour_ratio * point.distance(a.geo, b.geo)\n    AND point.distance(x.geo, a.geo) < $detour_ratio * point.distance(a.geo, b.geo)\n  )){1,12}\n  (b:Geo {name: $target_geo_name})\nWHERE allReduce(\n  current = {soc: c.current_soc_percent, time_in_min: 0.0},\n  r IN rels |\n    CASE\n      WHEN r:ROAD\n        THEN {soc: current.soc - (r.distance_km*c.efficiency_kwh_per_km*100) / c.battery_capacity_kwh,\n            time_in_min: current.time_in_min\n                        + 60.0 *(r.distance_km / r.hourly_expected_speed_kph[\n                ($departure_datetime+duration({minutes:current.time_in_min})).hour\n                                  ]) }\n      WHEN r:CHARGE\n        THEN {soc: current.soc + (r.power_kw*(r.time_in_minutes/60.0)*100) / c.battery_capacity_kwh,\n            time_in_min: current.time_in_min + r.time_in_minutes }\n    END,\n  $min_soc <= current.soc <= $max_soc\n    AND current.time_in_min <= $max_mins\n  )\nRETURN c, p\nNEXT\nRETURN c, p, reduce(current = {soc: c.current_soc_percent, time_in_min: 0.0, energy_kwh: 0.0},\n  r IN relationships(p) | CASE\n    WHEN r:ROAD\n      THEN {soc: current.soc - (r.distance_km*c.efficiency_kwh_per_km*100) / c.battery_capacity_kwh,\n          time_in_min: current.time_in_min\n                        + 60.0 *(r.distance_km / r.hourly_expected_speed_kph[\n                ($departure_datetime+duration({minutes:current.time_in_min})).hour\n                                  ]),\n          energy_kwh: current.energy_kwh + (r.distance_km * c.efficiency_kwh_per_km)}\n    WHEN r:CHARGE\n      THEN {soc: current.soc + (r.power_kw*(r.time_in_minutes/60.0)*100) / c.battery_capacity_kwh,\n          time_in_min: current.time_in_min + r.time_in_minutes,\n          energy_kwh: current.energy_kwh}\n  END) AS final_values\nORDER BY final_values.time_in_min ASC,\n         final_values.energy_kwh ASC,\n         size(relationships(p)) ASC\nLIMIT 1\n",
+    "officialQueries": [
+      {
+        "id": "spatial_pruning",
+        "label": "5.1 Spatial Pre-Pruning",
+        "writeMode": "read_only",
+        "cypher": "MATCH REPEATABLE ELEMENTS p = (a:Geo {name: $source_geo_name})\n  (() -[rels:ROAD|CHARGE]- (x:Geo\n     WHERE point.distance(x.geo, b.geo) < $detour_ratio * point.distance(a.geo, b.geo)\n    AND point.distance(x.geo, a.geo) < $detour_ratio * point.distance(a.geo, b.geo)\n  )){1,12}\n  (b:Geo {name: $target_geo_name})\n"
+      },
+      {
+        "id": "graph_refactor",
+        "label": "5.4 Graph Refactor (Write Preview)",
+        "writeMode": "write_preview",
+        "cypher": "MATCH (a)-[r:ROAD]->(b)\nMERGE (b)-[rev_r:ROAD]->(a)\nSET rev_r += r{.*}\n"
+      },
+      {
+        "id": "optimized_route",
+        "label": "5.4 Optimized Route Planning",
+        "writeMode": "read_only",
+        "cypher": "CYPHER 25 runtime=parallel\nMATCH (c:Car {id: $car_id})\nMATCH (a:Geo {name: $source_geo_name})\nMATCH (b:Geo {name: $target_geo_name})\nWITH c, a, b, a AS source, b AS target\nMATCH REPEATABLE ELEMENTS p = (source)\n  (() -[rels:ROAD|CHARGE]-> (x:Geo\n     WHERE point.distance(x.geo, b.geo) < $detour_ratio * point.distance(a.geo, b.geo)\n     AND point.distance(x.geo, a.geo) < $detour_ratio * point.distance(a.geo, b.geo)\n  )){1,1000000}\n  (target)\nWHERE allReduce(\n  state = {soc: c.current_soc_percent, time_in_min: 0.0,\n           previous_dists: [3000000000, 2000000000, 1000000000, point.distance(a.geo, b.geo)],\n           roads_taken: []},\n  r IN rels|\n    CASE\n      WHEN r:ROAD THEN {\n        soc: state.soc - (r.distance_km*c.efficiency_kwh_per_km*100) / c.battery_capacity_kwh,\n        time_in_min: state.time_in_min + 60.0 *(r.distance_km / r.hourly_expected_speed_kph[\n          ($departure_datetime+duration({minutes:state.time_in_min})).hour]),\n        previous_dists: state.previous_dists[1..]+[point.distance(endNode(r).geo, b.geo)],\n        roads_taken: state.roads_taken + [elementId(r)] }\n      WHEN r:CHARGE THEN {\n        soc: state.soc + (r.power_kw*(r.time_in_minutes/60.0)*100) / c.battery_capacity_kwh,\n        time_in_min: state.time_in_min + r.time_in_minutes,\n        previous_dists: state.previous_dists,\n        roads_taken: state.roads_taken }\n    END,\n  $min_soc <= state.soc <= $max_soc\n    AND state.time_in_min <= $max_mins\n    AND state.previous_dists[0] >= state.previous_dists[-1]\n    AND NOT state.roads_taken[-1] IN state.roads_taken[..-1]\n  )\nRETURN c, p\nNEXT\nRETURN c, p, reduce(state = {soc: c.current_soc_percent, time_in_min: 0.0, energy_kwh: 0.0},\n  r IN relationships(p) | CASE\n    WHEN r:ROAD THEN {\n      soc: state.soc - (r.distance_km*c.efficiency_kwh_per_km*100) / c.battery_capacity_kwh,\n      time_in_min: state.time_in_min + 60.0 *(r.distance_km / r.hourly_expected_speed_kph[\n        ($departure_datetime+duration({minutes:state.time_in_min})).hour]),\n      energy_kwh: state.energy_kwh + (r.distance_km * c.efficiency_kwh_per_km) }\n    WHEN r:CHARGE THEN {\n      soc: state.soc + (r.power_kw*(r.time_in_minutes/60.0)*100) / c.battery_capacity_kwh,\n      time_in_min: state.time_in_min + r.time_in_minutes,\n      energy_kwh: state.energy_kwh }\n  END) AS final_values\nORDER BY final_values.time_in_min ASC, final_values.energy_kwh ASC,\n         size(relationships(p)) ASC\nLIMIT 1\n"
+      }
+    ],
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 11800,
@@ -75,8 +95,10 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "socPct": 88,
-        "rangeKm": 410,
+        "id": "Car1",
+        "battery_capacity_kwh": 93,
+        "efficiency_kwh_per_km": 0.19,
+        "current_soc_percent": 75,
         "vin": "WP0ZZZ99ZTS00142"
       },
       "hop": 0,
@@ -97,9 +119,10 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
+        "name": "Munich",
         "lat": 48.135,
         "lon": 11.582,
-        "elevationM": 519
+        "geo": "point({latitude:48.135,longitude:11.582})"
       },
       "hop": 1,
       "x": 639.4,
@@ -119,9 +142,10 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
+        "name": "Nuremberg",
         "lat": 49.452,
         "lon": 11.077,
-        "elevationM": 309
+        "geo": "point({latitude:49.452,longitude:11.077})"
       },
       "hop": 2,
       "x": 748.5,
@@ -141,9 +165,10 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
+        "name": "Frankfurt",
         "lat": 50.111,
         "lon": 8.682,
-        "elevationM": 112
+        "geo": "point({latitude:50.111,longitude:8.682})"
       },
       "hop": 3,
       "x": 856.6,
@@ -163,9 +188,10 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
+        "name": "Cologne",
         "lat": 50.938,
         "lon": 6.96,
-        "elevationM": 53
+        "geo": "point({latitude:50.938,longitude:6.960})"
       },
       "hop": 4,
       "x": 927.7,
@@ -185,9 +211,10 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
+        "name": "Amsterdam",
         "lat": 52.368,
         "lon": 4.904,
-        "elevationM": 2
+        "geo": "point({latitude:52.368,longitude:4.904})"
       },
       "hop": 5,
       "x": 929.7,
@@ -207,9 +234,12 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "powerKw": 350,
-        "freeStalls": 6,
-        "chargeMin": 16
+        "id": "CS1",
+        "name": "CS1",
+        "power_kw": 350,
+        "lat": 49.19,
+        "lon": 11.19,
+        "geo": "point({latitude:49.19,longitude:11.19})"
       },
       "hop": 2,
       "x": 606.7,
@@ -229,9 +259,12 @@
       "onCriticalPath": true,
       "highlightColor": null,
       "properties": {
-        "powerKw": 300,
-        "freeStalls": 4,
-        "chargeMin": 18
+        "id": "CS2",
+        "name": "CS2",
+        "power_kw": 300,
+        "lat": 50.8,
+        "lon": 7.21,
+        "geo": "point({latitude:50.80,longitude:7.21})"
       },
       "hop": 4,
       "x": 363.9,
@@ -251,9 +284,12 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "powerKw": 50,
-        "freeStalls": 0,
-        "chargeMin": 72
+        "id": "CS3",
+        "name": "CS3",
+        "power_kw": 50,
+        "lat": 49.9,
+        "lon": 10.8,
+        "geo": "point({latitude:49.90,longitude:10.80})"
       },
       "hop": 3,
       "x": 294.2,
@@ -273,8 +309,10 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "avgSpeedKmh": 128,
-        "gradePct": 1.2
+        "name": "A9 Corridor",
+        "lat": 48.8,
+        "lon": 11.3,
+        "geo": "point({latitude:48.80,longitude:11.30})"
       },
       "hop": 2,
       "x": 319.5,
@@ -294,8 +332,10 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "avgSpeedKmh": 122,
-        "gradePct": 0.4
+        "name": "A3 Corridor",
+        "lat": 50.4,
+        "lon": 8.0,
+        "geo": "point({latitude:50.40,longitude:8.00})"
       },
       "hop": 4,
       "x": 411.1,
@@ -315,8 +355,10 @@
       "onCriticalPath": false,
       "highlightColor": null,
       "properties": {
-        "avgSpeedKmh": 105,
-        "gradePct": 0.0
+        "name": "A2 Approach",
+        "lat": 52.0,
+        "lon": 5.5,
+        "geo": "point({latitude:52.00,longitude:5.50})"
       },
       "hop": 6,
       "x": 843.5,
@@ -333,8 +375,34 @@
       "target": "ev_c1",
       "type": "ROAD",
       "properties": {
-        "km": 0,
-        "socAfterPct": 88
+        "distance_km": 0,
+        "speed_limit_kph": 50,
+        "hourly_expected_speed_kph": [
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50
+        ]
       },
       "onCriticalPath": true,
       "weight": 1.0
@@ -345,8 +413,34 @@
       "target": "ev_cs1",
       "type": "ROAD",
       "properties": {
-        "km": 142,
-        "kwhUsed": 31.2
+        "distance_km": 142,
+        "speed_limit_kph": 110,
+        "hourly_expected_speed_kph": [
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110
+        ]
       },
       "onCriticalPath": true,
       "weight": 142
@@ -357,8 +451,9 @@
       "target": "ev_c3",
       "type": "CHARGE",
       "properties": {
-        "chargeMin": 16,
-        "socAfterPct": 85
+        "station_id": "CS1",
+        "power_kw": 350,
+        "time_in_minutes": 16
       },
       "onCriticalPath": true,
       "weight": 16
@@ -369,8 +464,34 @@
       "target": "ev_cs2",
       "type": "ROAD",
       "properties": {
-        "km": 168,
-        "kwhUsed": 36.8
+        "distance_km": 168,
+        "speed_limit_kph": 110,
+        "hourly_expected_speed_kph": [
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110
+        ]
       },
       "onCriticalPath": true,
       "weight": 168
@@ -381,8 +502,9 @@
       "target": "ev_c5",
       "type": "CHARGE",
       "properties": {
-        "chargeMin": 18,
-        "socAfterPct": 82
+        "station_id": "CS2",
+        "power_kw": 300,
+        "time_in_minutes": 18
       },
       "onCriticalPath": true,
       "weight": 18
@@ -393,8 +515,34 @@
       "target": "ev_c2",
       "type": "ROAD",
       "properties": {
-        "km": 170,
-        "kwhUsed": 37.0
+        "distance_km": 170,
+        "speed_limit_kph": 110,
+        "hourly_expected_speed_kph": [
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110
+        ]
       },
       "onCriticalPath": false,
       "weight": 170
@@ -405,8 +553,34 @@
       "target": "ev_cs3",
       "type": "ROAD",
       "properties": {
-        "km": 95,
-        "kwhUsed": 21.0
+        "distance_km": 95,
+        "speed_limit_kph": 60,
+        "hourly_expected_speed_kph": [
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60,
+          60
+        ]
       },
       "onCriticalPath": false,
       "weight": 95
@@ -417,8 +591,9 @@
       "target": "ev_c3",
       "type": "CHARGE",
       "properties": {
-        "chargeMin": 72,
-        "socAfterPct": 80
+        "station_id": "CS3",
+        "power_kw": 50,
+        "time_in_minutes": 72
       },
       "onCriticalPath": false,
       "weight": 72
@@ -429,8 +604,34 @@
       "target": "ev_c4",
       "type": "ROAD",
       "properties": {
-        "km": 190,
-        "kwhUsed": 41.5
+        "distance_km": 190,
+        "speed_limit_kph": 110,
+        "hourly_expected_speed_kph": [
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110
+        ]
       },
       "onCriticalPath": false,
       "weight": 190
@@ -441,8 +642,34 @@
       "target": "ev_c5",
       "type": "ROAD",
       "properties": {
-        "km": 263,
-        "kwhUsed": 58.0
+        "distance_km": 263,
+        "speed_limit_kph": 110,
+        "hourly_expected_speed_kph": [
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110,
+          110
+        ]
       },
       "onCriticalPath": false,
       "weight": 263
@@ -453,7 +680,34 @@
       "target": "ev_g1",
       "type": "ROAD",
       "properties": {
-        "km": 85
+        "distance_km": 85,
+        "speed_limit_kph": 100,
+        "hourly_expected_speed_kph": [
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100
+        ]
       },
       "onCriticalPath": false,
       "weight": 1.0
@@ -464,7 +718,34 @@
       "target": "ev_g2",
       "type": "ROAD",
       "properties": {
-        "km": 60
+        "distance_km": 60,
+        "speed_limit_kph": 100,
+        "hourly_expected_speed_kph": [
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100
+        ]
       },
       "onCriticalPath": false,
       "weight": 1.0
@@ -475,7 +756,34 @@
       "target": "ev_g3",
       "type": "ROAD",
       "properties": {
-        "km": 40
+        "distance_km": 40,
+        "speed_limit_kph": 100,
+        "hourly_expected_speed_kph": [
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100
+        ]
       },
       "onCriticalPath": false,
       "weight": 1.0

@@ -702,17 +702,17 @@ useCases:
     kpiValue: 4 accounts
     kpiLabel: QPP Ring in 3.1 ms
   cypherQuery: |
-    // Neo4j Compatibility: v5.9+
+    // Neo4j Compatability: v5.9+
     // Identify transaction ring where dates are in chronological order
-    MATCH path=(a:Account)-[:PERFORMS]->(first_tx:Transaction)
+    MATCH path=(a:Account)-[:PERFORMS]->(first_tx)
         // Relationship validation
-        ((tx_i:Transaction)-[:BENEFITS_TO]->(a_i:Account)-[:PERFORMS]->(tx_j:Transaction)
+        ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)
             // Ensures the dates are in chronological order
             WHERE tx_i.date < tx_j.date
             // Checks that there is less than a 20% difference from the last `Transaction` amount to the next
             AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00
         )*
-        (last_tx:Transaction)-[:BENEFITS_TO]->(a)
+        (last_tx)-[:BENEFITS_TO]->(a)
     // Here we ensure that one path has unique people involved in the chain
     WHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)
     // Return all paths
@@ -1207,6 +1207,8 @@ useCases:
   - Vehicle
   relationships:
   - DRIVER_IN
+  - HAS_CLAIM
+  - INVOLVED_IN
   - INVOLVED_VEHICLE
   - LIVES_AT
   - PASSENGER_IN
@@ -1250,6 +1252,33 @@ useCases:
     \    connectedEntities as entities\nORDER BY size DESC\nLIMIT 10;\n"
   gdsQuery: |
     gds.louvain.stream(G) # + gds.betweenness.stream(G) on pooled Aura Graph Analytics
+  officialQueries:
+  - id: multiple_claims
+    label: "5.1 Claimants with Multiple Claims"
+    writeMode: read_only
+    cypher: |
+      MATCH (m:MedicalProfessional)<-[:TREATED_BY]-(cl:Claim)
+      WITH m, count(cl) AS claimCount, sum(cl.amountClaimed) AS totalAmount
+      WHERE claimCount > 1 OR totalAmount > 5000
+      RETURN m.name AS MedicalProfessional, claimCount, totalAmount
+      ORDER BY totalAmount DESC
+  - id: unusual_medical_patterns
+    label: "5.2 Medical Professionals with Unusual Patterns"
+    writeMode: read_only
+    cypher: |
+      MATCH (m:MedicalProfessional)<-[:TREATED_BY]-(cl:Claim)
+      WITH m, count(cl) AS claimCount, sum(cl.amountClaimed) AS totalAmount
+      WHERE claimCount > 1 OR totalAmount > 5000
+      RETURN m.name AS MedicalProfessional, claimCount, totalAmount
+      ORDER BY totalAmount DESC
+  - id: crash_for_cash
+    label: "5.3 Potential Crash-for-Cash Scams"
+    writeMode: read_only
+    cypher: |
+      MATCH (v:Vehicle)-[:INVOLVED_IN]->(cl:Claim)
+      WITH v, count(cl) AS claimCount
+      WHERE claimCount > 1
+      RETURN v.VIN AS Vehicle, claimCount
   sqlContrast:
     joinCount: 6
     estimatedSqlMs: 5600
@@ -1306,6 +1335,72 @@ useCases:
         WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) < 70 AND toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) > 50 THEN 'MEDIUM'
         WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(path)) * 100) < 50 THEN 'HIGH'
     END AS Fraud_Level
+  officialQueries:
+  - id: realtime_fraud_scoring
+    label: "5.6 Real-time Fraud Scoring"
+    writeMode: write_preview
+    cypher: |
+      // Realtime Quote Score
+      MATCH (last:Quote)
+      WITH last
+      ORDER BY last.created_date DESC
+      LIMIT 1
+      WITH last
+      MERGE (current:Quote {
+          change_info: "changed dob",
+          created_date: datetime(),
+          dob: Date("1978-11-30"),
+          firstname: "Michael",
+          surname: "Down",
+          latitude: 56.359258,
+          longitude: -5.851487,
+          passport: 584699530,
+          postcode: "PA62 6AA"
+      })
+      WITH last, current, duration.inSeconds(DateTime(last.created_date), DateTime(current.created_date)) AS time
+      CREATE (last)-[:NEXT_QUOTE {diff_seconds: time.seconds}]->(current)
+      WITH current
+      MATCH path=(firstQ)-[r:NEXT_QUOTE*0..100]->(current)
+      WHERE
+          (NOT EXISTS{ (firstQ)<-[:NEXT_QUOTE]-() } OR EXISTS{ (firstQ)<-[x:NEXT_QUOTE]-() WHERE x.diff_seconds >= 3600 } )
+          AND
+          (NOT EXISTS{ (lastQ)-[:NEXT_QUOTE]->() } OR EXISTS{ (lastQ)-[x:NEXT_QUOTE]->() WHERE x.diff_seconds >= 3600 } )
+          AND
+          ALL(x IN relationships(path) WHERE x.diff_seconds < 3600 )
+          AND
+          firstQ.created_date > datetime() - duration({days: 1000})
+          AND
+          length(path)> 1
+      UNWIND nodes(path)[0..-1] as subsequent
+      WITH current, subsequent,
+      apoc.text.levenshteinSimilarity(current.firstname, subsequent.firstname) AS firstname,
+      apoc.text.levenshteinSimilarity(current.surname, subsequent.surname) AS surname,
+      apoc.text.levenshteinSimilarity(current.postcode, subsequent.postcode) AS postcode,
+      (current.passport - subsequent.passport) AS passport_number,
+      apoc.text.levenshteinSimilarity(toString(current.passport), toString(subsequent.passport)) AS passport_similarity,
+      duration.inDays(current.dob, subsequent.dob).days AS dob,
+      toInteger(point.distance(point({longitude: current.longitude, latitude: current.latitude}), point({longitude: subsequent.longitude, latitude: subsequent.latitude}))) AS location
+      CREATE (current)-[:SIMILARITY {
+          change: subsequent.change_info,
+          firstname: firstname,
+          surname: surname,
+          postcode: postcode,
+          passport_number: passport_number,
+          passport_similarity: passport_similarity,
+          dob: dob,
+          location: location,
+          similarity_score: (firstname + surname + postcode + passport_similarity ) / 4
+      }]->(subsequent)
+      WITH *
+      MATCH p=(a)-[r:SIMILARITY]->(b)
+      WHERE a.created_date > datetime() - Duration({days: 1000})
+      RETURN avg(r.similarity_score) AS Similarity,
+      CASE
+          WHEN COUNT(relationships(p)) = 0 THEN 'Run Again'
+          WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(p)) * 100) > 70 THEN 'LOW'
+          WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(p)) * 100) < 70 AND toInteger(sum(r.similarity_score)/COUNT(relationships(p)) * 100) > 50 THEN 'MEDIUM'
+          WHEN toInteger(sum(r.similarity_score)/COUNT(relationships(p)) * 100) < 50 THEN 'HIGH'
+      END AS Fraud_Level;
   sqlContrast:
     joinCount: 5
     estimatedSqlMs: 3200
@@ -2153,10 +2248,125 @@ useCases:
     kpiValue: 2 stops
     kpiLabel: Optimal Fast-Charge Path
   cypherQuery: |
-    MATCH p = SHORTEST 1 (start:City {name: 'Le Havre'})
-              ((a:City)-[r:ROAD WHERE r.distance <= 320]->(b:City))+
-              (end:City {name: 'Nice'})
-    RETURN p
+    // Official Neo4j Industry Use Case Query — 5.2. Full Stateful Route Planning
+    CYPHER 25 runtime=parallel
+    MATCH (c:Car {id: $car_id})
+    MATCH REPEATABLE ELEMENTS p = (a:Geo {name: $source_geo_name})
+      (() -[rels:ROAD|CHARGE]- (x:Geo
+         WHERE point.distance(x.geo, b.geo) < $detour_ratio * point.distance(a.geo, b.geo)
+        AND point.distance(x.geo, a.geo) < $detour_ratio * point.distance(a.geo, b.geo)
+      )){1,12}
+      (b:Geo {name: $target_geo_name})
+    WHERE allReduce(
+      current = {soc: c.current_soc_percent, time_in_min: 0.0},
+      r IN rels |
+        CASE
+          WHEN r:ROAD
+            THEN {soc: current.soc - (r.distance_km*c.efficiency_kwh_per_km*100) / c.battery_capacity_kwh,
+                time_in_min: current.time_in_min
+                            + 60.0 *(r.distance_km / r.hourly_expected_speed_kph[
+                    ($departure_datetime+duration({minutes:current.time_in_min})).hour
+                                      ]) }
+          WHEN r:CHARGE
+            THEN {soc: current.soc + (r.power_kw*(r.time_in_minutes/60.0)*100) / c.battery_capacity_kwh,
+                time_in_min: current.time_in_min + r.time_in_minutes }
+        END,
+      $min_soc <= current.soc <= $max_soc
+        AND current.time_in_min <= $max_mins
+      )
+    RETURN c, p
+    NEXT
+    RETURN c, p, reduce(current = {soc: c.current_soc_percent, time_in_min: 0.0, energy_kwh: 0.0},
+      r IN relationships(p) | CASE
+        WHEN r:ROAD
+          THEN {soc: current.soc - (r.distance_km*c.efficiency_kwh_per_km*100) / c.battery_capacity_kwh,
+              time_in_min: current.time_in_min
+                            + 60.0 *(r.distance_km / r.hourly_expected_speed_kph[
+                    ($departure_datetime+duration({minutes:current.time_in_min})).hour
+                                      ]),
+              energy_kwh: current.energy_kwh + (r.distance_km * c.efficiency_kwh_per_km)}
+        WHEN r:CHARGE
+          THEN {soc: current.soc + (r.power_kw*(r.time_in_minutes/60.0)*100) / c.battery_capacity_kwh,
+              time_in_min: current.time_in_min + r.time_in_minutes,
+              energy_kwh: current.energy_kwh}
+      END) AS final_values
+    ORDER BY final_values.time_in_min ASC,
+             final_values.energy_kwh ASC,
+             size(relationships(p)) ASC
+    LIMIT 1
+  officialQueries:
+  - id: spatial_pruning
+    label: "5.1 Spatial Pre-Pruning"
+    writeMode: read_only
+    cypher: |
+      MATCH REPEATABLE ELEMENTS p = (a:Geo {name: $source_geo_name})
+        (() -[rels:ROAD|CHARGE]- (x:Geo
+           WHERE point.distance(x.geo, b.geo) < $detour_ratio * point.distance(a.geo, b.geo)
+          AND point.distance(x.geo, a.geo) < $detour_ratio * point.distance(a.geo, b.geo)
+        )){1,12}
+        (b:Geo {name: $target_geo_name})
+  - id: graph_refactor
+    label: "5.4 Graph Refactor (Write Preview)"
+    writeMode: write_preview
+    cypher: |
+      MATCH (a)-[r:ROAD]->(b)
+      MERGE (b)-[rev_r:ROAD]->(a)
+      SET rev_r += r{.*}
+  - id: optimized_route
+    label: "5.4 Optimized Route Planning"
+    writeMode: read_only
+    cypher: |
+      CYPHER 25 runtime=parallel
+      MATCH (c:Car {id: $car_id})
+      MATCH (a:Geo {name: $source_geo_name})
+      MATCH (b:Geo {name: $target_geo_name})
+      WITH c, a, b, a AS source, b AS target
+      MATCH REPEATABLE ELEMENTS p = (source)
+        (() -[rels:ROAD|CHARGE]-> (x:Geo
+           WHERE point.distance(x.geo, b.geo) < $detour_ratio * point.distance(a.geo, b.geo)
+           AND point.distance(x.geo, a.geo) < $detour_ratio * point.distance(a.geo, b.geo)
+        )){1,1000000}
+        (target)
+      WHERE allReduce(
+        state = {soc: c.current_soc_percent, time_in_min: 0.0,
+                 previous_dists: [3000000000, 2000000000, 1000000000, point.distance(a.geo, b.geo)],
+                 roads_taken: []},
+        r IN rels|
+          CASE
+            WHEN r:ROAD THEN {
+              soc: state.soc - (r.distance_km*c.efficiency_kwh_per_km*100) / c.battery_capacity_kwh,
+              time_in_min: state.time_in_min + 60.0 *(r.distance_km / r.hourly_expected_speed_kph[
+                ($departure_datetime+duration({minutes:state.time_in_min})).hour]),
+              previous_dists: state.previous_dists[1..]+[point.distance(endNode(r).geo, b.geo)],
+              roads_taken: state.roads_taken + [elementId(r)] }
+            WHEN r:CHARGE THEN {
+              soc: state.soc + (r.power_kw*(r.time_in_minutes/60.0)*100) / c.battery_capacity_kwh,
+              time_in_min: state.time_in_min + r.time_in_minutes,
+              previous_dists: state.previous_dists,
+              roads_taken: state.roads_taken }
+          END,
+        $min_soc <= state.soc <= $max_soc
+          AND state.time_in_min <= $max_mins
+          AND state.previous_dists[0] >= state.previous_dists[-1]
+          AND NOT state.roads_taken[-1] IN state.roads_taken[..-1]
+        )
+      RETURN c, p
+      NEXT
+      RETURN c, p, reduce(state = {soc: c.current_soc_percent, time_in_min: 0.0, energy_kwh: 0.0},
+        r IN relationships(p) | CASE
+          WHEN r:ROAD THEN {
+            soc: state.soc - (r.distance_km*c.efficiency_kwh_per_km*100) / c.battery_capacity_kwh,
+            time_in_min: state.time_in_min + 60.0 *(r.distance_km / r.hourly_expected_speed_kph[
+              ($departure_datetime+duration({minutes:state.time_in_min})).hour]),
+            energy_kwh: state.energy_kwh + (r.distance_km * c.efficiency_kwh_per_km) }
+          WHEN r:CHARGE THEN {
+            soc: state.soc + (r.power_kw*(r.time_in_minutes/60.0)*100) / c.battery_capacity_kwh,
+            time_in_min: state.time_in_min + r.time_in_minutes,
+            energy_kwh: state.energy_kwh }
+        END) AS final_values
+      ORDER BY final_values.time_in_min ASC, final_values.energy_kwh ASC,
+               size(relationships(p)) ASC
+      LIMIT 1
   sqlContrast:
     joinCount: 6
     estimatedSqlMs: 11800
@@ -2202,6 +2412,8 @@ useCases:
   - Part
   - Product
   relationships:
+  - HAS_OPTION
+  - HAS_PART
   - REQUIRES
   - RESOLVED_LINK
   narrative:
@@ -2255,6 +2467,68 @@ useCases:
     DELETE del_opt_link
 
     }
+  officialQueries:
+  - id: get_variant
+    label: "5.1 Get Variant (Write Preview)"
+    writeMode: write_preview
+    cypher: |
+      CYPHER 25
+      MATCH path = (p:Product)((x)-[r:!RESOLVED_LINK]->(y)
+      WHERE NOT (
+          x:ConfigGroup
+          AND any (cons IN $constraints WHERE (
+            cons.category = x.category
+            AND any (prop IN cons.properties WHERE
+              (
+                NOT prop.allow_list IS null
+                AND NOT y[prop.name] IN prop.allow_list
+              )
+              OR (
+                NOT prop.deny_list IS null
+                AND y[prop.name] IN prop.deny_list
+              )
+              )
+            )
+          )
+        )
+      )*(last:Part)
+      UNWIND relationships(path) AS rel
+      RETURN startNode(rel) AS source, rel AS r, endNode(rel) AS target
+      NEXT
+      MERGE (source)-[rl:RESOLVED_LINK {id_variant: $id_variant, rel_type: type(r)}]->(target)
+      SET rl.qty = r.qty
+  - id: show_resolved
+    label: "5.2 Show Resolved BOM"
+    writeMode: read_only
+    cypher: |
+      MATCH p=()-[:RESOLVED_LINK {id_variant: $id_variant}]->()
+      RETURN p
+  - id: garbage_collector
+    label: "5.4 Garbage Collector (Write Preview)"
+    writeMode: write_preview
+    cypher: |
+      MATCH ()<-[r:RESOLVED_LINK {id_variant: $id_variant}]-(x)
+      WHERE NOT EXISTS {(x)<-[:RESOLVED_LINK {id_variant: $id_variant}]-*(:Product)}
+      DELETE r
+  - id: compute_weight_cost
+    label: "5.5 Compute Weight & Cost"
+    writeMode: read_only
+    cypher: |
+      MATCH path = (leaf)<-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(:Product)
+      WHERE NOT EXISTS {(leaf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()}
+      WITH leaf, reduce(acc=1,r IN rs | acc * coalesce(r.qty, 1)) AS times
+      WITH leaf, {cost: leaf.cost * times, weight: leaf.weight * times} AS vals
+      WITH collect(vals) AS vals_list
+      WITH reduce (acc= {cost: 0.0, weight:0.0}, vals In vals_list|
+        {cost: acc.cost + vals.cost, weight: acc.weight + vals.weight}) AS vals
+      RETURN vals.weight AS weight, vals.cost AS cost
+  - id: check_requirements
+    label: "5.6 Check Unsatisfied Requirements"
+    writeMode: read_only
+    cypher: |
+      MATCH path = (:Product)-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(x)-[:REQUIRES]->(y:ConfigGroup)
+      WHERE NOT EXISTS {(x)-[:RESOLVED_LINK {id_variant: $id_variant}]->(y)}
+      RETURN path
   sqlContrast:
     joinCount: 6
     estimatedSqlMs: 8900
@@ -2366,20 +2640,29 @@ useCases:
   - ev-route-planning
   docUrl: https://neo4j.com/developer/industry-use-cases/manufacturing/production-planning-and-optimization/process-monitoring-and-cpa/
   labels:
+  - End
   - IoTSensor
   - Job
+  - KickOff
+  - Machine
   - Operation
   - Order
   - Process
+  - Start
   - Supplier
   relationships:
+  - DEPENDS
   - DEPENDS_ON
+  - ENDS
   - FULFILLS
   - IS_INSTANCE_OF
   - MAINTAINS
   - MONITORS
   - PRECEDES
+  - RUNS_ON
+  - STARTS
   - SUPPLIES
+  - TIME
   - WAITS
   whatIfScenario:
     id: machine-delay
@@ -2410,6 +2693,48 @@ useCases:
     RETURN n, i, path, total_duration
   gdsQuery: |
     CALL gds.dag.longestPath.stream('process-monitoring-cpa-proj', { relationshipWeightProperty: 'weight' })
+  officialQueries:
+  - id: time_as_relationships
+    label: "5.6.2 Time as Relationships"
+    writeMode: write_preview
+    cypher: |
+      MATCH (j:Job)
+      CALL (j) {
+          MERGE (s:Start {job_id: j.job_id})
+          MERGE (e:End {job_id: j.job_id})
+          MERGE (j)-[:STARTS]->(s)
+          MERGE (j)-[:ENDS]->(e)
+          MERGE (s)-[:TIME {duration: j.duration}]->(e)
+      } IN CONCURRENT TRANSACTIONS OF 1000 ROWS;
+  - id: dependency_wait_time
+    label: "5.6.3 Dependency 3sec Wait Time"
+    writeMode: write_preview
+    cypher: |
+      MATCH (j1)-[:DEPENDS|WAITS]->(j0)
+          CALL (j0, j1) {
+          MERGE (s:Start {job_id: j1.job_id})
+          MERGE (e:End {job_id: j0.job_id})
+          MERGE (e)-[:TIME {duration: 3}]->(s)
+      } IN CONCURRENT TRANSACTIONS OF 1000 ROWS;
+  - id: kickoff_node
+    label: "5.6.4 Kickoff Node"
+    writeMode: write_preview
+    cypher: |
+      MERGE (:KickOff);
+  - id: kickoff_to_initial_jobs
+    label: "5.6.5 KickOff to Initial Jobs"
+    writeMode: write_preview
+    cypher: |
+      MATCH (j:Job)
+      WITH j.duration AS duration
+      ORDER BY duration ASC LIMIT 1
+      MATCH (ko:KickOff)
+      WITH ko, duration
+      MATCH (j:Job)-[:STARTS]->(s)
+      WHERE NOT EXISTS {(j)-[:DEPENDS|WAITS]->()}
+      CALL (ko, s, duration) {
+          MERGE (ko)-[:TIME {duration: duration}]->(s)
+      } IN TRANSACTIONS OF 1000 ROWS;
   sqlContrast:
     joinCount: 8
     estimatedSqlMs: 12400
@@ -2730,6 +3055,32 @@ useCases:
     RETURN value.a_id AS a_id, value.a_FullAddress AS a_full_address, value.b_id AS b_id, value.b_FullAddress AS b_full_address, value.full_address_sim AS full_address_similarity;
   gdsQuery: |
     gds.wcc.stream(G)
+  officialQueries:
+  - id: create_similarity_relationship
+    label: "4.3 Create Similarity Relationship"
+    writeMode: write_preview
+    cypher: |
+      MATCH (a:Address), (b:Address)
+      WITH a, b,
+      apoc.text.levenshteinSimilarity(a.RegAddressAddressLine1, b.RegAddressAddressLine1) AS line_1_sim,
+      apoc.text.levenshteinSimilarity(a.RegAddressAddressLine2, b.RegAddressAddressLine2) AS line_2_sim,
+      apoc.text.levenshteinSimilarity(a.RegAddressAddressLine1, b.RegAddressAddressLine2) AS a_b_line_1,
+      apoc.text.levenshteinSimilarity(a.RegAddressAddressLine2, b.RegAddressAddressLine1) AS b_a_line_1,
+      apoc.text.levenshteinSimilarity(a.RegAddressPostCode, b.RegAddressPostCode) AS post_sim,
+      apoc.text.levenshteinSimilarity(a.FullAddress, b.FullAddress) AS full_address_sim
+      WITH a, b, line_1_sim, line_2_sim, a_b_line_1, b_a_line_1, post_sim, full_address_sim, ((line_1_sim + line_2_sim) / 2) as add_1_2_calculation
+      WHERE full_address_sim > 0.6
+          AND post_sim > 0.7
+          AND ((line_1_sim = 1 OR a_b_line_1 = 1 OR b_a_line_1 = 1) AND post_sim > 0.85)
+          AND NOT (add_1_2_calculation > 0.6 AND full_address_sim > 0.91 AND post_sim > 0.9)
+      MERGE (a)-[:SIMILAR_ADDRESS {
+          full_address_similarity: full_address_sim,
+          postcode_similarity: post_sim,
+          line_2_similarity: line_2_sim,
+          line_1_similarity: line_1_sim,
+          line_1_2_similarity: a_b_line_1,
+          line_2_1_similarity: b_a_line_1
+          }]->(b);
   sqlContrast:
     joinCount: 3
     estimatedSqlMs: 4700
@@ -2845,6 +3196,7 @@ useCases:
   - Role
   relationships:
   - APPLIES_TO
+  - ASSIGNED_ROLE
   - GRANTS_ROLE
   - HAS_ROLE
   - INCLUDES
@@ -2879,6 +3231,20 @@ useCases:
     // Official Neo4j Industry Use Case Query — 5.4. Shortest explanation path
     MATCH path = SHORTEST 1 (i:Identity {id:"bob"})-->{1,}(e:Entitlement {action:"edit"})-[:APPLIES_TO]->(r:Resource {id:"doc-vendor-contracts"})
     RETURN path
+  officialQueries:
+  - id: role_inheritance
+    label: "5.8 Role Inheritance Through Organisation"
+    writeMode: read_only
+    cypher: |
+      MATCH (r:Role {id: $id})
+      CALL(r) {
+      MATCH path=(r)<-[:GRANTS_ROLE]-(g:Group)<-[:MEMBER_OF]-{1,}(i:Identity)
+      RETURN path
+      UNION
+      MATCH path=(r)<-[:ASSIGNED_ROLE]-(i:Identity)
+      RETURN path
+      }
+      RETURN path
   sqlContrast:
     joinCount: 7
     estimatedSqlMs: 11200

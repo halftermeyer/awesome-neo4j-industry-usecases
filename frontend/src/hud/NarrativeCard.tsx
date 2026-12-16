@@ -8,6 +8,15 @@ import type {
   WhatIfExecutionResult,
 } from "../types/demo";
 
+export interface BeatDef {
+  id: "model" | "hook" | "discovery" | "aha" | "takeaway";
+  label: string;
+  text: string;
+  explain: string;
+  runTag: string;
+  isAha?: boolean;
+}
+
 interface NarrativeCardProps {
   graph: UseCaseGraphPayload;
   industry?: IndustryMeta;
@@ -22,6 +31,24 @@ interface NarrativeCardProps {
   onToggleWhatIf: () => void;
   onRunAga: () => void;
   onOpenModel: () => void;
+}
+
+function truncate(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const cut = s.lastIndexOf(" ", max);
+  return s.slice(0, cut > 0 ? cut : max) + "…";
+}
+
+export function buildBeats(graph: UseCaseGraphPayload): BeatDef[] {
+  const n = graph.useCase.narrative;
+  const modelSummary = extractGraphSchema(graph).summaryText;
+  return [
+    { id: "model", label: "0 · Graph Model", text: graph.useCase.title, explain: modelSummary, runTag: "View Schema →" },
+    { id: "hook", label: "1 · Executive Hook", text: truncate(n.hook, 60), explain: n.hook, runTag: "Run Cypher →" },
+    { id: "discovery", label: "2 · Multi-Hop Discovery", text: n.discoveryPrompt, explain: `${n.discoveryPrompt} — ${n.tagline}`, runTag: "Run Cypher →" },
+    { id: "aha", label: "3 · Aha! Moment", text: truncate(n.ahaMoment, 60), explain: n.ahaMoment, runTag: "Run Cypher →", isAha: true },
+    { id: "takeaway", label: "4 · Business Takeaway", text: `${n.kpiValue} ${n.kpiLabel}`, explain: n.businessTakeaway, runTag: "Run Cypher →" },
+  ];
 }
 
 export const NarrativeCard: React.FC<NarrativeCardProps> = ({
@@ -41,21 +68,8 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
 }) => {
   const { useCase } = graph;
   const n = useCase.narrative;
-  const modelSummary = useMemo(() => extractGraphSchema(graph).summaryText, [graph]);
 
-  const beats: Array<{
-    id: "model" | "hook" | "discovery" | "aha" | "takeaway";
-    label: string;
-    text: string;
-    runTag: string;
-    isAha?: boolean;
-  }> = [
-    { id: "model", label: "0 · Graph Model", text: modelSummary, runTag: "View Schema →" },
-    { id: "hook", label: "1 · Executive Hook", text: n.hook, runTag: "Run Cypher →" },
-    { id: "discovery", label: "2 · Multi-Hop Discovery", text: n.discoveryPrompt, runTag: "Run Cypher →" },
-    { id: "aha", label: "3 · Aha! Moment", text: n.ahaMoment, runTag: "Run Cypher →", isAha: true },
-    { id: "takeaway", label: "4 · Business Takeaway", text: n.businessTakeaway, runTag: "Run Cypher →" },
-  ];
+  const beats = useMemo(() => buildBeats(graph), [graph]);
 
   return (
     <aside className="hud-panel narrative-card">

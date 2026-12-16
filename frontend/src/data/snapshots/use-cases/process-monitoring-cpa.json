@@ -25,21 +25,30 @@
     ],
     "docUrl": "https://neo4j.com/developer/industry-use-cases/manufacturing/production-planning-and-optimization/process-monitoring-and-cpa/",
     "labels": [
+      "End",
       "IoTSensor",
       "Job",
+      "KickOff",
+      "Machine",
       "Operation",
       "Order",
       "Process",
+      "Start",
       "Supplier"
     ],
     "relationships": [
+      "DEPENDS",
       "DEPENDS_ON",
+      "ENDS",
       "FULFILLS",
       "IS_INSTANCE_OF",
       "MAINTAINS",
       "MONITORS",
       "PRECEDES",
+      "RUNS_ON",
+      "STARTS",
       "SUPPLIES",
+      "TIME",
       "WAITS"
     ],
     "whatIfScenario": {
@@ -60,6 +69,32 @@
     },
     "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.5. Critical Path Analysis of a Process\nMATCH (n:Process {process_id:\"Prod3\"})<-[i:IS_INSTANCE_OF]-(j:Job WHERE j.status <> \"Completed\")\nOPTIONAL MATCH path = (j)(()-[:DEPENDS_ON|WAITS]->(jobs))*(x WHERE x.status <> \"Completed\")\n// the *duration* property in this context means *expected_duration* because tasks are not completed yet\nWITH n, i, path, reduce(duration=0, job IN [j]+jobs |\n    duration + job.duration * (1.0-job.completion_progress)) AS total_duration\nORDER BY total_duration DESC LIMIT 1\nRETURN n, i, path, total_duration\n",
     "gdsQuery": "CALL gds.dag.longestPath.stream('process-monitoring-cpa-proj', { relationshipWeightProperty: 'weight' })\n",
+    "officialQueries": [
+      {
+        "id": "time_as_relationships",
+        "label": "5.6.2 Time as Relationships",
+        "writeMode": "write_preview",
+        "cypher": "MATCH (j:Job)\nCALL (j) {\n    MERGE (s:Start {job_id: j.job_id})\n    MERGE (e:End {job_id: j.job_id})\n    MERGE (j)-[:STARTS]->(s)\n    MERGE (j)-[:ENDS]->(e)\n    MERGE (s)-[:TIME {duration: j.duration}]->(e)\n} IN CONCURRENT TRANSACTIONS OF 1000 ROWS;\n"
+      },
+      {
+        "id": "dependency_wait_time",
+        "label": "5.6.3 Dependency 3sec Wait Time",
+        "writeMode": "write_preview",
+        "cypher": "MATCH (j1)-[:DEPENDS|WAITS]->(j0)\n    CALL (j0, j1) {\n    MERGE (s:Start {job_id: j1.job_id})\n    MERGE (e:End {job_id: j0.job_id})\n    MERGE (e)-[:TIME {duration: 3}]->(s)\n} IN CONCURRENT TRANSACTIONS OF 1000 ROWS;\n"
+      },
+      {
+        "id": "kickoff_node",
+        "label": "5.6.4 Kickoff Node",
+        "writeMode": "write_preview",
+        "cypher": "MERGE (:KickOff);\n"
+      },
+      {
+        "id": "kickoff_to_initial_jobs",
+        "label": "5.6.5 KickOff to Initial Jobs",
+        "writeMode": "write_preview",
+        "cypher": "MATCH (j:Job)\nWITH j.duration AS duration\nORDER BY duration ASC LIMIT 1\nMATCH (ko:KickOff)\nWITH ko, duration\nMATCH (j:Job)-[:STARTS]->(s)\nWHERE NOT EXISTS {(j)-[:DEPENDS|WAITS]->()}\nCALL (ko, s, duration) {\n    MERGE (ko)-[:TIME {duration: duration}]->(s)\n} IN TRANSACTIONS OF 1000 ROWS;\n"
+      }
+    ],
     "sqlContrast": {
       "joinCount": 8,
       "estimatedSqlMs": 12400,

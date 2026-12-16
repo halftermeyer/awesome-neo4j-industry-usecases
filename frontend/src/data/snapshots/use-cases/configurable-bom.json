@@ -27,6 +27,8 @@
       "Product"
     ],
     "relationships": [
+      "HAS_OPTION",
+      "HAS_PART",
       "REQUIRES",
       "RESOLVED_LINK"
     ],
@@ -40,6 +42,38 @@
       "kpiLabel": "Variant Resolved Live"
     },
     "cypherQuery": "CYPHER 25\n// Official Neo4j Industry Use Case Query \u2014 5.3. Resolve Undecided Branches\n\n// Converge before 10 iterations unless height of ConfigGroups tree is > 10\nUNWIND range(1, 10) AS _\nCALL (_) {\n\n// Find unresolved ConfigGroups with no unresolved ConfigGroups underneath\nMATCH (cf:ConfigGroup)\nWHERE count{(cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\nAND NOT EXISTS {\n  (cf)-[:RESOLVED_LINK {id_variant: $id_variant}]->+(cf_below:ConfigGroup)\n  WHERE count{(cf_below)-[:RESOLVED_LINK {id_variant: $id_variant}]->()} > 1\n}\nRETURN cf\n\nNEXT\n\n// Compute costs and weight for all options of a given ConfigGroup\nMATCH path = (leaf)<-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(opt)\n    <-[opt_link:RESOLVED_LINK {id_variant: $id_variant}]-(cf)\nWHERE NOT EXISTS {(leaf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()}\nWITH cf, opt_link, opt, leaf, reduce(acc=1,r IN rs | acc * coalesce(r.qty, 1)) AS times\nWITH cf, opt_link, opt, leaf, {cost: leaf.cost * times, weight: leaf.weight * times} AS vals\nWITH cf, opt_link, opt, collect(vals) AS vals_list\nWITH cf, opt_link, opt, reduce (acc= {cost: 0.0, weight:0.0}, vals In vals_list|\n    {cost: acc.cost + vals.cost, weight: acc.weight + vals.weight}) AS vals\n\n// Apply scoring strategy set as parameter to select the best option\nUNWIND $scoring AS field_factor\nWITH cf, opt_link, opt, vals[field_factor.field] * field_factor.factor AS score\nWITH cf, opt_link, opt, sum (score) AS score\nORDER BY cf, score DESC\n\n// Detach unselected branch\nWITH cf, collect(opt_link) AS opt_links\nUNWIND opt_links[1..] AS del_opt_link\nDELETE del_opt_link\n\n}\n",
+    "officialQueries": [
+      {
+        "id": "get_variant",
+        "label": "5.1 Get Variant (Write Preview)",
+        "writeMode": "write_preview",
+        "cypher": "CYPHER 25\nMATCH path = (p:Product)((x)-[r:!RESOLVED_LINK]->(y)\nWHERE NOT (\n    x:ConfigGroup\n    AND any (cons IN $constraints WHERE (\n      cons.category = x.category\n      AND any (prop IN cons.properties WHERE\n        (\n          NOT prop.allow_list IS null\n          AND NOT y[prop.name] IN prop.allow_list\n        )\n        OR (\n          NOT prop.deny_list IS null\n          AND y[prop.name] IN prop.deny_list\n        )\n        )\n      )\n    )\n  )\n)*(last:Part)\nUNWIND relationships(path) AS rel\nRETURN startNode(rel) AS source, rel AS r, endNode(rel) AS target\nNEXT\nMERGE (source)-[rl:RESOLVED_LINK {id_variant: $id_variant, rel_type: type(r)}]->(target)\nSET rl.qty = r.qty\n"
+      },
+      {
+        "id": "show_resolved",
+        "label": "5.2 Show Resolved BOM",
+        "writeMode": "read_only",
+        "cypher": "MATCH p=()-[:RESOLVED_LINK {id_variant: $id_variant}]->()\nRETURN p\n"
+      },
+      {
+        "id": "garbage_collector",
+        "label": "5.4 Garbage Collector (Write Preview)",
+        "writeMode": "write_preview",
+        "cypher": "MATCH ()<-[r:RESOLVED_LINK {id_variant: $id_variant}]-(x)\nWHERE NOT EXISTS {(x)<-[:RESOLVED_LINK {id_variant: $id_variant}]-*(:Product)}\nDELETE r\n"
+      },
+      {
+        "id": "compute_weight_cost",
+        "label": "5.5 Compute Weight & Cost",
+        "writeMode": "read_only",
+        "cypher": "MATCH path = (leaf)<-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(:Product)\nWHERE NOT EXISTS {(leaf)-[:RESOLVED_LINK {id_variant: $id_variant}]->()}\nWITH leaf, reduce(acc=1,r IN rs | acc * coalesce(r.qty, 1)) AS times\nWITH leaf, {cost: leaf.cost * times, weight: leaf.weight * times} AS vals\nWITH collect(vals) AS vals_list\nWITH reduce (acc= {cost: 0.0, weight:0.0}, vals In vals_list|\n  {cost: acc.cost + vals.cost, weight: acc.weight + vals.weight}) AS vals\nRETURN vals.weight AS weight, vals.cost AS cost\n"
+      },
+      {
+        "id": "check_requirements",
+        "label": "5.6 Check Unsatisfied Requirements",
+        "writeMode": "read_only",
+        "cypher": "MATCH path = (:Product)-[rs:RESOLVED_LINK {id_variant: $id_variant}]-*(x)-[:REQUIRES]->(y:ConfigGroup)\nWHERE NOT EXISTS {(x)-[:RESOLVED_LINK {id_variant: $id_variant}]->(y)}\nRETURN path\n"
+      }
+    ],
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 8900,
@@ -364,9 +398,9 @@
       "id": "bm4",
       "source": "bm_cg1",
       "target": "bm_asm1",
-      "type": "RESOLVED_LINK",
+      "type": "HAS_OPTION",
       "properties": {
-        "variant": "100% AWD"
+        "note": "Select Powertrain"
       },
       "onCriticalPath": true,
       "weight": 1.0
@@ -375,9 +409,9 @@
       "id": "bm5",
       "source": "bm_cg2",
       "target": "bm_asm1",
-      "type": "RESOLVED_LINK",
+      "type": "HAS_OPTION",
       "properties": {
-        "voltage": "800V"
+        "note": "Select Battery"
       },
       "onCriticalPath": true,
       "weight": 1.0
@@ -386,7 +420,7 @@
       "id": "bm6",
       "source": "bm_asm1",
       "target": "bm_p1",
-      "type": "REQUIRES",
+      "type": "HAS_PART",
       "properties": {
         "qty": 6
       },
@@ -397,7 +431,7 @@
       "id": "bm7",
       "source": "bm_asm1",
       "target": "bm_p3",
-      "type": "REQUIRES",
+      "type": "HAS_PART",
       "properties": {
         "qty": 2
       },
@@ -408,8 +442,10 @@
       "id": "bm8",
       "source": "bm_cg2",
       "target": "bm_asm2",
-      "type": "RESOLVED_LINK",
-      "properties": {},
+      "type": "HAS_OPTION",
+      "properties": {
+        "note": "Select Thermal"
+      },
       "onCriticalPath": false,
       "weight": 1.0
     },
@@ -417,7 +453,7 @@
       "id": "bm9",
       "source": "bm_asm2",
       "target": "bm_p2",
-      "type": "REQUIRES",
+      "type": "HAS_PART",
       "properties": {
         "qty": 1
       },
@@ -430,7 +466,8 @@
       "target": "bm_p5",
       "type": "RESOLVED_LINK",
       "properties": {
-        "qty": 12
+        "qty": 12,
+        "id_variant": "ev_suv_awd"
       },
       "onCriticalPath": false,
       "weight": 1.0
@@ -439,9 +476,9 @@
       "id": "bm11",
       "source": "bm_cg3",
       "target": "bm_asm3",
-      "type": "RESOLVED_LINK",
+      "type": "HAS_OPTION",
       "properties": {
-        "variant": "100% RWD"
+        "note": "Select RWD"
       },
       "onCriticalPath": false,
       "weight": 1.0
@@ -450,7 +487,7 @@
       "id": "bm12",
       "source": "bm_asm3",
       "target": "bm_p4",
-      "type": "REQUIRES",
+      "type": "HAS_PART",
       "properties": {
         "qty": 4
       },

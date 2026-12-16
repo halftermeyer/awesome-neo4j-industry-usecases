@@ -40,6 +40,8 @@
     ],
     "relationships": [
       "DRIVER_IN",
+      "HAS_CLAIM",
+      "INVOLVED_IN",
       "INVOLVED_VEHICLE",
       "LIVES_AT",
       "PASSENGER_IN",
@@ -76,6 +78,26 @@
     },
     "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 6.5. Weakly Connected Components\n// First identify the components\nCALL gds.wcc.stream('fraud-graph')\nYIELD nodeId, componentId\nWITH gds.util.asNode(nodeId) as node, componentId\n// Group by component and collect node information\nWITH componentId,\n     collect(DISTINCT labels(node)[0]) as nodeTypes,\n     count(*) as componentSize,\n     collect(DISTINCT \n        CASE labels(node)[0]\n            WHEN 'Claimant' THEN node.name\n            WHEN 'MedicalProfessional' THEN node.name\n            WHEN 'Claim' THEN node.claimID\n            WHEN 'Vehicle' THEN node.VIN\n            ELSE null\n        END\n     ) as entities\n// Filter out null values and return meaningful information\nWITH componentId,\n     componentSize,\n     nodeTypes,\n     [x IN entities WHERE x IS NOT NULL] as connectedEntities\nRETURN \n    componentId,\n    componentSize as size,\n    nodeTypes as types,\n    connectedEntities as entities\nORDER BY size DESC\nLIMIT 10;\n",
     "gdsQuery": "gds.louvain.stream(G) # + gds.betweenness.stream(G) on pooled Aura Graph Analytics\n",
+    "officialQueries": [
+      {
+        "id": "multiple_claims",
+        "label": "5.1 Claimants with Multiple Claims",
+        "writeMode": "read_only",
+        "cypher": "MATCH (m:MedicalProfessional)<-[:TREATED_BY]-(cl:Claim)\nWITH m, count(cl) AS claimCount, sum(cl.amountClaimed) AS totalAmount\nWHERE claimCount > 1 OR totalAmount > 5000\nRETURN m.name AS MedicalProfessional, claimCount, totalAmount\nORDER BY totalAmount DESC\n"
+      },
+      {
+        "id": "unusual_medical_patterns",
+        "label": "5.2 Medical Professionals with Unusual Patterns",
+        "writeMode": "read_only",
+        "cypher": "MATCH (m:MedicalProfessional)<-[:TREATED_BY]-(cl:Claim)\nWITH m, count(cl) AS claimCount, sum(cl.amountClaimed) AS totalAmount\nWHERE claimCount > 1 OR totalAmount > 5000\nRETURN m.name AS MedicalProfessional, claimCount, totalAmount\nORDER BY totalAmount DESC\n"
+      },
+      {
+        "id": "crash_for_cash",
+        "label": "5.3 Potential Crash-for-Cash Scams",
+        "writeMode": "read_only",
+        "cypher": "MATCH (v:Vehicle)-[:INVOLVED_IN]->(cl:Claim)\nWITH v, count(cl) AS claimCount\nWHERE claimCount > 1\nRETURN v.VIN AS Vehicle, claimCount\n"
+      }
+    ],
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 5600,

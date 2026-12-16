@@ -40,7 +40,7 @@
       "kpiValue": "4 accounts",
       "kpiLabel": "QPP Ring in 3.1 ms"
     },
-    "cypherQuery": "// Neo4j Compatibility: v5.9+\n// Identify transaction ring where dates are in chronological order\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx:Transaction)\n    // Relationship validation\n    ((tx_i:Transaction)-[:BENEFITS_TO]->(a_i:Account)-[:PERFORMS]->(tx_j:Transaction)\n        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx:Transaction)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path\n",
+    "cypherQuery": "// Neo4j Compatability: v5.9+\n// Identify transaction ring where dates are in chronological order\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx)\n    // Relationship validation\n    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path\n",
     "sqlContrast": {
       "joinCount": 12,
       "estimatedSqlMs": 28000,

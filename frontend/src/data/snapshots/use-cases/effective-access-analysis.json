@@ -31,6 +31,7 @@
     ],
     "relationships": [
       "APPLIES_TO",
+      "ASSIGNED_ROLE",
       "GRANTS_ROLE",
       "HAS_ROLE",
       "INCLUDES",
@@ -63,6 +64,14 @@
       "kpiLabel": "5-Hop Access Proof"
     },
     "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 5.4. Shortest explanation path\nMATCH path = SHORTEST 1 (i:Identity {id:\"bob\"})-->{1,}(e:Entitlement {action:\"edit\"})-[:APPLIES_TO]->(r:Resource {id:\"doc-vendor-contracts\"})\nRETURN path\n",
+    "officialQueries": [
+      {
+        "id": "role_inheritance",
+        "label": "5.8 Role Inheritance Through Organisation",
+        "writeMode": "read_only",
+        "cypher": "MATCH (r:Role {id: $id})\nCALL(r) {\nMATCH path=(r)<-[:GRANTS_ROLE]-(g:Group)<-[:MEMBER_OF]-{1,}(i:Identity)\nRETURN path\nUNION\nMATCH path=(r)<-[:ASSIGNED_ROLE]-(i:Identity)\nRETURN path\n}\nRETURN path\n"
+      }
+    ],
     "sqlContrast": {
       "joinCount": 7,
       "estimatedSqlMs": 11200,

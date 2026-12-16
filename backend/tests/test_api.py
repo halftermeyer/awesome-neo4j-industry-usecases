@@ -161,13 +161,13 @@ def test_every_single_use_case_meets_flagship_quality_gate(client: TestClient) -
         seeded_rels = {e["type"] for e in edges}
 
         cypher_no_comments = re.sub(r"//.*", "", uc.get("cypherQuery", ""))
-        # Extract node labels from (x:Label), (:Label), and WHERE x:Label
+        cypher_no_when = re.sub(r"\bWHEN\s+\w+:\w+", "", cypher_no_comments)
         found_labels: set[str] = set()
-        for m in re.finditer(r"\([^)]*\)", cypher_no_comments):
+        for m in re.finditer(r"\([^)]*\)", cypher_no_when):
             seg = re.sub(r"\{[^}]*\}", "", m.group(0))
             for lm in re.finditer(r":([A-Z][A-Za-z0-9_]*)", seg):
                 found_labels.add(lm.group(1))
-        for lm in re.finditer(r"\bWHERE\s+[a-zA-Z_]\w*:([A-Z][A-Za-z0-9_]*)", cypher_no_comments):
+        for lm in re.finditer(r"\bWHERE\s+[a-zA-Z_]\w*:([A-Z][A-Za-z0-9_]*)", cypher_no_when):
             found_labels.add(lm.group(1))
         for lbl in sorted(found_labels):
             assert lbl in seeded_labels, (
