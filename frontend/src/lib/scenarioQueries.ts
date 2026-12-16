@@ -1,4 +1,4 @@
-import type { UseCaseGraphPayload } from "../types/demo";
+import type { OfficialQuery, UseCaseGraphPayload } from "../types/demo";
 
 export type QueryTriggerId =
   | "model"
@@ -16,6 +16,17 @@ export interface ActiveQuerySpec {
   tab: "cypher" | "model" | "gds" | "rbac";
   cypher: string;
   description: string;
+}
+
+function pickOfficial(
+  pool: OfficialQuery[],
+  mode: "read_only" | "write_preview" | "any",
+  used: Set<string>
+): OfficialQuery | undefined {
+  const candidates = pool.filter(
+    (q) => !used.has(q.id) && (mode === "any" || q.writeMode === mode)
+  );
+  return candidates[0];
 }
 
 /** Build executable, schema-accurate Cypher/GDS queries for each interactive left-side trigger. */
@@ -36,45 +47,43 @@ export function buildScenarioQueries(
       : ["CONNECTED_TO"];
   const relList = relPool.slice(0, 4).join("|");
   const affectedIds = JSON.stringify((graph.whatIf?.affectedNodeIds || []).slice(0, 5));
-  const explainIds = JSON.stringify(graph.explainabilityPath || []);
   const gdsAlgos =
     useCase.gdsAlgorithms.length > 0
       ? useCase.gdsAlgorithms[0]
       : graph.gds?.algorithm || "Louvain + PageRank";
 
-  const hookCypher = `// 1 · Executive Hook — Root Entity & 1-Hop Context (${useCase.database})
+  const oq = useCase.officialQueries ?? [];
+  const used = new Set<string>();
+
+  const discoveryCypher = useCase.cypherQuery.trim();
+
+  const hookOfficial = pickOfficial(oq, "any", used);
+  if (hookOfficial) used.add(hookOfficial.id);
+
+  const ahaOfficial = pickOfficial(oq, "any", used);
+  if (ahaOfficial) used.add(ahaOfficial.id);
+
+  const takeawayOfficial = pickOfficial(oq, "any", used);
+  if (takeawayOfficial) used.add(takeawayOfficial.id);
+
+  const whatIfOfficial = pickOfficial(oq, "write_preview", used) ?? pickOfficial(oq, "any", used);
+  if (whatIfOfficial) used.add(whatIfOfficial.id);
+
+  const hookCypher = hookOfficial
+    ? `// Official Neo4j Query — ${hookOfficial.label}\n${hookOfficial.cypher.trim()}`
+    : `// 1 · Executive Hook — Root Entity & 1-Hop Context (${useCase.database})
 MATCH (root:${rootLabel} {id: '${graph.rootId}'})
 OPTIONAL MATCH (root)-[r:${relList}]-(neighbor)
 RETURN root, r, neighbor
 LIMIT 25`;
 
-  const discoveryCypher = useCase.cypherQuery.trim();
+  const ahaCypher = ahaOfficial
+    ? `// Official Neo4j Query — ${ahaOfficial.label}\n${ahaOfficial.cypher.trim()}`
+    : discoveryCypher;
 
-  const isOfficialSignature =
-    useCase.id === "transaction-ring" ||
-    /^\/\/\s*(Official Neo4j|Neo4j Compatability)/m.test(discoveryCypher) ||
-    /\bSHORTEST\b/i.test(discoveryCypher) ||
-    /\bREPEATABLE ELEMENTS\b/i.test(discoveryCypher) ||
-    /\ballReduce\b/.test(discoveryCypher) ||
-    /\)\s*[\*\+]|\)\{\d/.test(discoveryCypher) ||
-    /^CYPHER\s+25/m.test(discoveryCypher);
-
-  const ahaCypher = isOfficialSignature
-    ? discoveryCypher
-    : `// 3 · Aha! Moment — Explainability Critical Path (${graph.explainabilityPath.length - 1} Hops)
-MATCH p = (start:${rootLabel} {id: '${graph.rootId}'})-[:${relList}*1..${Math.max(
-        2,
-        graph.explainabilityPath.length - 1
-      )}]-(target)
-WHERE all(n IN nodes(p) WHERE n.id IN ${explainIds})
-RETURN p,
-       [n IN nodes(p) | coalesce(n.title, n.id)] AS explainabilityChain,
-       length(p) AS hops,
-       round(reduce(r = 0.0, n IN nodes(p) | r + coalesce(n.risk, 0.0)) / size(nodes(p)), 2) AS avgRisk
-ORDER BY hops DESC
-LIMIT 5`;
-
-  const takeawayCypher = `// 4 · Business Takeaway — Executive KPI Rollup (${useCase.narrative.kpiValue} ${useCase.narrative.kpiLabel})
+  const takeawayCypher = takeawayOfficial
+    ? `// Official Neo4j Query — ${takeawayOfficial.label}\n${takeawayOfficial.cypher.trim()}`
+    : `// 4 · Business Takeaway — Executive KPI Rollup (${useCase.narrative.kpiValue} ${useCase.narrative.kpiLabel})
 MATCH (n)
 WHERE n.useCaseId = '${useCase.id}'
 RETURN labels(n)[0] AS entityType,
@@ -83,7 +92,9 @@ RETURN labels(n)[0] AS entityType,
        round(avg(coalesce(n.centrality, 0.0)), 3) AS avgCentrality
 ORDER BY highRiskCount DESC, entityCount DESC`;
 
-  const whatIfCypher = `// What-If Simulation — Strict ACID Rollback Isolation (0 Persisted Writes)
+  const whatIfCypher = whatIfOfficial
+    ? `// Official Neo4j Query — ${whatIfOfficial.label} (Write Preview — ACID Rollback)\n${whatIfOfficial.cypher.trim()}`
+    : `// What-If Simulation — Strict ACID Rollback Isolation (0 Persisted Writes)
 // Scenario: ${graph.whatIf?.title || "Impact Propagation"}
 // Executed inside FastAPI session.begin_transaction() -> ALWAYS tx.rollback()
 MATCH (n)
@@ -149,10 +160,10 @@ GRANT MATCH {*} ON GRAPH \`${useCase.database}\` ELEMENTS * TO ${
     },
     hook: {
       id: "hook",
-      label: "1 · Executive Hook",
+      label: hookOfficial ? `1 · ${hookOfficial.label}` : "1 · Executive Hook",
       tab: "cypher",
       cypher: hookCypher,
-      description: `Inspect root :${rootLabel} neighborhood`,
+      description: hookOfficial?.label ?? `Inspect root :${rootLabel} neighborhood`,
     },
     discovery: {
       id: "discovery",
@@ -163,24 +174,24 @@ GRANT MATCH {*} ON GRAPH \`${useCase.database}\` ELEMENTS * TO ${
     },
     aha: {
       id: "aha",
-      label: "3 · Aha! Moment (Critical Path)",
+      label: ahaOfficial ? `3 · ${ahaOfficial.label}` : "3 · Aha! Moment (Critical Path)",
       tab: "cypher",
       cypher: ahaCypher,
-      description: "Trace the explainability chain across hops",
+      description: ahaOfficial?.label ?? "Trace the explainability chain across hops",
     },
     takeaway: {
       id: "takeaway",
-      label: "4 · Business Takeaway (KPI)",
+      label: takeawayOfficial ? `4 · ${takeawayOfficial.label}` : "4 · Business Takeaway (KPI)",
       tab: "cypher",
       cypher: takeawayCypher,
-      description: "Aggregate executive KPIs & risk exposure",
+      description: takeawayOfficial?.label ?? "Aggregate executive KPIs & risk exposure",
     },
     whatif: {
       id: "whatif",
-      label: "What-If Simulation (0 Writes)",
+      label: whatIfOfficial ? `What-If · ${whatIfOfficial.label}` : "What-If Simulation (0 Writes)",
       tab: "cypher",
       cypher: whatIfCypher,
-      description: graph.whatIf?.title || "Rollback-safe simulation",
+      description: whatIfOfficial?.label ?? graph.whatIf?.title ?? "Rollback-safe simulation",
     },
     gds: {
       id: "gds",

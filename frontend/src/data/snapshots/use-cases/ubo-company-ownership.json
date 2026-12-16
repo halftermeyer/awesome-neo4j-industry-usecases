@@ -65,7 +65,21 @@
       "joinCount": 6,
       "estimatedSqlMs": 14500,
       "sqlQuery": "WITH RECURSIVE ownership AS (\n  SELECT owner_id, company_id, pct / 100.0 AS eff, ARRAY[company_id] AS visited\n  FROM corporate_ownership WHERE company_id = 'COMP-APEX'\n  UNION ALL\n  SELECT co.owner_id, o.company_id, o.eff * (co.pct / 100.0), visited || co.owner_id\n  FROM corporate_ownership co JOIN ownership o ON co.company_id = o.owner_id\n  WHERE NOT co.owner_id = ANY(visited) AND array_length(visited, 1) < 6\n) SELECT owner_id, SUM(eff)*100 FROM ownership GROUP BY owner_id;\n"
-    }
+    },
+    "officialQueries": [
+      {
+        "id": "ownership_chain",
+        "label": "Ownership Chain (Variable-Length)",
+        "writeMode": "read_only",
+        "cypher": "MATCH p=(:Company {company_number: \"02852924\"})-[:OWNS*]-()\nWHERE all(r IN relationships(p) WHERE coalesce(r.ownership_pct_min, 0) >= 0)\nRETURN p"
+      },
+      {
+        "id": "ultimate_beneficial_owner",
+        "label": "Ultimate Beneficial Owner",
+        "writeMode": "read_only",
+        "cypher": "MATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path"
+      }
+    ]
   },
   "rootId": "co_meridian",
   "nodes": [

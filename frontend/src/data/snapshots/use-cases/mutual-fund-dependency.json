@@ -59,6 +59,38 @@
         "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO retail_advisor;\nDENY READ {portfolioCode} ON GRAPH finserv_corp NODES Fund TO retail_advisor;\nDENY READ {positions} ON GRAPH finserv_corp NODES Holdings TO retail_advisor;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role retail_advisor"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "fund_stock_holdings",
+        "label": "Fund Stock Holdings",
+        "writeMode": "read_only",
+        "cypher": "// Match all stocks Fundsmith has invested in\nMATCH path = (:Fund {name: \"Fundsmith Equity I Acc\"})-[:HOLDINGS]->(:Holdings)-[:INVESTED_IN]->(:Stock)\nRETURN path"
+      },
+      {
+        "id": "highest_invested_stock_path",
+        "label": "Highest Invested Stock (Path)",
+        "writeMode": "read_only",
+        "cypher": "// Return path showing single highest invested stock by fund\nMATCH path = (:Fund {name: \"Fundsmith Equity I Acc\"})-[:HOLDINGS]->(:Holdings)-[rel:INVESTED_IN]->(:Stock)\nRETURN path\nORDER BY rel.pct DESC\nLIMIT 1"
+      },
+      {
+        "id": "highest_invested_stock_table",
+        "label": "Highest Invested Stock (Table)",
+        "writeMode": "read_only",
+        "cypher": "// Return table with single highest invested stock by fund\nMATCH (f:Fund {name: \"Fundsmith Equity I Acc\"})-[:HOLDINGS]->(:Holdings)-[rel:INVESTED_IN]->(:Stock)\nRETURN f.name AS fundName, rel.pct AS pctInvestment\nORDER BY rel.pct DESC\nLIMIT 1"
+      },
+      {
+        "id": "overlapping_positions",
+        "label": "Overlapping Fund Positions",
+        "writeMode": "read_only",
+        "cypher": "// Return paths showing all overlapping position\nMATCH path = (:Fund)-[:HOLDINGS]->(:Holdings)-[:INVESTED_IN]->(:Stock)<-[:INVESTED_IN]-(:Holdings)<-[:HOLDINGS]-(:Fund)\nRETURN path"
+      },
+      {
+        "id": "full_overlap_funds",
+        "label": "Funds with 100% Stock Overlap",
+        "writeMode": "read_only",
+        "cypher": "// Return fund with 100% overlap of stocks\nMATCH path = (f1:Fund)-[:HOLDINGS]->(:Holdings)-[i1:INVESTED_IN]->(:Stock)<-[i2:INVESTED_IN]-(:Holdings)<-[:HOLDINGS]-(f2:Fund)\nWHERE ID(f1) > ID(f2)\nWITH f1, f2, COUNT(i1) AS fund1Count, COUNT(i2) AS fund2Count\nWHERE fund1Count = fund2Count\nRETURN f1.name AS fund1Name, fund1Count, fund2Count, f2.name AS fund2Name"
+      }
     ]
   },
   "rootId": "f_vanguard_500",

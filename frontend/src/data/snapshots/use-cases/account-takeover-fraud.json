@@ -78,7 +78,39 @@
       "joinCount": 7,
       "estimatedSqlMs": 6400,
       "sqlQuery": "SELECT c.name, t.amount FROM devices d\nJOIN sessions s ON s.device_id = d.id\nJOIN auth_events a ON a.session_id = s.id\nJOIN phone_changes pc ON pc.session_id = s.id AND pc.ts > a.ts\nJOIN ext_accounts ea ON ea.session_id = s.id AND ea.ts > pc.ts\nJOIN transfers t ON t.session_id = s.id AND t.ts > ea.ts\nJOIN customers c ON c.id = s.customer_id\nWHERE d.risk_level = 'CRITICAL';\n"
-    }
+    },
+    "officialQueries": [
+      {
+        "id": "multi_device_login",
+        "label": "Multi-Device Login Detection",
+        "writeMode": "read_only",
+        "cypher": "// Find all devices and the customers who use them MATCH (d:Device)-[:USED_BY]\u2192(c:Customer)\nMATCH (d:Device)-[:USED_BY]->(c:Customer)\n\n// Count how many different customers use each device WITH d, count(DISTINCT c) as customerCount\nWITH d, count(DISTINCT c) as customerCount\n\n// Flag devices used by more than one customer WHERE customerCount > 1\nWHERE customerCount > 1\n\n// Retrieve the full network: device \u2192 customers \u2192 accounts MATCH path=(d)-[:USED_BY]\u2192(c:Customer)-[:HAS_ACCOUNT]\u2192(a:Account)\nMATCH path=(d)-[:USED_BY]->(c:Customer)-[:HAS_ACCOUNT]->(a:Account)\n\n// Return the suspicious pattern for investigation RETURN path\nRETURN path"
+      },
+      {
+        "id": "device_access_stats",
+        "label": "Device Access Statistics",
+        "writeMode": "read_only",
+        "cypher": "// Get detailed statistics about devices accessing multiple accounts\nMATCH (d:Device)-[:USED_BY]->(c:Customer)-[:HAS_ACCOUNT]->(a:Account)\nWITH d, \n     count(c) as uniqueAccounts,\n     collect(c.customerId) as compromisedCustomers,\n     d.deviceType as deviceType,\n     d.userAgent as userAgent\nWHERE uniqueAccounts > 1\nRETURN d.deviceId as DeviceID,\n       deviceType as DeviceType,\n       userAgent as UserAgent,\n       uniqueAccounts as NumberOfAccounts,\n       compromisedCustomers as CompromisedCustomerIDs\nORDER BY uniqueAccounts DESC"
+      },
+      {
+        "id": "failed_login_clusters",
+        "label": "Failed Login Clusters",
+        "writeMode": "read_only",
+        "cypher": "// Show clusters of failed login attempts within a time window\nMATCH (c:Customer)-[:HAS_SESSION]->(s:Session)\nWHERE s.status = 'failed'\nWITH c, s\nORDER BY s.createdAt\nWITH c,\n     collect({\n         sessionId: s.sessionId,\n         sessionTime: s.createdAt,\n         status: s.status\n     }) as attempts\nWHERE size(attempts) >= 3\nRETURN c.customerId as CustomerID,\n       attempts,\n       size(attempts) as FailedAttempts\nORDER BY FailedAttempts DESC"
+      },
+      {
+        "id": "impossible_travel",
+        "label": "Impossible Travel Detection",
+        "writeMode": "read_only",
+        "cypher": "// Detect rapid location changes within sessions (impossible travel)\nMATCH (c:Customer)-[:HAS_SESSION]->(s:Session)-[:USES_IP]->(ip:IP)-[:LOCATED_IN]->(l:Location)\nWITH c, s, l\nORDER BY s.createdAt\nWITH c,\n     collect({\n         location: l.city + ', ' + l.country,\n         sessionTime: s.createdAt\n     }) as locations\nWHERE size(locations) > 1\nRETURN c.customerId as CustomerID,\n       locations,\n       size(locations) as LocationChanges\nORDER BY LocationChanges DESC"
+      },
+      {
+        "id": "session_pattern_analysis",
+        "label": "Session Pattern Analysis",
+        "writeMode": "read_only",
+        "cypher": "// Analyse session patterns over time\nMATCH (c:Customer)-[:HAS_SESSION]->(s:Session)-[:SESSION_USES_DEVICE]->(d:Device)\nWITH c, d, s\nRETURN c.customerId as CustomerID,\n       d.deviceId as DeviceID,\n       d.deviceType as DeviceType,\n       s.createdAt as SessionTime,\n       s.status as SessionStatus\nORDER BY s.createdAt"
+      }
+    ]
   },
   "rootId": "acct_9941",
   "nodes": [

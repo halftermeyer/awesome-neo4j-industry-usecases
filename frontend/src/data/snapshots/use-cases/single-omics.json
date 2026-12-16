@@ -69,6 +69,38 @@
         "summary": "Donor identifiers and internal budgets redacted via RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO academic_collaborator;\nDENY READ {donorCode} ON GRAPH lifesci_rd NODES Sample TO academic_collaborator;\nDENY READ {budgetUsdK} ON GRAPH lifesci_rd NODES Project TO academic_collaborator;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "differential_expression",
+        "label": "Differential Expression (NAFLD vs Control)",
+        "writeMode": "read_only",
+        "cypher": "// Find all genes differentially expressed in the NAFLD vs Control comparison\nWITH\n  \"COMP001\" AS sid,\n  0.05 AS adjPValueThreshold\nMATCH (comp:Comparison {sid: sid})-[r:FOUND_DIFFERENTIAL]->(gene:Gene)\nWHERE r.adjPValue < adjPValueThreshold\nRETURN\n  gene.symbol AS Gene,\n  r.logFC AS LogFoldChange,\n  r.pValue AS PValue,\n  r.adjPValue AS AdjustedPValue,\n  r.regulated AS Direction\nORDER BY r.adjPValue;"
+      },
+      {
+        "id": "overexpressed_genes",
+        "label": "Overexpressed Genes",
+        "writeMode": "read_only",
+        "cypher": "// Find all genes overexpressed in the NAFLD vs Control comparison\nWITH\n  \"COMP001\" AS sid,\n  0.05 AS adjPValueThreshold,\n  \"up\" AS regulationDirection\nMATCH (comp:Comparison {sid: sid})-[r:FOUND_DIFFERENTIAL]->(gene:Gene)\nWHERE r.adjPValue < adjPValueThreshold AND r.regulated = regulationDirection\nRETURN\n  gene.symbol AS Gene,\n  r.logFC AS LogFoldChange,\n  r.pValue AS PValue,\n  r.adjPValue AS AdjustedPValue,\n  r.regulated AS Direction\nORDER BY r.adjPValue;"
+      },
+      {
+        "id": "tissue_comparison",
+        "label": "Tissue Type Comparison",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  0.05 AS adjPValueThreshold,\n  \"up\" AS regulationDirection\nMATCH (gene:Gene)<-[r:FOUND_DIFFERENTIAL]-(comp:Comparison)\nWHERE r.regulated = regulationDirection AND r.adjPValue < adjPValueThreshold\nWITH gene, count(DISTINCT comp) AS compCount, collect(comp.name) AS comparisons\nWHERE compCount >= 2\nRETURN\n  gene.symbol AS Gene,\n  compCount AS TimesOverexpressed,\n  comparisons AS OverexpressedInComparisons\nORDER BY compCount DESC;"
+      },
+      {
+        "id": "disease_gene_signatures",
+        "label": "Disease Gene Signature Comparison",
+        "writeMode": "read_only",
+        "cypher": "// Compare gene signatures between two diseases\nWITH \"significant\" AS significanceLevel\nMATCH\n  (gene:Gene)<-[r1:FOUND_DIFFERENTIAL]-(comp1:Comparison)-[:STUDIES_DISEASE]->(d1:Disease {name: \"Non-alcoholic fatty liver disease\"}),\n  (gene)<-[r2:FOUND_DIFFERENTIAL]-(comp2:Comparison)-[:STUDIES_DISEASE]->(d2:Disease {name: \"Type 2 Diabetes\"})\nWHERE\n  r1.significance = significanceLevel\n  AND r2.significance = significanceLevel\nRETURN\n  gene.symbol AS SharedGene,\n  r1.logFC AS NAFLD_LogFC,\n  r2.logFC AS T2D_LogFC,\n  r1.regulated AS NAFLD_Direction,\n  r2.regulated AS T2D_Direction;"
+      },
+      {
+        "id": "gene_network_neighborhood",
+        "label": "Gene Network Neighborhood",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"significant\" AS significanceLevel\nMATCH\n  (gene:Gene)<-[r1:FOUND_DIFFERENTIAL]-(comp1:Comparison)-[:STUDIES_DISEASE]->(d1:Disease),\n  (gene)<-[r2:FOUND_DIFFERENTIAL]-(comp2:Comparison)-[:STUDIES_DISEASE]->(d2:Disease)\nWHERE\n  r1.significance = significanceLevel\n  AND r2.significance = significanceLevel\n  AND d1 <> d2\n  AND d1.name < d2.name\nRETURN\n  gene.symbol AS SharedGene,\n  d1.name,\n  r1.logFC AS NAFLD_LogFC,\n  r1.regulated AS NAFLD_Direction,\n  d2.name,\n  r2.logFC AS T2D_LogFC,\n  r2.regulated AS T2D_Direction;"
+      }
     ]
   },
   "rootId": "so_proj",

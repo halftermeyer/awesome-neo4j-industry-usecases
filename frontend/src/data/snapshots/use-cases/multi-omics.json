@@ -67,6 +67,38 @@
         "summary": "Cohort identifiers masked via Neo4j RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_consortium;\nDENY READ {patientCohort} ON GRAPH lifesci_rd NODES Disease TO external_consortium;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "cross_omics_summary",
+        "label": "Cross-Omics Summary Statistics",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"COMP001\" AS sid,\n  0 AS logFCThreshold\nMATCH (c:Comparison {sid: sid})-[fd1:FOUND_DIFFERENTIAL]->(g:Gene)-[:CODES]->(p:Protein)<-[fd2:FOUND_DIFFERENTIAL]-(c)\nRETURN\n  g.symbol AS Gene,\n  g.name AS GeneName,\n  fd1.logFC AS `mRNA Fold Change`,\n  fd2.logFC AS `Protein Fold Change`,\n  CASE WHEN fd1.logFC > logFCThreshold AND fd2.logFC > logFCThreshold THEN 'Concordant (Overexpression)'\n       WHEN fd1.logFC < logFCThreshold AND fd2.logFC < logFCThreshold THEN 'Concordant (Underexpression)'\n       ELSE 'Discordant' END AS Regulation;"
+      },
+      {
+        "id": "project_overview",
+        "label": "Project Overview Statistics",
+        "writeMode": "read_only",
+        "cypher": "WITH\n  \"COMP002\" AS sid,\n  0 AS logFCThreshold\nMATCH\n  (c:Comparison {sid: sid})-[fd1:FOUND_DIFFERENTIAL]->(g:Gene)-[:CODES]->(p:Protein)<-[fd2:FOUND_DIFFERENTIAL]-(c)\nWHERE\n  fd1.logFC > logFCThreshold AND fd2.logFC > logFCThreshold\nRETURN\n  g.symbol AS Gene,\n  g.name AS GeneName,\n  fd1.logFC AS `mRNA Fold Change`,\n  fd2.logFC AS `Protein Fold Change`"
+      },
+      {
+        "id": "differential_protein_expression",
+        "label": "Differential Protein Expression",
+        "writeMode": "read_only",
+        "cypher": "MATCH (c:Comparison {sid: 'COMP009'})-[fd:FOUND_DIFFERENTIAL]->(p:Protein)\nWHERE fd.correlation >= 0.85 AND fd.correlation <= 0.92\nRETURN c,fd,p"
+      },
+      {
+        "id": "post_transcriptional_regulation",
+        "label": "Post-Transcriptional Regulation",
+        "writeMode": "read_only",
+        "cypher": "// Proteomics-only changes - Identify post-transcriptional regulation\nWITH\n  \"Proteomics\" AS experimentType,\n  1.5 AS logFCThreshold,\n  0.05 AS pValueThreshold\nMATCH\n  (exp:Experiment {type: experimentType})-[r:HAS_VALUE]->(protein:Protein),\n  (protein)<-[:CODES]-(gene:Gene)<-[fd:FOUND_DIFFERENTIAL]-(comp:Comparison)-[:COMPARES]->(exp)\nWHERE\n  r.pValue < pValueThreshold AND abs(r.logFC) > logFCThreshold\n  AND fd.regulated <> r.regulated\nRETURN\n  protein.name AS Protein,\n  gene.symbol AS Gene,\n  r.logFC AS logFC,\n  r.pValue AS PValue,\n  r.regulated AS Direction;"
+      },
+      {
+        "id": "disease_protein_association",
+        "label": "Disease-Protein Association",
+        "writeMode": "read_only",
+        "cypher": "// Find proteins associated with a given disease (e.g., Non-alcoholic fatty liver disease)\nWITH \"Non-alcoholic fatty liver disease\" AS diseaseName\nMATCH (d:Disease {name: diseaseName})<-[:RELATED_TO]-(g:Gene)-[:CODES]->(p:Protein)-[:ASSOCIATED_WITH]->(go:GO)\nRETURN\n  g.symbol AS Gene,\n  p.sid AS Protein,\n  go.name AS `Biological Process`\nORDER BY Gene;"
+      }
     ]
   },
   "rootId": "mo_g1",

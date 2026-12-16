@@ -79,7 +79,39 @@
       "joinCount": 7,
       "estimatedSqlMs": 6800,
       "sqlQuery": "WITH RECURSIVE journey AS (\n  SELECT id, patient_id, next_enc_id, 1 AS step FROM encounters WHERE patient_id = 'PAT-402'\n  UNION ALL SELECT e.id, e.patient_id, e.next_enc_id, j.step + 1\n  FROM encounters e JOIN journey j ON e.id = j.next_enc_id\n) SELECT * FROM journey JOIN diagnoses d ON ... JOIN prescriptions rx ON ...;\n"
-    }
+    },
+    "officialQueries": [
+      {
+        "id": "patient_prescriptions",
+        "label": "Patient Prescriptions",
+        "writeMode": "read_only",
+        "cypher": "// Get all the drugs a patient has been prescribed\nMATCH (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:PRESCRIBED]->(d:Drug)\nRETURN p.name AS Name, collect(DISTINCT d.name) AS `Prescribed Drugs`;"
+      },
+      {
+        "id": "patient_diagnoses",
+        "label": "Patient Diagnoses",
+        "writeMode": "read_only",
+        "cypher": "// Get all the conditions a patient has been diagnosed with\nMATCH (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c:Condition)\nRETURN p.name AS Name, collect(DISTINCT c.description) AS conditions;"
+      },
+      {
+        "id": "patient_full_journey",
+        "label": "Full Patient Journey",
+        "writeMode": "read_only",
+        "cypher": "MATCH\n    (p:Patient {id: '987-223-1345'})-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c:Condition),\n    (c)<-[:DIAGNOSED]-(:Encounter)<-[:HAS_ENCOUNTER]-(other:Patient)-[:HAS_ENCOUNTER]->(:Encounter)-[:DIAGNOSED]->(c2:Condition)\nWHERE c <> c2\nRETURN c2.code AS Code, c2.description AS Description, count(DISTINCT other) AS PatientCount\nORDER BY PatientCount DESC;"
+      },
+      {
+        "id": "condition_comorbidities",
+        "label": "Condition Comorbidities",
+        "writeMode": "read_only",
+        "cypher": "// What are the comorbidities associated with particular `Condition`?\nMATCH (c1:Condition {code: '38341003'})<-[:DIAGNOSED]-(:Encounter)-[:DIAGNOSED]->(c2:Condition)\nWHERE c1 <> c2\nRETURN c2.code AS Code, c2.description AS Description, count(*) AS Occurrences\nORDER BY Occurrences DESC;"
+      },
+      {
+        "id": "provider_patients",
+        "label": "Provider Patient List",
+        "writeMode": "read_only",
+        "cypher": "//* Given a provider what patients have they seen?\nMATCH (p:Provider {id: 'prov-002'})<-[:ATTENDED_BY]-(:Encounter)<-[:HAS_ENCOUNTER]-(pt:Patient)\nRETURN pt.id AS PatientId, pt.name AS `Patient Name`, count(*) AS Encounters\nORDER BY Encounters DESC;"
+      }
+    ]
   },
   "rootId": "pat_01",
   "nodes": [

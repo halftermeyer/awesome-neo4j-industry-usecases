@@ -156,8 +156,8 @@
         "region": "EU/NA"
       },
       "hop": 1,
-      "x": 693.1,
-      "y": 446.1,
+      "x": 785.6,
+      "y": 353.8,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -177,8 +177,8 @@
         "region": "EU"
       },
       "hop": 1,
-      "x": 308.2,
-      "y": 355.1,
+      "x": 612.3,
+      "y": 483.0,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -198,9 +198,9 @@
         "leadTimeDays": 28,
         "unitCostUsd": 1840
       },
-      "hop": 2,
-      "x": 835.5,
-      "y": 197.4,
+      "hop": 1,
+      "x": 363.4,
+      "y": 405.4,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -221,8 +221,8 @@
         "unitCostUsd": 960
       },
       "hop": 2,
-      "x": 781.3,
-      "y": 482.6,
+      "x": 835.5,
+      "y": 197.4,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -243,7 +243,7 @@
         "unitCostUsd": 1120
       },
       "hop": 2,
-      "x": 284.5,
+      "x": 781.3,
       "y": 482.6,
       "extraLabels": [
         "CommercialArtifact"
@@ -264,9 +264,9 @@
         "stockDays": 6,
         "unitCostUsd": 410
       },
-      "hop": 3,
-      "x": 1023.4,
-      "y": 254.0,
+      "hop": 2,
+      "x": 284.5,
+      "y": 482.6,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -287,8 +287,8 @@
         "unitCostUsd": 220
       },
       "hop": 3,
-      "x": 693.4,
-      "y": 579.9,
+      "x": 1023.4,
+      "y": 254.0,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -308,9 +308,9 @@
         "stockDays": 18,
         "unitCostUsd": 185
       },
-      "hop": 3,
-      "x": 96.6,
-      "y": 426.0,
+      "hop": 2,
+      "x": 338.7,
+      "y": 197.4,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -331,8 +331,8 @@
         "unitCostUsd": 130
       },
       "hop": 3,
-      "x": 426.6,
-      "y": 100.1,
+      "x": 144.7,
+      "y": 417.0,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -352,9 +352,9 @@
         "stockDays": 14,
         "unitCostUsd": 1240
       },
-      "hop": 2,
-      "x": 338.7,
-      "y": 197.4,
+      "hop": 1,
+      "x": 372.1,
+      "y": 242.1,
       "extraLabels": [
         "CommercialArtifact"
       ]
@@ -490,6 +490,61 @@
       "type": "HAS_PART",
       "properties": {
         "qty": 4
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm13",
+      "source": "bm_asm1",
+      "target": "bm_asm2",
+      "type": "REQUIRES",
+      "properties": {
+        "note": "Sub-assembly: inverter requires thermal management"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm14",
+      "source": "bm_prod",
+      "target": "bm_asm1",
+      "type": "REQUIRES",
+      "properties": {
+        "qty": 1
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm15",
+      "source": "bm_asm1",
+      "target": "bm_cg2",
+      "type": "REQUIRES",
+      "properties": {
+        "note": "Assembly config selection"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm16",
+      "source": "bm_cg1",
+      "target": "bm_p3",
+      "type": "HAS_OPTION",
+      "properties": {
+        "note": "Direct part alternative"
+      },
+      "onCriticalPath": false,
+      "weight": 1.0
+    },
+    {
+      "id": "bm17",
+      "source": "bm_prod",
+      "target": "bm_p5",
+      "type": "HAS_PART",
+      "properties": {
+        "qty": 12
       },
       "onCriticalPath": false,
       "weight": 1.0

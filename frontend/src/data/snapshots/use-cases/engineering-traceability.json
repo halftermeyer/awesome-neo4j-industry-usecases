@@ -63,6 +63,38 @@
         "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tuv_auditor;\nDENY READ {contractPenaltyUsdK} ON GRAPH manufacturing NODES CustomerRequest TO tuv_auditor;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "customer_request_lookup",
+        "label": "Customer Request Lookup",
+        "writeMode": "read_only",
+        "cypher": "MATCH (x:CustomerRequest {id:\"CR001\"})\nRETURN x"
+      },
+      {
+        "id": "requirement_trace_path",
+        "label": "Requirement Trace Path (QPP)",
+        "writeMode": "read_only",
+        "cypher": "MATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\nOPTIONAL MATCH opt1_path=(y)\n  (()-[:IMPLEMENTED_BY|DEPENDS_ON]->(d:Design))*\n  ()-[:TESTED_BY]->{0,1}(t)\nRETURN path, opt1_path"
+      },
+      {
+        "id": "requirement_to_design",
+        "label": "Requirements to Design Traceability",
+        "writeMode": "read_only",
+        "cypher": "MATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\n(()-[:IMPLEMENTED_BY|DEPENDS_ON]->(ds:Design WHERE ds.status <> \"Complete\"))*(d)\nOPTIONAL MATCH opt = (d)-[:TESTED_BY]->{0,1}(t:TestCase WHERE t.status <> \"Passed\")\nRETURN path, opt"
+      },
+      {
+        "id": "test_to_design_trace",
+        "label": "Test Case to Design Trace",
+        "writeMode": "read_only",
+        "cypher": "MATCH path = (tc:TestCase {id: \"TC012\"})<-[:TESTED_BY]-(d:Design)\n<-[:DEPENDS_ON]-*(:Design)\n<-[:IMPLEMENTED_BY]-(requirement)<-[:SATISFIES]-(request)\nRETURN path"
+      },
+      {
+        "id": "full_traceability_chain",
+        "label": "Full Traceability Chain",
+        "writeMode": "read_only",
+        "cypher": "MATCH path = (x:CustomerRequest {id:\"CR001\"})-[:SATISFIES]->{0,1}(y:Requirement)\nOPTIONAL MATCH opt1_path=(y)\n  (()-[:IMPLEMENTED_BY|DEPENDS_ON]->(d:Design))*\n  ()-[:TESTED_BY]->{0,1}(t)\nRETURN path, opt1_path"
+      }
     ]
   },
   "rootId": "et_cr1",

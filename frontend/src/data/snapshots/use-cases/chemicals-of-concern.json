@@ -65,6 +65,32 @@
         "summary": "Commercial revenue and rival supplier codes masked via RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO supplier_auditor;\nDENY READ {euRevenueUsdM} ON GRAPH lifesci_cq NODES Product TO supplier_auditor;\nDENY READ {supplierCode} ON GRAPH lifesci_cq NODES Material TO supplier_auditor;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "chemical_synonyms",
+        "label": "Chemical Synonyms (Variable-Length Path)",
+        "writeMode": "read_only",
+        "cypher": "// Every name a chemical is known by, starting from any one synonym\nWITH 'Red Dye No. 3' AS aliasName\nMATCH\n      (:Synonym {name: aliasName})-[:ALIAS_OF]->(c:Chemical)\nMATCH\n      (c)<-[:ALIAS_OF]-(alias:Synonym)\nRETURN\n      c.name AS Chemical,\n      collect(alias.name) AS `All Known Names`;"
+      },
+      {
+        "id": "chemical_product_impact",
+        "label": "Product Impact at Any Depth",
+        "writeMode": "read_only",
+        "cypher": "// Every product a chemical reaches, at any depth in the formulation\nWITH 'Erythrosine' AS chemicalName\nMATCH\n      (c:Chemical {name: chemicalName})-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)\nRETURN\n      c.name AS Chemical,\n      collect(DISTINCT p.name) AS `Products Containing Chemical`;"
+      },
+      {
+        "id": "synonym_product_search",
+        "label": "Search by Synonym to Products",
+        "writeMode": "read_only",
+        "cypher": "// Search by any synonym and reach every affected product\nWITH 'FD&C Red 3' AS aliasName\nMATCH\n      (:Synonym {name: aliasName})-[:ALIAS_OF]->(c:Chemical)-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)\nRETURN\n      c.name AS Chemical,\n      collect(DISTINCT p.name) AS `Affected Products`;"
+      },
+      {
+        "id": "site_chemical_production",
+        "label": "Sites Producing Affected Products",
+        "writeMode": "read_only",
+        "cypher": "// Which sites produce products containing this chemical\nWITH 'Erythrosine' AS chemicalName\nMATCH\n      (c:Chemical {name: chemicalName})-[:CONTAINED_IN]->(m:Material),\n      (m)-[:COMPONENT_OF*0..]->(:Material)-[:USED_IN]->(p:Product)-[:MADE_AT]->(s:Site)\nRETURN\n      s.name AS Site,\n      collect(DISTINCT p.name) AS Products\nORDER BY Site;"
+      }
     ]
   },
   "rootId": "cc_ch1",

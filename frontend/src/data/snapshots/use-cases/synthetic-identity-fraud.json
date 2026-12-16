@@ -69,6 +69,38 @@
         "summary": "Raw SSNs masked while preserving graph ring connectivity.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO credit_underwriter;\nDENY READ {ssn} ON GRAPH finserv_tx NODES Customer TO credit_underwriter;\nDENY READ {ocrAnomaly} ON GRAPH finserv_tx NODES Passport TO credit_underwriter;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "shared_email_customers",
+        "label": "Customers Sharing Email",
+        "writeMode": "read_only",
+        "cypher": "// Match all customers sharing an email\nMATCH path=(c1:Customer)-[:HAS_EMAIL]->(email)<-[:HAS_EMAIL]-(c2:Customer)\nRETURN path"
+      },
+      {
+        "id": "shared_email_all",
+        "label": "All People Sharing Email",
+        "writeMode": "read_only",
+        "cypher": "// Match all customers sharing an email\nMATCH path=(c1:Customer)-[]->(email:Email)<-[]-(c2:Customer)\nRETURN path"
+      },
+      {
+        "id": "shared_pii_customers",
+        "label": "Customers Sharing PII",
+        "writeMode": "read_only",
+        "cypher": "// Match all people sharing an email\nMATCH path=(c1:Customer)-[:HAS_EMAIL]->(:Email)<-[:HAS_EMAIL]-(c2:Customer)\nRETURN path"
+      },
+      {
+        "id": "identity_cluster_merge",
+        "label": "Identity Cluster Merge",
+        "writeMode": "read_only",
+        "cypher": "// Match all customers sharing an email, phone or passport number\nMATCH path=(c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]->(info)<-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]-(c2:Customer)\nRETURN path"
+      },
+      {
+        "id": "gds_wcc_component",
+        "label": "GDS WCC Component Detection",
+        "writeMode": "write_preview",
+        "cypher": "// Match all customers sharing an email, phone or passport number\nMATCH (c1:Customer)-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]->(info)<-[:HAS_EMAIL|HAS_PHONE|HAS_PASSPORT]-(c2:Customer)\nWHERE ID(c1) > ID(c2)\nCREATE (c1)-[:LINKED]->(c2)"
+      }
     ]
   },
   "rootId": "syn_c1",

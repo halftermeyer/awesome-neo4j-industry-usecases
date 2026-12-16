@@ -67,6 +67,32 @@
         "summary": "Customer ARR and financial SLA penalties masked via RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO dc_technician;\nDENY READ {arrUsdM} ON GRAPH agnostic_ent NODES Customer TO dc_technician;\nDENY READ {penaltyPerMinUsd} ON GRAPH agnostic_ent NODES Service TO dc_technician;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "services_for_customers",
+        "label": "Services Delivering to Customers",
+        "writeMode": "read_only",
+        "cypher": "// Match all service delivering a service used by customers\nMATCH path=(:Software)-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;"
+      },
+      {
+        "id": "service_for_software",
+        "label": "Service Chain for Software GraphDB",
+        "writeMode": "read_only",
+        "cypher": "// Match all service delivering a service used by customer for software GraphDB\nMATCH path=(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;"
+      },
+      {
+        "id": "complete_service_chain_graphdb",
+        "label": "Complete Service Chain (GraphDB)",
+        "writeMode": "read_only",
+        "cypher": "// Match a complete service chain for the software GraphDB\nMATCH path=(:Rack)<-[:IN_RACK]-(:Section)<-[:IN_SECTION]-(:Datacenter)<-[:LOCATED_IN]-(:Server)<-[:INSTALLED_ON]-(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path"
+      },
+      {
+        "id": "complete_service_chain_all",
+        "label": "Complete Service Chain (All)",
+        "writeMode": "read_only",
+        "cypher": "// Match a complete service chain\nMATCH path=(:Rack)<-[:IN_RACK]-(:Section)<-[:IN_SECTION]-(:Datacenter)<-[:LOCATED_IN]-(:Server)<-[:INSTALLED_ON]-(:Software {swName: 'GraphDB'})-[:DELIVERS]->(:Service)-[:USED_BY]->(:Customer)\nRETURN path;"
+      }
     ]
   },
   "rootId": "it_dc1",

@@ -66,6 +66,38 @@
         "summary": "VIP account balances and RM contact info masked via RBAC.",
         "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_analyst;\nDENY READ {rmContact} ON GRAPH finserv_tx NODES Customer TO branch_analyst;\nDENY READ {balanceUsdM} ON GRAPH finserv_tx NODES Account TO branch_analyst;"
       }
+    ],
+    "officialQueries": [
+      {
+        "id": "recent_deposits",
+        "label": "Recent Deposits with Context",
+        "writeMode": "read_only",
+        "cypher": "// Find all deposits in the last month with customer and account context\nMATCH path = (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.timestamp > datetime()-duration('P1M')\nAND t.type = \"CASH_DEPOSIT\"\n\nRETURN path"
+      },
+      {
+        "id": "deposit_tabular_analysis",
+        "label": "Deposit Tabular Analysis",
+        "writeMode": "read_only",
+        "cypher": "// Same query returning tabular data for analysis\nMATCH (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.timestamp > datetime()-duration('P1M')\nAND t.type = \"CASH_DEPOSIT\"\n\nRETURN \n    c.customerId,\n    a.accountNumber,\n    t.amount,\n    t.timestamp\nORDER BY t.timestamp DESC"
+      },
+      {
+        "id": "high_value_depositors",
+        "label": "High-Value Depositor Identification",
+        "writeMode": "read_only",
+        "cypher": "// Find consistent high-value depositors for retention and premium pricing\nMATCH (c:Customer)-[:HAS_ACCOUNT]->(a:Account)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.type = \"CASH_DEPOSIT\" \nAND t.timestamp > datetime()-duration('P3M')\n\nWITH c, a, t,\n  CASE \n    WHEN t.timestamp > datetime()-duration('P1M') THEN 'current'\n    ELSE 'prior_two_months' \n  END AS period\n\nWITH c, period, SUM(t.amount) AS total_deposits, COUNT(t) AS transaction_count\nWHERE total_deposits > 0\n\nWITH c, \n  COALESCE(SUM(CASE WHEN period = 'current' THEN total_deposits END), 0) AS current_month,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN total_deposits END), 0) AS prior_two_months,\n  COALESCE(SUM(CASE WHEN period = 'current' THEN transaction_count END), 0) AS current_txn_count,\n  COALESCE(SUM(CASE WHEN period = 'prior_two_months' THEN transaction_count END), 0) AS prior_txn_count\n\n// Filter for consistent depositors (maintained at least 50% of deposit level)\nWHERE current_month > 0 \nAND prior_two_months > 0\nAND (current_month / prior_two_months) >= 0.5\n\n// Return customer analysis with retention priority scoring\nMATCH (c)-[:HAS_ACCOUNT]->(a:Account)\nRETURN \n    c.customerId,\n    current_month,\n    prior_two_months,\n    current_month + prior_two_months AS total_deposits_3m,\n    current_txn_count + prior_txn_count AS total_transactions,\n    (current_month + prior_two_months) / (current_txn_count + prior_txn_count) AS avg_deposit_size,\n    current_month / prior_two_months AS consistency_ratio,\n    count(DISTINCT a) AS account_count,\n    // Priority score for retention campaigns\n    (current_month + prior_two_months) * (current_month / prior_two_months) AS retention_priority_score\nORDER BY retention_priority_score DESC"
+      },
+      {
+        "id": "household_account_network",
+        "label": "Household Account Network",
+        "writeMode": "read_only",
+        "cypher": "// Visualize household banking relationships and shared account networks\nMATCH path = (c1:Customer)-[:HAS_ACCOUNT]->(a:Account)<-[:HAS_ACCOUNT]-(c2:Customer)\nWHERE c1.customerId < c2.customerId  // Avoid duplicate pairs\n\n// Include transaction paths for shared accounts\nOPTIONAL MATCH txPath = (a)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.timestamp > datetime()-duration('P3M')\nAND t.type = \"CASH_DEPOSIT\"\n\n// Return all paths showing household connections\nWITH path, collect(txPath) as transactionPaths\nLIMIT 25\n\nRETURN path, transactionPaths"
+      },
+      {
+        "id": "relationship_banking_patterns",
+        "label": "Relationship Banking Patterns",
+        "writeMode": "read_only",
+        "cypher": "// Analyze household/relationship banking patterns through shared accounts\nMATCH (c1:Customer)-[:HAS_ACCOUNT]->(a:Account)<-[:HAS_ACCOUNT]-(c2:Customer)\nWHERE c1.customerId < c2.customerId  // Avoid duplicate pairs\nWITH c1, c2, a\n\n// Get deposit activity for shared accounts over last 3 months\nOPTIONAL MATCH (a)-[:PERFORMS]->(t:Transaction)-[:BENEFITS_TO]->(a)\nWHERE t.timestamp > datetime()-duration('P3M')\nAND t.type = \"CASH_DEPOSIT\"\n\n// Calculate household deposit metrics\nWITH c1, c2, a, \n     count(t) as depositCount,\n     coalesce(sum(t.amount), 0) as totalDeposits,\n     coalesce(avg(t.amount), 0) as avgDepositSize\n\n// Aggregate at household level\nWITH c1, c2,\n     collect(a.accountNumber) as sharedAccounts,\n     count(a) as numberOfSharedAccounts,\n     sum(depositCount) as totalTransactions,\n     sum(totalDeposits) as householdDepositValue,\n     avg(avgDepositSize) as avgHouseholdDepositSize\n\n// Calculate household banking potential\nRETURN \n    c1.customerId as primaryCustomer,\n    c2.customerId as relationshipCustomer,\n    numberOfSharedAccounts,\n    householdDepositValue,\n    totalTransactions,\n    avgHouseholdDepositSize,\n    // Household value score for relationship banking offers\n    householdDepositValue * numberOfSharedAccounts as householdValue\nORDER BY householdValue DESC"
+      }
     ]
   },
   "rootId": "c_meridian_treas",
