@@ -628,15 +628,12 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const resolveEndpoint = (lbl: string, superMatch: typeof superSrc): Vec3 | undefined => {
           if (superMatch) {
             if (hierarchyMode === "isa") return superMatch.isaPos3D;
-            // In Venn mode, anchor cleanly onto the upper-outer rim of the translucent 3D Venn shell
+            // In Venn mode, anchor cleanly onto the top rim of the translucent 3D Venn shell so the loop blooms upward in open space
             const c = superMatch.center3D;
-            const rLen = Math.hypot(c.x, c.z);
-            const rx = rLen > 1 ? c.x / rLen : 0.7;
-            const rz = rLen > 1 ? c.z / rLen : 0.7;
             return {
-              x: c.x + rx * superMatch.radius3D * 0.62,
-              y: c.y - superMatch.radius3D * 0.74,
-              z: c.z + rz * superMatch.radius3D * 0.62,
+              x: c.x,
+              y: c.y - superMatch.radius3D * 0.96,
+              z: c.z,
             };
           }
           return posMap.get(lbl);
