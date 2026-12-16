@@ -18,6 +18,78 @@ interface GraphModelViewProps {
 
 type ModelSubTab = "schema" | "graph-type" | "ontology";
 
+const CYPHER_DDL_TOKEN_RE =
+  /(\/\/[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(:\s*`[^`]+`|:[A-Z][A-Za-z0-9_]*)|\b(ALTER|CURRENT|GRAPH|TYPE|SET|REQUIRE|KEY|NOT|NULL|IS|NODE|RELATIONSHIP|CONSTRAINT|FOR|UNIQUE|CREATE|DROP|IF|EXISTS)\b|\b(STRING|INTEGER|FLOAT|BOOLEAN|DATE|DATETIME|TIME|DURATION|POINT|LIST)\b|\b([a-z][A-Za-z0-9_]*)(?=\s*::)|(\b\d+(?:\.\d+)?\b)|([{}()[\],;:=>-]+)/g;
+
+function highlightCypherGraphType(code: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let key = 0;
+  for (const m of code.matchAll(CYPHER_DDL_TOKEN_RE)) {
+    const idx = m.index ?? 0;
+    if (idx > lastIndex) out.push(code.slice(lastIndex, idx));
+    const [full, cmt, str, lblOrRel, kw, dtype, prop, num, punct] = m;
+    if (cmt) {
+      out.push(<span key={key++} className="cy-cmt">{full}</span>);
+    } else if (str) {
+      out.push(<span key={key++} className="cy-str">{full}</span>);
+    } else if (lblOrRel) {
+      const isRel = /^:\s*`?[A-Z0-9_]+`?$/.test(lblOrRel) && !/[a-z]/.test(lblOrRel);
+      out.push(<span key={key++} className={isRel ? "cy-rel" : "cy-lbl"}>{full}</span>);
+    } else if (kw) {
+      out.push(<span key={key++} className="cy-kw">{full}</span>);
+    } else if (dtype) {
+      out.push(<span key={key++} className="cy-type">{full}</span>);
+    } else if (prop) {
+      out.push(<span key={key++} className="cy-prop">{full}</span>);
+    } else if (num) {
+      out.push(<span key={key++} className="cy-num">{full}</span>);
+    } else if (punct) {
+      out.push(<span key={key++} className="cy-punct">{full}</span>);
+    } else {
+      out.push(full);
+    }
+    lastIndex = idx + full.length;
+  }
+  if (lastIndex < code.length) out.push(code.slice(lastIndex));
+  return out;
+}
+
+const JSON_TOKEN_RE =
+  /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([{}[\],:])/g;
+
+function highlightJson(code: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let key = 0;
+  for (const m of code.matchAll(JSON_TOKEN_RE)) {
+    const idx = m.index ?? 0;
+    if (idx > lastIndex) out.push(code.slice(lastIndex, idx));
+    const [full, str, colon, boolOrNull, num, punct] = m;
+    if (str && colon) {
+      out.push(
+        <React.Fragment key={key++}>
+          <span className="cy-prop">{str}</span>
+          <span className="cy-punct">{colon}</span>
+        </React.Fragment>
+      );
+    } else if (str) {
+      out.push(<span key={key++} className="cy-str">{str}</span>);
+    } else if (boolOrNull) {
+      out.push(<span key={key++} className="cy-bool">{boolOrNull}</span>);
+    } else if (num) {
+      out.push(<span key={key++} className="cy-num">{num}</span>);
+    } else if (punct) {
+      out.push(<span key={key++} className="cy-punct">{punct}</span>);
+    } else {
+      out.push(full);
+    }
+    lastIndex = idx + full.length;
+  }
+  if (lastIndex < code.length) out.push(code.slice(lastIndex));
+  return out;
+}
+
 export const GraphModelView: React.FC<GraphModelViewProps> = ({
   graph,
   industryColor,
@@ -360,7 +432,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
           className="code-block"
           style={{ maxHeight: 360, overflowY: "auto", fontSize: 10.5 }}
         >
-          {cypherGraphType}
+          {highlightCypherGraphType(cypherGraphType)}
         </pre>
       )}
 
@@ -369,7 +441,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
           className="code-block"
           style={{ maxHeight: 360, overflowY: "auto", fontSize: 10.5 }}
         >
-          {ontologySpecJson}
+          {highlightJson(ontologySpecJson)}
         </pre>
       )}
     </div>

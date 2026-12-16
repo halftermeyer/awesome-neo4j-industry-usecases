@@ -485,12 +485,35 @@ select {
 }
 .cy-lbl {
   color: #ffd36b;
+  font-weight: 600;
 }
 .cy-rel {
   color: #4fe39a;
+  font-weight: 600;
 }
 .cy-str {
   color: #ffa24d;
+}
+.cy-type {
+  color: #c4b5fd;
+  font-weight: 600;
+}
+.cy-prop {
+  color: #93c5fd;
+}
+.cy-cmt {
+  color: #64748b;
+  font-style: italic;
+}
+.cy-num {
+  color: #f472b6;
+}
+.cy-bool {
+  color: #5dd8ff;
+  font-weight: 600;
+}
+.cy-punct {
+  color: #7c93b8;
 }
 
 .telemetry-grid {
