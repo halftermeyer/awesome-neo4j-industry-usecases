@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { buildLabelColorMap } from "../lib/labelColors";
+import {
+  downloadTextFile,
+  generateCypherGraphType,
+  generateOntologyGraphSpec,
+} from "../lib/schemaArtifacts";
 import type { UseCaseGraphPayload } from "../types/demo";
 
 interface GraphModelViewProps {
@@ -8,6 +13,8 @@ interface GraphModelViewProps {
   expanded?: boolean;
   onCloseModal?: () => void;
 }
+
+type ModelSubTab = "diagram" | "graph-type" | "ontology";
 
 interface SchemaNode {
   label: string;
@@ -37,9 +44,14 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
   onCloseModal,
 }) => {
   const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
+  const [subTab, setSubTab] = useState<ModelSubTab>("diagram");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const width = expanded ? 720 : 340;
-  const height = expanded ? 390 : 235;
+  const height = expanded ? 370 : 218;
+
+  const cypherGraphType = useMemo(() => generateCypherGraphType(graph), [graph]);
+  const ontologySpecJson = useMemo(() => generateOntologyGraphSpec(graph), [graph]);
 
   const { schemaNodes, schemaEdges } = useMemo(() => {
     const labelMap = new Map<
@@ -47,7 +59,6 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
       { count: number; props: Set<string>; redacted: Set<string> }
     >();
 
-    // Seed from observed graph nodes so property keys & counts are 100% live
     for (const n of graph.nodes) {
       const entry = labelMap.get(n.label) || {
         count: 0,
@@ -60,7 +71,6 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
       labelMap.set(n.label, entry);
     }
 
-    // Also include any declared schema labels not present in the sample
     for (const lbl of graph.useCase.labels || []) {
       if (!labelMap.has(lbl)) {
         labelMap.set(lbl, { count: 0, props: new Set(["id", "name"]), redacted: new Set() });
@@ -90,9 +100,11 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
       };
     });
 
-    // Deduplicate directed (sourceLabel)-[type]->(targetLabel) patterns from live edges
     const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
-    const edgeCounts = new Map<string, { source: string; target: string; type: string; count: number }>();
+    const edgeCounts = new Map<
+      string,
+      { source: string; target: string; type: string; count: number }
+    >();
 
     for (const e of graph.edges) {
       const s = nodeById.get(e.source);
@@ -107,7 +119,10 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
       }
     }
 
-    const pairGroups = new Map<string, Array<{ source: string; target: string; type: string; count: number }>>();
+    const pairGroups = new Map<
+      string,
+      Array<{ source: string; target: string; type: string; count: number }>
+    >();
     for (const rec of edgeCounts.values()) {
       const pk = [rec.source, rec.target].sort().join("--");
       const arr = pairGroups.get(pk) || [];
@@ -139,10 +154,20 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
     [schemaNodes]
   );
 
-  const nodeRadius = expanded ? 30 : 21;
+  const handleCopy = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Fallback if clipboard API unavailable
+    }
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey(null), 1500);
+  };
+
+  const nodeRadius = expanded ? 29 : 20;
 
   const content = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
       <div
         style={{
           display: "flex",
@@ -152,11 +177,17 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
         }}
       >
         <div>
-          <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: expanded ? 17 : 12.5 }}>
-            Graph Data Model — {graph.useCase.title}
+          <div
+            style={{
+              fontFamily: "var(--font-display)",
+              fontWeight: 700,
+              fontSize: expanded ? 17 : 12.5,
+            }}
+          >
+            Graph Model — {graph.useCase.title}
           </div>
           <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-            {schemaNodes.length} Node Labels · {schemaEdges.length} Directed Relationship Patterns · db:
+            {schemaNodes.length} Node Types · {schemaEdges.length} Relationship Patterns · db:
             {graph.useCase.database}
           </div>
         </div>
@@ -167,219 +198,311 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
         )}
       </div>
 
-      {/* Interactive SVG Neo4j Schema Diagram */}
-      <div
-        style={{
-          borderRadius: 12,
-          border: "1px solid var(--panel-border)",
-          background: "rgba(3, 8, 22, 0.72)",
-          overflow: "hidden",
-        }}
-      >
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          style={{ width: "100%", height: "auto", display: "block" }}
-          role="img"
-          aria-label={`Graph data model for ${graph.useCase.title}`}
+      {/* Sub-view Switcher: Visual Diagram | Cypher Graph Type | Ontology Graph Spec */}
+      <div className="segmented" style={{ alignSelf: "stretch", display: "flex" }}>
+        <button
+          style={{ flex: 1, fontSize: 10.5, padding: "4px 6px" }}
+          className={subTab === "diagram" ? "active" : ""}
+          onClick={() => setSubTab("diagram")}
         >
-          <defs>
-            <marker
-              id={`arrow-${expanded ? "modal" : "panel"}`}
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7dd3fc" />
-            </marker>
-          </defs>
-
-          {/* Directed Schema Relationships */}
-          {schemaEdges.map((e) => {
-            const s = nodeByLabel.get(e.source);
-            const t = nodeByLabel.get(e.target);
-            if (!s || !t) return null;
-
-            const isHot = !hoveredLabel || hoveredLabel === s.label || hoveredLabel === t.label;
-
-            if (e.isSelfLoop) {
-              const lx = s.x + nodeRadius * 0.7;
-              const ly = s.y - nodeRadius * 0.7;
-              const loopPath = `M ${s.x + nodeRadius * 0.45} ${s.y - nodeRadius * 0.85} C ${
-                s.x + nodeRadius * 2.2
-              } ${s.y - nodeRadius * 2.4}, ${s.x + nodeRadius * 2.6} ${s.y + nodeRadius * 0.4}, ${
-                s.x + nodeRadius * 0.95
-              } ${s.y + nodeRadius * 0.25}`;
-              return (
-                <g key={e.id} opacity={isHot ? 0.92 : 0.2}>
-                  <path
-                    d={loopPath}
-                    fill="none"
-                    stroke="#4fe39a"
-                    strokeWidth={1.6}
-                    markerEnd={`url(#arrow-${expanded ? "modal" : "panel"})`}
-                  />
-                  <text
-                    x={lx + nodeRadius * 1.15}
-                    y={ly - nodeRadius * 0.5}
-                    fill="#4fe39a"
-                    fontSize={expanded ? 10 : 8.5}
-                    fontFamily="Fira Code, monospace"
-                    fontWeight={600}
-                  >
-                    :{e.type}
-                  </text>
-                </g>
-              );
-            }
-
-            const dx = t.x - s.x;
-            const dy = t.y - s.y;
-            const dist = Math.hypot(dx, dy) || 1;
-            const ux = dx / dist;
-            const uy = dy / dist;
-            const nx = -uy;
-            const ny = ux;
-
-            const curveOffset =
-              e.pairTotal === 1 ? 14 : (e.pairIndex - (e.pairTotal - 1) / 2) * (expanded ? 34 : 24);
-
-            const sx = s.x + ux * (nodeRadius + 2);
-            const sy = s.y + uy * (nodeRadius + 2);
-            const tx = t.x - ux * (nodeRadius + 5);
-            const ty = t.y - uy * (nodeRadius + 5);
-            const mx = (sx + tx) * 0.5 + nx * curveOffset;
-            const my = (sy + ty) * 0.5 + ny * curveOffset;
-
-            return (
-              <g key={e.id} opacity={isHot ? 0.92 : 0.18}>
-                <path
-                  d={`M ${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`}
-                  fill="none"
-                  stroke="#7dd3fc"
-                  strokeWidth={expanded ? 1.7 : 1.3}
-                  markerEnd={`url(#arrow-${expanded ? "modal" : "panel"})`}
-                />
-                <text
-                  x={mx}
-                  y={my - 4}
-                  textAnchor="middle"
-                  fill="#a5f3fc"
-                  fontSize={expanded ? 9.5 : 8}
-                  fontFamily="Fira Code, monospace"
-                  fontWeight={600}
-                >
-                  {e.type}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Schema Node Label Bubbles */}
-          {schemaNodes.map((n) => {
-            const isHot = !hoveredLabel || hoveredLabel === n.label;
-            return (
-              <g
-                key={n.label}
-                style={{ cursor: "pointer" }}
-                opacity={isHot ? 1 : 0.28}
-                onMouseEnter={() => setHoveredLabel(n.label)}
-                onMouseLeave={() => setHoveredLabel(null)}
-              >
-                <circle cx={n.x} cy={n.y} r={nodeRadius + 6} fill={n.color} opacity={0.14} />
-                <circle
-                  cx={n.x}
-                  cy={n.y}
-                  r={nodeRadius}
-                  fill="#07122a"
-                  stroke={n.color}
-                  strokeWidth={2.2}
-                />
-                <text
-                  x={n.x}
-                  y={n.y + 1}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  fill="#f8fafc"
-                  fontSize={expanded ? 11 : 8.5}
-                  fontFamily="Public Sans, sans-serif"
-                  fontWeight={700}
-                >
-                  {n.label.length > 13 ? `${n.label.slice(0, 11)}…` : n.label}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+          Visual Schema
+        </button>
+        <button
+          style={{ flex: 1, fontSize: 10.5, padding: "4px 6px" }}
+          className={subTab === "graph-type" ? "active" : ""}
+          onClick={() => setSubTab("graph-type")}
+        >
+          Graph Type (.cypher)
+        </button>
+        <button
+          style={{ flex: 1, fontSize: 10.5, padding: "4px 6px" }}
+          className={subTab === "ontology" ? "active" : ""}
+          onClick={() => setSubTab("ontology")}
+        >
+          Ontology (.json)
+        </button>
       </div>
 
-      {/* Node Label & Property Key Reference Cards */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: expanded ? "repeat(auto-fill, minmax(210px, 1fr))" : "1fr",
-          gap: 6,
-          maxHeight: expanded ? 200 : 185,
-          overflowY: "auto",
-        }}
-      >
-        {schemaNodes.map((n) => (
+      {/* Quick Download Bar for Both Neo4j Schema Artifacts */}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <button
+          className="icon-btn"
+          style={{ padding: "4px 9px", fontSize: 10.5, boxShadow: "none" }}
+          onClick={() =>
+            downloadTextFile(
+              `${graph.useCase.id}-graph-type.cypher`,
+              cypherGraphType,
+              "text/plain;charset=utf-8"
+            )
+          }
+          title="Download Neo4j Cypher Graph Type (.cypher)"
+        >
+          ↓ Graph Type (.cypher)
+        </button>
+        <button
+          className="icon-btn"
+          style={{ padding: "4px 9px", fontSize: 10.5, boxShadow: "none" }}
+          onClick={() =>
+            downloadTextFile(
+              `${graph.useCase.id}-ontology-spec.json`,
+              ontologySpecJson,
+              "application/json;charset=utf-8"
+            )
+          }
+          title="Download Neo4j Ontology Graph Spec (.json)"
+        >
+          ↓ Ontology Spec (.json)
+        </button>
+        {subTab !== "diagram" && (
+          <button
+            className="icon-btn active"
+            style={{ padding: "4px 9px", fontSize: 10.5, boxShadow: "none", marginLeft: "auto" }}
+            onClick={() =>
+              handleCopy(
+                subTab,
+                subTab === "graph-type" ? cypherGraphType : ontologySpecJson
+              )
+            }
+          >
+            {copiedKey === subTab ? "Copied ✓" : "Copy"}
+          </button>
+        )}
+      </div>
+
+      {subTab === "diagram" && (
+        <>
           <div
-            key={n.label}
-            onMouseEnter={() => setHoveredLabel(n.label)}
-            onMouseLeave={() => setHoveredLabel(null)}
             style={{
-              padding: "7px 9px",
-              borderRadius: 9,
-              border: `1px solid ${hoveredLabel === n.label ? n.color : "var(--panel-border)"}`,
-              background: "rgba(255, 255, 255, 0.03)",
-              fontSize: 11,
+              borderRadius: 12,
+              border: "1px solid var(--panel-border)",
+              background: "rgba(3, 8, 22, 0.72)",
+              overflow: "hidden",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-              <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: n.color }}>
-                :{n.label}
-              </span>
-              <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{n.count} nodes</span>
-            </div>
-            <div
-              style={{
-                marginTop: 4,
-                fontFamily: "var(--font-mono)",
-                fontSize: 10,
-                color: "var(--text-secondary)",
-                lineHeight: 1.45,
-              }}
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              style={{ width: "100%", height: "auto", display: "block" }}
+              role="img"
+              aria-label={`Graph data model for ${graph.useCase.title}`}
             >
-              {n.properties.map((p, idx) => {
-                const isRedacted = n.redactedKeys.includes(p);
+              <defs>
+                <marker
+                  id={`arrow-${expanded ? "modal" : "panel"}`}
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7dd3fc" />
+                </marker>
+              </defs>
+
+              {schemaEdges.map((e) => {
+                const s = nodeByLabel.get(e.source);
+                const t = nodeByLabel.get(e.target);
+                if (!s || !t) return null;
+                const isHot = !hoveredLabel || hoveredLabel === s.label || hoveredLabel === t.label;
+
+                if (e.isSelfLoop) {
+                  const lx = s.x + nodeRadius * 0.7;
+                  const ly = s.y - nodeRadius * 0.7;
+                  const loopPath = `M ${s.x + nodeRadius * 0.45} ${s.y - nodeRadius * 0.85} C ${
+                    s.x + nodeRadius * 2.2
+                  } ${s.y - nodeRadius * 2.4}, ${s.x + nodeRadius * 2.6} ${
+                    s.y + nodeRadius * 0.4
+                  }, ${s.x + nodeRadius * 0.95} ${s.y + nodeRadius * 0.25}`;
+                  return (
+                    <g key={e.id} opacity={isHot ? 0.92 : 0.2}>
+                      <path
+                        d={loopPath}
+                        fill="none"
+                        stroke="#4fe39a"
+                        strokeWidth={1.6}
+                        markerEnd={`url(#arrow-${expanded ? "modal" : "panel"})`}
+                      />
+                      <text
+                        x={lx + nodeRadius * 1.15}
+                        y={ly - nodeRadius * 0.5}
+                        fill="#4fe39a"
+                        fontSize={expanded ? 10 : 8.5}
+                        fontFamily="Fira Code, monospace"
+                        fontWeight={600}
+                      >
+                        :{e.type}
+                      </text>
+                    </g>
+                  );
+                }
+
+                const dx = t.x - s.x;
+                const dy = t.y - s.y;
+                const dist = Math.hypot(dx, dy) || 1;
+                const ux = dx / dist;
+                const uy = dy / dist;
+                const nx = -uy;
+                const ny = ux;
+
+                const curveOffset =
+                  e.pairTotal === 1
+                    ? 14
+                    : (e.pairIndex - (e.pairTotal - 1) / 2) * (expanded ? 34 : 24);
+
+                const sx = s.x + ux * (nodeRadius + 2);
+                const sy = s.y + uy * (nodeRadius + 2);
+                const tx = t.x - ux * (nodeRadius + 5);
+                const ty = t.y - uy * (nodeRadius + 5);
+                const mx = (sx + tx) * 0.5 + nx * curveOffset;
+                const my = (sy + ty) * 0.5 + ny * curveOffset;
+
                 return (
-                  <span key={p}>
-                    <span style={{ color: isRedacted ? "var(--accent-coral)" : undefined }}>
-                      {p}
-                      {isRedacted ? " [RBAC]" : ""}
-                    </span>
-                    {idx < n.properties.length - 1 ? ", " : ""}
-                  </span>
+                  <g key={e.id} opacity={isHot ? 0.92 : 0.18}>
+                    <path
+                      d={`M ${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`}
+                      fill="none"
+                      stroke="#7dd3fc"
+                      strokeWidth={expanded ? 1.7 : 1.3}
+                      markerEnd={`url(#arrow-${expanded ? "modal" : "panel"})`}
+                    />
+                    <text
+                      x={mx}
+                      y={my - 4}
+                      textAnchor="middle"
+                      fill="#a5f3fc"
+                      fontSize={expanded ? 9.5 : 8}
+                      fontFamily="Fira Code, monospace"
+                      fontWeight={600}
+                    >
+                      {e.type}
+                    </text>
+                  </g>
                 );
               })}
-            </div>
+
+              {schemaNodes.map((n) => {
+                const isHot = !hoveredLabel || hoveredLabel === n.label;
+                return (
+                  <g
+                    key={n.label}
+                    style={{ cursor: "pointer" }}
+                    opacity={isHot ? 1 : 0.28}
+                    onMouseEnter={() => setHoveredLabel(n.label)}
+                    onMouseLeave={() => setHoveredLabel(null)}
+                  >
+                    <circle cx={n.x} cy={n.y} r={nodeRadius + 6} fill={n.color} opacity={0.14} />
+                    <circle
+                      cx={n.x}
+                      cy={n.y}
+                      r={nodeRadius}
+                      fill="#07122a"
+                      stroke={n.color}
+                      strokeWidth={2.2}
+                    />
+                    <text
+                      x={n.x}
+                      y={n.y + 1}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fill="#f8fafc"
+                      fontSize={expanded ? 11 : 8.5}
+                      fontFamily="Public Sans, sans-serif"
+                      fontWeight={700}
+                    >
+                      {n.label.length > 13 ? `${n.label.slice(0, 11)}…` : n.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
           </div>
-        ))}
-      </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: expanded ? "repeat(auto-fill, minmax(210px, 1fr))" : "1fr",
+              gap: 6,
+              maxHeight: expanded ? 190 : 155,
+              overflowY: "auto",
+            }}
+          >
+            {schemaNodes.map((n) => (
+              <div
+                key={n.label}
+                onMouseEnter={() => setHoveredLabel(n.label)}
+                onMouseLeave={() => setHoveredLabel(null)}
+                style={{
+                  padding: "7px 9px",
+                  borderRadius: 9,
+                  border: `1px solid ${hoveredLabel === n.label ? n.color : "var(--panel-border)"}`,
+                  background: "rgba(255, 255, 255, 0.03)",
+                  fontSize: 11,
+                }}
+              >
+                <div
+                  style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}
+                >
+                  <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: n.color }}>
+                    :{n.label}
+                  </span>
+                  <span style={{ fontSize: 10, color: "var(--text-muted)" }}>{n.count} nodes</span>
+                </div>
+                <div
+                  style={{
+                    marginTop: 4,
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 10,
+                    color: "var(--text-secondary)",
+                    lineHeight: 1.45,
+                  }}
+                >
+                  {n.properties.map((p, idx) => {
+                    const isRedacted = n.redactedKeys.includes(p);
+                    return (
+                      <span key={p}>
+                        <span style={{ color: isRedacted ? "var(--accent-coral)" : undefined }}>
+                          {p}
+                          {isRedacted ? " [RBAC]" : ""}
+                        </span>
+                        {idx < n.properties.length - 1 ? ", " : ""}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {subTab === "graph-type" && (
+        <pre
+          className="code-block"
+          style={{ maxHeight: expanded ? 480 : 320, overflowY: "auto", fontSize: 10.5 }}
+        >
+          {cypherGraphType}
+        </pre>
+      )}
+
+      {subTab === "ontology" && (
+        <pre
+          className="code-block"
+          style={{ maxHeight: expanded ? 480 : 320, overflowY: "auto", fontSize: 10.5 }}
+        >
+          {ontologySpecJson}
+        </pre>
+      )}
     </div>
   );
 
   if (expanded) {
     return (
-      <div className="modal-backdrop" onClick={onCloseModal} style={{ paddingTop: "7vh" }}>
+      <div className="modal-backdrop" onClick={onCloseModal} style={{ paddingTop: "6vh" }}>
         <div
           className="hud-panel"
           style={{
-            width: "min(820px, calc(100vw - 32px))",
-            maxHeight: "86vh",
+            width: "min(840px, calc(100vw - 32px))",
+            maxHeight: "88vh",
             overflowY: "auto",
             padding: 18,
             background: "var(--panel-bg-strong)",

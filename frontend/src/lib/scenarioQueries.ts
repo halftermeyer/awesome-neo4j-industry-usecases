@@ -1,6 +1,7 @@
 import type { UseCaseGraphPayload } from "../types/demo";
 
 export type QueryTriggerId =
+  | "model"
   | "hook"
   | "discovery"
   | "aha"
@@ -12,7 +13,7 @@ export type QueryTriggerId =
 export interface ActiveQuerySpec {
   id: QueryTriggerId;
   label: string;
-  tab: "cypher" | "gds" | "rbac";
+  tab: "cypher" | "model" | "gds" | "rbac";
   cypher: string;
   description: string;
 }
@@ -103,6 +104,13 @@ GRANT MATCH {*} ON GRAPH \`${useCase.database}\` ELEMENTS * TO ${
   };`;
 
   return {
+    model: {
+      id: "model",
+      label: "0 · Graph Model & Schema",
+      tab: "model",
+      cypher: `CALL db.schema.visualization()`,
+      description: `Inspect ${useCase.title} node types, directed relationships, Cypher Graph Type & Ontology Spec`,
+    },
     hook: {
       id: "hook",
       label: "1 · Executive Hook",

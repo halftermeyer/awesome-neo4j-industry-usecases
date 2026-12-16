@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
 import type { QueryTriggerId } from "../lib/scenarioQueries";
+import { extractGraphSchema } from "../lib/schemaArtifacts";
 import type {
   AgaRunResult,
   IndustryMeta,
@@ -17,7 +18,7 @@ interface NarrativeCardProps {
   gdsRunning: boolean;
   gdsProgress: { progress: number; message: string } | null;
   gdsResult: AgaRunResult | null;
-  onRunBeatQuery: (trigger: "hook" | "discovery" | "aha" | "takeaway") => void;
+  onRunBeatQuery: (trigger: "model" | "hook" | "discovery" | "aha" | "takeaway") => void;
   onToggleWhatIf: () => void;
   onRunAga: () => void;
   onOpenModel: () => void;
@@ -40,17 +41,20 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
 }) => {
   const { useCase } = graph;
   const n = useCase.narrative;
+  const modelSummary = useMemo(() => extractGraphSchema(graph).summaryText, [graph]);
 
   const beats: Array<{
-    id: "hook" | "discovery" | "aha" | "takeaway";
+    id: "model" | "hook" | "discovery" | "aha" | "takeaway";
     label: string;
     text: string;
+    runTag: string;
     isAha?: boolean;
   }> = [
-    { id: "hook", label: "1 · Executive Hook", text: n.hook },
-    { id: "discovery", label: "2 · Multi-Hop Discovery", text: n.discoveryPrompt },
-    { id: "aha", label: "3 · Aha! Moment", text: n.ahaMoment, isAha: true },
-    { id: "takeaway", label: "4 · Business Takeaway", text: n.businessTakeaway },
+    { id: "model", label: "0 · Graph Model", text: modelSummary, runTag: "View Schema →" },
+    { id: "hook", label: "1 · Executive Hook", text: n.hook, runTag: "Run Cypher →" },
+    { id: "discovery", label: "2 · Multi-Hop Discovery", text: n.discoveryPrompt, runTag: "Run Cypher →" },
+    { id: "aha", label: "3 · Aha! Moment", text: n.ahaMoment, runTag: "Run Cypher →", isAha: true },
+    { id: "takeaway", label: "4 · Business Takeaway", text: n.businessTakeaway, runTag: "Run Cypher →" },
   ];
 
   return (
@@ -99,7 +103,7 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
               >
                 {b.label}
               </span>
-              <span className="beat-run-tag">{isActive ? "▶ Running →" : "Run Cypher →"}</span>
+              <span className="beat-run-tag">{isActive ? "▶ Active →" : b.runTag}</span>
             </div>
             <p className="beat-text">{b.text}</p>
           </button>

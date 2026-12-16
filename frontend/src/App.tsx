@@ -235,12 +235,16 @@ export const App: React.FC = () => {
     [graph]
   );
 
-  const handleRunBeatQuery = (trigger: "hook" | "discovery" | "aha" | "takeaway") => {
+  const handleRunBeatQuery = (trigger: "model" | "hook" | "discovery" | "aha" | "takeaway") => {
     setIsPlaying(false);
     setCodeCollapsed(false);
     setActiveQueryId(trigger);
-    setCodeTab("cypher");
     setQueryPulseKey((k) => k + 1);
+    if (trigger === "model") {
+      setCodeTab("model");
+      return;
+    }
+    setCodeTab("cypher");
     setWaveTrigger((v) => v + 1);
     if (trigger === "aha" && graph) {
       const targetId = graph.explainabilityPath[graph.explainabilityPath.length - 1];

@@ -141,7 +141,9 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
       )}
 
       {activeTab === "model" ? (
-        <GraphModelView graph={graph} industryColor={industryColor} />
+        <div key={`model-${queryPulseKey}`} className="query-pulse" style={{ borderRadius: 12 }}>
+          <GraphModelView graph={graph} industryColor={industryColor} />
+        </div>
       ) : (
         <pre key={`code-${queryPulseKey}-${activeTab}`} className="code-block query-pulse">
           {activeTab === "cypher" && highlightCypher(activeQuery.cypher.trim())}
