@@ -3,7 +3,7 @@ import { CommandPalette } from "./atlas/CommandPalette";
 import { DirectoryView } from "./atlas/DirectoryView";
 import { GraphAtlas } from "./atlas/GraphAtlas";
 import { CodeTelemetryPanel, type CodePanelTab } from "./hud/CodeTelemetryPanel";
-import { NarrativeCard } from "./hud/NarrativeCard";
+import { NarrativeCard, buildBeats, type BeatDef } from "./hud/NarrativeCard";
 import { NodeInspector } from "./hud/NodeInspector";
 import { PersonaSwitcher } from "./hud/PersonaSwitcher";
 import {
@@ -17,7 +17,7 @@ import {
 import { buildLabelColorMap } from "./lib/labelColors";
 import type { ViewDimension } from "./lib/projection3d";
 import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
-import { extractGraphSchema, type SchemaScope } from "./lib/schemaArtifacts";
+import { type SchemaScope } from "./lib/schemaArtifacts";
 import { ElectricWaveStage } from "./stage/ElectricWaveStage";
 import { GraphModelStage, type SchemaSelection } from "./stage/GraphModelStage";
 import { TourBar } from "./tour/TourBar";
@@ -222,6 +222,47 @@ export const App: React.FC = () => {
     return () => window.clearInterval(interval);
   }, [isPlaying, activeUseCaseId, activePlaylist, view, openUseCase, stepTour]);
 
+  const handleRunBeatQuery = useCallback((trigger: "model" | "hook" | "discovery" | "aha" | "takeaway") => {
+    setIsPlaying(false);
+    setCodeCollapsed(false);
+    setActiveQueryId(trigger);
+    setQueryPulseKey((k) => k + 1);
+    if (trigger === "model") {
+      setIsModelStage(true);
+      setCodeTab("model");
+      return;
+    }
+    setIsModelStage(false);
+    setCodeTab("cypher");
+    setWaveTrigger((v) => v + 1);
+    if (trigger === "aha") {
+      setSelectedNode(null);
+    } else if (trigger === "hook" && graph) {
+      const rootNode = graph.nodes.find((n) => n.id === graph.rootId) || null;
+      setSelectedNode(rootNode);
+    } else {
+      setSelectedNode(null);
+    }
+  }, [graph]);
+
+  const beatOrder: BeatDef["id"][] = useMemo(
+    () => ["model", "hook", "discovery", "aha", "takeaway"],
+    []
+  );
+
+  const stepBeat = useCallback(
+    (delta: number) => {
+      const curIdx = beatOrder.indexOf(activeQueryId as BeatDef["id"]);
+      const base = curIdx >= 0 ? curIdx : 0;
+      const nextIdx = Math.max(0, Math.min(beatOrder.length - 1, base + delta));
+      const nextId = beatOrder[nextIdx];
+      if (nextId !== activeQueryId) {
+        handleRunBeatQuery(nextId);
+      }
+    },
+    [beatOrder, activeQueryId, handleRunBeatQuery]
+  );
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -233,7 +274,23 @@ export const App: React.FC = () => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
 
-      if (e.key === "ArrowRight") {
+      if (e.key === "ArrowRight" && view === "stage") {
+        e.preventDefault();
+        setIsPlaying(false);
+        if (e.shiftKey) {
+          stepTour(1);
+        } else {
+          stepBeat(1);
+        }
+      } else if (e.key === "ArrowLeft" && view === "stage") {
+        e.preventDefault();
+        setIsPlaying(false);
+        if (e.shiftKey) {
+          stepTour(-1);
+        } else {
+          stepBeat(-1);
+        }
+      } else if (e.key === "ArrowRight") {
         setIsPlaying(false);
         stepTour(1);
       } else if (e.key === "ArrowLeft") {
@@ -279,7 +336,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cmdOpen, isModelStage, stepTour, view]);
+  }, [cmdOpen, isModelStage, stepTour, stepBeat, view]);
 
   const scenarioQueries = useMemo(
     () => (graph ? buildScenarioQueries(graph) : null),
@@ -303,30 +360,6 @@ export const App: React.FC = () => {
       return next;
     });
   }, []);
-
-  const handleRunBeatQuery = (trigger: "model" | "hook" | "discovery" | "aha" | "takeaway") => {
-    setIsPlaying(false);
-    setCodeCollapsed(false);
-    setActiveQueryId(trigger);
-    setQueryPulseKey((k) => k + 1);
-    if (trigger === "model") {
-      setIsModelStage(true);
-      setCodeTab("model");
-      return;
-    }
-    setIsModelStage(false);
-    setCodeTab("cypher");
-    setWaveTrigger((v) => v + 1);
-    if (trigger === "aha") {
-      // Let the full sequential Electric Wave illuminate the entire critical/explainability path unobstructed
-      setSelectedNode(null);
-    } else if (trigger === "hook" && graph) {
-      const rootNode = graph.nodes.find((n) => n.id === graph.rootId) || null;
-      setSelectedNode(rootNode);
-    } else {
-      setSelectedNode(null);
-    }
-  };
 
   const handleSwitchPersona = async (persona: string) => {
     if (!activeUseCaseId) return;
@@ -629,62 +662,65 @@ export const App: React.FC = () => {
             onToggleModelStage={toggleModelStage}
           />
 
-          {isModelStage ? (
-            <div className="explain-ribbon" style={{ borderColor: "rgba(93, 216, 255, 0.34)" }}>
-              <div
-                style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  color: "var(--accent-cyan)",
-                  marginBottom: 3,
-                }}
-              >
-                {viewDim.model.toUpperCase()} Graph Model · Click any :Label star or :RELATIONSHIP filament to inspect schema
-              </div>
-              <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
-                {extractGraphSchema(graph, schemaScope).summaryText}
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="explain-ribbon">
-                <div
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    letterSpacing: "0.08em",
-                    textTransform: "uppercase",
-                    color: "var(--accent-emerald)",
-                    marginBottom: 3,
-                  }}
-                >
-                  Explainability Path · {graph.explainabilityPath.length - 1} Hops (Double-click any
-                  node to re-root Electric Wave)
-                </div>
-                <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
-                  {graph.explainabilitySummary}
-                </div>
-              </div>
+          {(() => {
+            const beats = buildBeats(graph);
+            const activeBeat = beats.find(b => b.id === activeQueryId) || beats[0];
+            const beatIdx = beats.findIndex(b => b.id === activeQueryId);
+            const stepLabel = beatIdx >= 0 ? activeBeat.label : "0 · Graph Model";
+            const isModel = isModelStage || activeQueryId === "model";
+            const ribbonColor = activeBeat?.isAha
+              ? "var(--accent-emerald)"
+              : isModel
+              ? "var(--accent-cyan)"
+              : "var(--accent-emerald)";
+            const borderColor = activeBeat?.isAha
+              ? "rgba(79, 227, 154, 0.42)"
+              : isModel
+              ? "rgba(93, 216, 255, 0.34)"
+              : "rgba(79, 227, 154, 0.32)";
 
-              <NodeInspector
-                node={selectedNode}
-                labelColor={
-                  selectedNode
-                    ? buildLabelColorMap(graph, activeIndustry?.color || "#5dd8ff").get(
-                        selectedNode.label
-                      )
-                    : undefined
-                }
-                onClose={() => setSelectedNode(null)}
-                onReroot={(nid) => {
-                  setActiveRootId(nid);
-                  setWaveTrigger((v) => v + 1);
-                }}
-              />
-            </>
-          )}
+            return (
+              <>
+                <div className="explain-ribbon" style={{ borderColor }}>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      color: ribbonColor,
+                      marginBottom: 3,
+                    }}
+                  >
+                    {stepLabel} — Slide {beatIdx + 1}/{beats.length}
+                    {!isModel && ` · ${graph.explainabilityPath.length - 1} Hops`}
+                    {" "}(← → step slides{view === "stage" ? ", Shift+← → next use case" : ""})
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--text-primary)", lineHeight: 1.42 }}>
+                    {activeBeat.explain}
+                  </div>
+                </div>
+
+                {!isModelStage && (
+                  <NodeInspector
+                    node={selectedNode}
+                    labelColor={
+                      selectedNode
+                        ? buildLabelColorMap(graph, activeIndustry?.color || "#5dd8ff").get(
+                            selectedNode.label
+                          )
+                        : undefined
+                    }
+                    onClose={() => setSelectedNode(null)}
+                    onReroot={(nid) => {
+                      setActiveRootId(nid);
+                      setWaveTrigger((v) => v + 1);
+                    }}
+                  />
+                )}
+              </>
+            );
+          })()}
         </>
       )}
 

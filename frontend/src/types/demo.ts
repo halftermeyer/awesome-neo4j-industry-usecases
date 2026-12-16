@@ -31,6 +31,13 @@ export interface UseCaseNarrative {
   kpiLabel: string;
 }
 
+export interface OfficialQuery {
+  id: string;
+  label: string;
+  writeMode: string;
+  cypher: string;
+}
+
 export interface SqlContrast {
   joinCount: number;
   estimatedSqlMs: number;
@@ -62,6 +69,7 @@ export interface UseCaseMeta {
   }>;
   narrative: UseCaseNarrative;
   cypherQuery: string;
+  officialQueries?: OfficialQuery[];
   sqlContrast: SqlContrast;
 }
 

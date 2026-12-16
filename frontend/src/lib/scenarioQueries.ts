@@ -52,8 +52,10 @@ LIMIT 25`;
 
   const isOfficialSignature =
     useCase.id === "transaction-ring" ||
-    /^\/\/\s*(Official Neo4j|Neo4j Compatibility)/m.test(discoveryCypher) ||
+    /^\/\/\s*(Official Neo4j|Neo4j Compatability)/m.test(discoveryCypher) ||
     /\bSHORTEST\b/i.test(discoveryCypher) ||
+    /\bREPEATABLE ELEMENTS\b/i.test(discoveryCypher) ||
+    /\ballReduce\b/.test(discoveryCypher) ||
     /\)\s*[\*\+]|\)\{\d/.test(discoveryCypher) ||
     /^CYPHER\s+25/m.test(discoveryCypher);
 
