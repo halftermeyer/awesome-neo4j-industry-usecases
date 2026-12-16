@@ -78,7 +78,7 @@ export const App: React.FC = () => {
   const [agaStatus, setAgaStatus] = useState<AgaStatus | null>(null);
 
   // Guided Tour state
-  const [activePlaylistId, setActivePlaylistId] = useState<string>("executive-highlights");
+  const [activePlaylistId, setActivePlaylistId] = useState<string>("all-use-cases");
   const [isPlaying, setIsPlaying] = useState(false);
   const [timerProgress, setTimerProgress] = useState(0);
 
@@ -151,9 +151,29 @@ export const App: React.FC = () => {
     }
   }, [activeUseCaseId, graph, loadUseCase]);
 
+  const tourPlaylists = useMemo(() => {
+    if (!catalog) return [];
+    const allPl = {
+      id: "all-use-cases",
+      name: `All Use Cases (${catalog.useCases.length})`,
+      description: `All ${catalog.useCases.length} Neo4j industry use cases`,
+      useCaseIds: catalog.useCases.map((u) => u.id),
+    };
+    const industryPls = catalog.industries.map((ind) => {
+      const ids = catalog.useCases.filter((u) => u.industry === ind.id).map((u) => u.id);
+      return {
+        id: `industry-${ind.id}`,
+        name: `${ind.name} (${ids.length})`,
+        description: `${ind.name} industry use cases`,
+        useCaseIds: ids,
+      };
+    });
+    return [allPl, ...industryPls];
+  }, [catalog]);
+
   const activePlaylist = useMemo(
-    () => catalog?.playlists.find((p) => p.id === activePlaylistId) || catalog?.playlists[0],
-    [catalog, activePlaylistId]
+    () => tourPlaylists.find((p) => p.id === activePlaylistId) || tourPlaylists[0],
+    [tourPlaylists, activePlaylistId]
   );
 
   const currentIndex = useMemo(() => {
@@ -671,7 +691,7 @@ export const App: React.FC = () => {
       {/* Persistent AoC-2026 Guided Tour Bar */}
       <TourBar
         mode={view}
-        playlists={catalog.playlists}
+        playlists={tourPlaylists}
         activePlaylistId={activePlaylistId}
         currentIndex={currentIndex}
         isPlaying={isPlaying}
@@ -682,7 +702,7 @@ export const App: React.FC = () => {
         onSelectPlaylist={(pid) => {
           setActivePlaylistId(pid);
           setIsPlaying(false);
-          const pl = catalog.playlists.find((p) => p.id === pid);
+          const pl = tourPlaylists.find((p) => p.id === pid);
           if (pl && pl.useCaseIds.length > 0 && view === "stage") {
             openUseCase(pl.useCaseIds[0]);
           }

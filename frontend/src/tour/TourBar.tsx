@@ -223,7 +223,7 @@ export const TourBar: React.FC<TourBarProps> = ({
             style={{ padding: "5px 12px", boxShadow: "none" }}
             onClick={() => onJumpToIndex(0)}
           >
-            Launch Flagship Tour ▶
+            Launch Tour ▶
           </button>
         )}
       </div>

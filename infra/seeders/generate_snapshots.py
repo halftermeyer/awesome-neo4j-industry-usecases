@@ -39,7 +39,7 @@ def assign_atlas_positions(catalog: dict) -> dict:
         {
             "id": "hub_neo4j",
             "kind": "core",
-            "title": "Neo4j Aura",
+            "title": "Neo4j",
             "subtitle": f"{len(use_cases)} Industry Use Cases · {len(catalog['databases'])} DBs",
             "x": 0.0,
             "y": 0.0,
