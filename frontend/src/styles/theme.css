@@ -1162,6 +1162,57 @@ select {
   padding: 24px;
 }
 
+.ontology-canvas-empty-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: 24px;
+}
+
+.ontology-canvas-empty-card {
+  width: min(360px, calc(100% - 24px));
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+  border-color: rgba(93, 216, 255, 0.28);
+}
+
+.ontology-canvas-empty-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.ontology-canvas-empty-steps {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.ontology-canvas-empty-steps strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.ontology-canvas-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 @media (max-width: 1100px) {
   .ontology-inspector-pane {
     width: 256px;

@@ -147,6 +147,25 @@ const cbomGraph = cbomSnapshot as unknown as UseCaseGraphPayload;
 const uboGraph = uboSnapshot as unknown as UseCaseGraphPayload;
 const attackGraph = attackPathSnapshot as unknown as UseCaseGraphPayload;
 
+export const BLANK_ONTOLOGY_EXAMPLE_ID = "blank";
+
+const BLANK_JSON_EXAMPLE = JSON.stringify(
+  {
+    $schema: "https://neo4j.com/docs/ontology-graph-spec/schema.json",
+    specVersion: "1.0",
+    ontology: {
+      id: "blank-ontology",
+      name: "Blank Ontology",
+      description: "Empty ontology ready for visual or text editing.",
+    },
+    labelHierarchy: [],
+    nodeTypes: [],
+    relationshipTypes: [],
+  },
+  null,
+  2
+);
+
 export const ONTOLOGY_EXAMPLES: OntologyExample[] = [
   {
     id: "cpa-json",
@@ -195,5 +214,11 @@ export const ONTOLOGY_EXAMPLES: OntologyExample[] = [
     label: "Minimal Template (Cypher Graph Type)",
     format: "cypher",
     content: MINIMAL_CYPHER_EXAMPLE,
+  },
+  {
+    id: BLANK_ONTOLOGY_EXAMPLE_ID,
+    label: "Blank (Empty Ontology)",
+    format: "json",
+    content: BLANK_JSON_EXAMPLE,
   },
 ];

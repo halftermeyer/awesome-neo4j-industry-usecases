@@ -19,6 +19,7 @@ import {
   deleteRelProperty,
   deleteRelationship,
   deleteSupertype,
+  isOntologySchemaEmpty,
   makeEditorRelKey,
   pushEditorHistory,
   redoEditorHistory,
@@ -32,7 +33,7 @@ import {
   updateRelProperty,
   updateRelationship,
 } from "../lib/ontologyEditorModel";
-import { ONTOLOGY_EXAMPLES } from "../lib/ontologyExamples";
+import { BLANK_ONTOLOGY_EXAMPLE_ID, ONTOLOGY_EXAMPLES } from "../lib/ontologyExamples";
 import {
   formatOntologyJson,
   parseHashRoute,
@@ -59,14 +60,21 @@ for (const ex of ONTOLOGY_EXAMPLES) {
       res.format === ex.format,
       `Example "${ex.id}" format mismatch: expected ${ex.format}, got ${res.format}`
     );
-    assert(
-      res.schema.nodeTypes.length > 0,
-      `Example "${ex.id}" produced 0 nodeTypes`
-    );
-    assert(
-      res.schema.relTypes.length > 0,
-      `Example "${ex.id}" produced 0 relTypes`
-    );
+    if (ex.id === BLANK_ONTOLOGY_EXAMPLE_ID) {
+      assert(
+        isOntologySchemaEmpty(res.schema),
+        `Blank example "${ex.id}" must produce an empty schema`
+      );
+    } else {
+      assert(
+        res.schema.nodeTypes.length > 0,
+        `Example "${ex.id}" produced 0 nodeTypes`
+      );
+      assert(
+        res.schema.relTypes.length > 0,
+        `Example "${ex.id}" produced 0 relTypes`
+      );
+    }
   }
 }
 
@@ -412,6 +420,74 @@ if (baseMinimal.ok) {
   assert(undone.present.nodeTypes.some((n) => n.label === "Hub"), "Undo must restore deleted node");
   const redone = redoEditorHistory(undone);
   assert(!redone.present.nodeTypes.some((n) => n.label === "Hub"), "Redo must reapply deletion");
+}
+
+// 9. Blank ontology round-trip (JSON + Format + Cypher 25 DDL) and empty-state rendering path
+const blankExample = ONTOLOGY_EXAMPLES.find((e) => e.id === BLANK_ONTOLOGY_EXAMPLE_ID);
+assert(Boolean(blankExample), "Missing blank ontology example");
+if (blankExample) {
+  const blankFormatted = formatOntologyJson(blankExample.content);
+  assert(blankFormatted.ok, "formatOntologyJson must succeed on blank ontology JSON");
+
+  const blankParsed = parseOntologyInput(blankExample.content);
+  assert(
+    blankParsed.ok && blankParsed.format === "json",
+    `Blank ontology failed to parse: ${blankParsed.ok ? "" : blankParsed.error}`
+  );
+  if (blankParsed.ok) {
+    assert(
+      isOntologySchemaEmpty(blankParsed.schema),
+      "Blank ontology must trigger empty-canvas starting state (isOntologySchemaEmpty === true)"
+    );
+
+    const blankJsonOut = generateOntologyGraphSpecFromSchema(blankParsed.schema, {
+      title: blankParsed.title,
+      description: blankParsed.description,
+    });
+    const blankJsonReparsed = parseOntologyInput(blankJsonOut);
+    assert(
+      blankJsonReparsed.ok && isOntologySchemaEmpty(blankJsonReparsed.schema),
+      "Blank ontology JSON round-trip must succeed and remain empty"
+    );
+
+    const blankDdlOut = generateCypherGraphTypeFromSchema(blankParsed.schema, {
+      title: blankParsed.title,
+    });
+    assert(
+      blankDdlOut.includes("CREATE GRAPH TYPE"),
+      "Blank ontology Cypher 25 DDL must emit a minimal CREATE GRAPH TYPE statement"
+    );
+    const blankDdlReparsed = parseOntologyInput(blankDdlOut);
+    assert(
+      blankDdlReparsed.ok &&
+        blankDdlReparsed.format === "cypher" &&
+        isOntologySchemaEmpty(blankDdlReparsed.schema),
+      `Blank ontology Cypher DDL round-trip failed: ${blankDdlReparsed.ok ? "" : blankDdlReparsed.error}`
+    );
+
+    // Empty-state transitions to non-empty on adding first node or supertype
+    const withNode = addNodeType(blankParsed.schema, "Entity", [], blankParsed.title);
+    assert(
+      !isOntologySchemaEmpty(withNode.schema),
+      "Adding a node type to blank schema must dismiss empty-canvas state"
+    );
+    const withSuper = addSupertype(blankParsed.schema, "Asset", [], blankParsed.title);
+    assert(
+      !isOntologySchemaEmpty(withSuper.schema),
+      "Adding a supertype to blank schema must dismiss empty-canvas state"
+    );
+
+    // Resetting to blank ontology is undoable
+    let blankHist = createEditorHistory(withNode.schema);
+    blankHist = pushEditorHistory(blankHist, blankParsed.schema);
+    assert(isOntologySchemaEmpty(blankHist.present), "New blank ontology action must set empty schema");
+    const restored = undoEditorHistory(blankHist);
+    assert(
+      !isOntologySchemaEmpty(restored.present) &&
+        restored.present.nodeTypes.some((n) => n.label === "Entity"),
+      "Undo after New blank ontology must restore previous schema"
+    );
+  }
 }
 
 console.log(

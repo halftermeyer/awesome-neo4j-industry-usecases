@@ -163,7 +163,7 @@ function buildSummary(
     supertypes.length > 0
       ? ` under ${supertypes.length} supertypes (${supertypes.map((s) => `:${s.label}`).join(", ")})`
       : "";
-  return `${title}: ${nodeTypes.length} node types (${lblPreview}${extraLbl})${hierarchyNote} and ${relTypes.length} relationships (${relPreview || "none"}).`;
+  return `${title}: ${nodeTypes.length} node types (${lblPreview || "none"}${extraLbl})${hierarchyNote} and ${relTypes.length} relationships (${relPreview || "none"}).`;
 }
 
 function finalizeSchema(
@@ -510,7 +510,8 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
     });
   }
 
-  if (nodeTypes.length === 0 && relTypes.length === 0) {
+  const hadRawEntries = (rawNodes?.length ?? 0) > 0 || (rawRels?.length ?? 0) > 0;
+  if (hadRawEntries && nodeTypes.length === 0 && relTypes.length === 0 && supertypes.length === 0) {
     return {
       ok: false,
       format: "json",
@@ -765,7 +766,7 @@ function parseCypherGraphType(raw: string): ParsedOntologyResult {
   }
 
   const entries = splitTopLevelEntries(body);
-  if (entries.length === 0) {
+  if (entries.length === 0 && !createHeader) {
     return {
       ok: false,
       format: "cypher",
@@ -937,7 +938,12 @@ function parseCypherGraphType(raw: string): ParsedOntologyResult {
     .map((lbl) => nodeMap.get(lbl))
     .filter((n): n is DerivedNodeType => Boolean(n));
 
-  if (nodeTypes.length === 0 && relTypes.length === 0) {
+  if (
+    nodeTypes.length === 0 &&
+    relTypes.length === 0 &&
+    supertypes.length === 0 &&
+    (!createHeader || entries.length > 0)
+  ) {
     return {
       ok: false,
       format: "cypher",

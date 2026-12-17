@@ -14,6 +14,7 @@ import {
   deleteRelationship,
   deleteSupertype,
   deleteSupertypeProperty,
+  isOntologySchemaEmpty,
   makeEditorRelKey,
   pushEditorHistory,
   redoEditorHistory,
@@ -30,7 +31,7 @@ import {
   updateSupertypeProperty,
   type EditorHistory,
 } from "../lib/ontologyEditorModel";
-import { ONTOLOGY_EXAMPLES } from "../lib/ontologyExamples";
+import { BLANK_ONTOLOGY_EXAMPLE_ID, ONTOLOGY_EXAMPLES } from "../lib/ontologyExamples";
 import {
   formatOntologyJson,
   parseOntologyInput,
@@ -374,6 +375,10 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
     loadExampleById(selectedExampleId, true);
   }, [loadExampleById, selectedExampleId]);
 
+  const handleNewBlankOntology = useCallback(() => {
+    loadExampleById(BLANK_ONTOLOGY_EXAMPLE_ID, true);
+  }, [loadExampleById]);
+
   const handleFormatJson = useCallback(() => {
     const res = formatOntologyJson(jsonText);
     if (res.ok) {
@@ -682,6 +687,14 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
           <button
             className="icon-btn"
             style={{ padding: "4px 9px", fontSize: 10.5, boxShadow: "none", whiteSpace: "nowrap" }}
+            onClick={handleNewBlankOntology}
+            title="Start a new blank ontology (undoable with Undo)"
+          >
+            New Blank
+          </button>
+          <button
+            className="icon-btn"
+            style={{ padding: "4px 9px", fontSize: 10.5, boxShadow: "none", whiteSpace: "nowrap" }}
             onClick={handleResetToExample}
             title="Reset schema back to the selected preloaded example"
           >
@@ -860,6 +873,44 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
           onRenameRel={handleRenameRel}
           onRequestDelete={setPendingDelete}
         />
+
+        {/* Empty-Canvas Starting State */}
+        {isOntologySchemaEmpty(activeSchema) && (
+          <div className="ontology-canvas-empty-overlay" aria-label="Empty ontology getting started">
+            <div className="hud-panel ontology-canvas-empty-card">
+              <div className="ontology-canvas-empty-title">Start a blank ontology</div>
+              <ul className="ontology-canvas-empty-steps">
+                <li>
+                  <strong>Add a node type</strong> — double-click the canvas or click{" "}
+                  <span className="kbd">+ Node</span>
+                </li>
+                <li>
+                  <strong>Add a supertype</strong> — click <span className="kbd">+ Supertype</span>
+                </li>
+                <li>
+                  <strong>Connect two types</strong> — switch to{" "}
+                  <span className="kbd">Connect</span> or <span className="kbd">Shift+Drag</span>
+                </li>
+              </ul>
+              <div className="ontology-canvas-empty-actions">
+                <button
+                  className="icon-btn active"
+                  style={{ padding: "5px 11px", fontSize: 11, boxShadow: "none" }}
+                  onClick={() => handleAddNode()}
+                >
+                  + Node
+                </button>
+                <button
+                  className="icon-btn"
+                  style={{ padding: "5px 11px", fontSize: 11, boxShadow: "none" }}
+                  onClick={() => handleAddSupertype()}
+                >
+                  + Supertype
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Delete Confirmation Dialog */}
         {pendingDelete && deleteSummary && (
