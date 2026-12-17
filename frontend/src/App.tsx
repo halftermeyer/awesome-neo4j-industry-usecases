@@ -14,6 +14,7 @@ import {
   triggerWhatIf,
 } from "./lib/api";
 import { buildLabelColorMap } from "./lib/labelColors";
+import { resolveArrowKeyAction } from "./lib/keyboardNav";
 import type { ViewDimension } from "./lib/projection3d";
 import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
 import { type SchemaScope } from "./lib/schemaArtifacts";
@@ -273,28 +274,21 @@ export const App: React.FC = () => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
 
-      if (e.key === "ArrowRight" && view === "stage") {
-        e.preventDefault();
+      const arrowAction = resolveArrowKeyAction({
+        key: e.key,
+        view,
+        shiftKey: e.shiftKey,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        altKey: e.altKey,
+      });
+      if (arrowAction) {
+        if (view === "stage") e.preventDefault();
         setIsPlaying(false);
-        if (e.shiftKey) {
-          stepTour(1);
-        } else {
-          stepBeat(1);
-        }
-      } else if (e.key === "ArrowLeft" && view === "stage") {
-        e.preventDefault();
-        setIsPlaying(false);
-        if (e.shiftKey) {
-          stepTour(-1);
-        } else {
-          stepBeat(-1);
-        }
-      } else if (e.key === "ArrowRight") {
-        setIsPlaying(false);
-        stepTour(1);
-      } else if (e.key === "ArrowLeft") {
-        setIsPlaying(false);
-        stepTour(-1);
+        if (arrowAction === "beat-next") stepBeat(1);
+        else if (arrowAction === "beat-prev") stepBeat(-1);
+        else if (arrowAction === "tour-next") stepTour(1);
+        else if (arrowAction === "tour-prev") stepTour(-1);
       } else if (e.key === " ") {
         e.preventDefault();
         setIsPlaying((p) => !p);

@@ -93,7 +93,7 @@ export const TourBar: React.FC<TourBarProps> = ({
           className="icon-btn"
           style={{ padding: "5px 10px", boxShadow: "none" }}
           onClick={() => onStep(-1)}
-          title="Previous stop (←)"
+          title={mode === "stage" ? "Previous use case (Shift+←)" : "Previous stop (←)"}
         >
           ←
         </button>
@@ -152,7 +152,7 @@ export const TourBar: React.FC<TourBarProps> = ({
           className="icon-btn"
           style={{ padding: "5px 10px", boxShadow: "none" }}
           onClick={() => onStep(1)}
-          title="Next stop (→)"
+          title={mode === "stage" ? "Next use case (Shift+→)" : "Next stop (→)"}
         >
           →
         </button>
