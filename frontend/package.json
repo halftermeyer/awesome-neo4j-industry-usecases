@@ -12,7 +12,8 @@
     "check:keyboard": "npx tsx src/checks/keyboardNavCheck.ts",
     "check:ontology": "npx tsx src/checks/ontologyParserCheck.ts",
     "check:edge-geometry": "npx tsx src/checks/schemaEdgeGeometryCheck.ts",
-    "ci": "tsc --noEmit && npx tsx src/checks/officialQueriesCheck.ts && npx tsx src/checks/keyboardNavCheck.ts && npx tsx src/checks/ontologyParserCheck.ts && npx tsx src/checks/schemaEdgeGeometryCheck.ts"
+    "check:venn-layout": "npx tsx src/checks/vennLayoutCheck.ts",
+    "ci": "tsc --noEmit && npx tsx src/checks/officialQueriesCheck.ts && npx tsx src/checks/keyboardNavCheck.ts && npx tsx src/checks/ontologyParserCheck.ts && npx tsx src/checks/schemaEdgeGeometryCheck.ts && npx tsx src/checks/vennLayoutCheck.ts"
   },
   "dependencies": {
     "pixi.js": "^8.6.6",

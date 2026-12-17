@@ -247,6 +247,63 @@ function buildSummary(
   return `${title}: ${nodeTypes.length} node types (${lblPreview || "none"}${extraLbl})${hierarchyNote} and ${relTypes.length} relationships (${relPreview || "none"}).`;
 }
 
+function materializeStrictSubsetNesting(schema: ExtractedGraphSchema): void {
+  const superLabels = schema.supertypes.map((s) => s.label);
+  if (superLabels.length < 2) return;
+  const superSet = new Set(superLabels);
+  const superByLabel = new Map(schema.supertypes.map((s) => [s.label, s]));
+
+  const concreteMembers = new Map<string, Set<string>>();
+  for (const lbl of superLabels) concreteMembers.set(lbl, new Set());
+  for (const nt of schema.nodeTypes) {
+    if (superSet.has(nt.label)) continue;
+    for (const p of nt.parentLabels) {
+      concreteMembers.get(p)?.add(nt.label);
+    }
+  }
+
+  const isStrictSubset = (sub: ReadonlySet<string>, sup: ReadonlySet<string>): boolean => {
+    if (sub.size === 0 || sup.size <= sub.size) return false;
+    for (const item of sub) {
+      if (!sup.has(item)) return false;
+    }
+    return true;
+  };
+
+  // Compute strict subset ancestors then Hasse-reduce to direct parents
+  const strictAncestors = new Map<string, Set<string>>();
+  for (const child of superLabels) {
+    const ancs = new Set<string>();
+    const childMembers = concreteMembers.get(child)!;
+    for (const parent of superLabels) {
+      if (parent === child) continue;
+      if (isStrictSubset(childMembers, concreteMembers.get(parent)!)) {
+        ancs.add(parent);
+      }
+    }
+    strictAncestors.set(child, ancs);
+  }
+
+  for (const child of superLabels) {
+    const ancs = strictAncestors.get(child)!;
+    for (const cand of ancs) {
+      let hasMid = false;
+      for (const mid of ancs) {
+        if (mid !== cand && strictAncestors.get(mid)?.has(cand)) {
+          hasMid = true;
+          break;
+        }
+      }
+      if (!hasMid) {
+        const parentSt = superByLabel.get(cand);
+        if (parentSt && !parentSt.childLabels.includes(child)) {
+          parentSt.childLabels.push(child);
+        }
+      }
+    }
+  }
+}
+
 function finalizeSchema(
   nodeTypes: DerivedNodeType[],
   relTypes: DerivedRelType[],
@@ -565,6 +622,7 @@ function parseOgs2Json(
   }
 
   const schema = finalizeSchema(nodeTypes, relTypes, supertypes, title);
+  materializeStrictSubsetNesting(schema);
   return {
     ok: true,
     format: "json",

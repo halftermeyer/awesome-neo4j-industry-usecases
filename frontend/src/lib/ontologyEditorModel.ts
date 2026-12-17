@@ -119,9 +119,14 @@ function isSubsetOf(sub: ReadonlySet<string>, sup: ReadonlySet<string>): boolean
 }
 
 /**
- * Compute the supertype containment hierarchy from pure multi-label set inclusion
- * (`members(B) ⊂ members(A)`) plus explicit supertype-in-supertype references in
- * `supertypes[].childLabels` (used for empty or co-extensive nested supertypes).
+ * Compute the supertype containment hierarchy from explicit supertype-in-supertype
+ * references in `supertypes[].childLabels` (and concrete supertypes' `parentLabels`).
+ *
+ * Explicit nesting guarantees that unrelated sibling supertypes (e.g. `SuperC` sharing
+ * `{Entity1, Entity2}` alongside `SuperB > SuperA`) are never accidentally hijacked into
+ * another supertype when a new member (`Entity3`) is added to `SuperA` or `SuperB`.
+ * Formats without an explicit hierarchy section (such as OGS 2.0.0 `labels.implied`)
+ * materialize strict-subset nesting once at parse time via `materializeStrictSubsetNesting`.
  */
 export function computeSupertypeHierarchy(
   schema: Pick<ExtractedGraphSchema, "nodeTypes" | "supertypes">
@@ -157,33 +162,18 @@ export function computeSupertypeHierarchy(
     }
   }
 
-  // Raw containment edges: child -> parent
+  // Raw containment edges: child -> parent (explicit declarations validated against concrete members)
   const rawParents = new Map<string, Set<string>>();
   for (const child of superLabels) {
     const parents = new Set<string>();
     const childMembers = concreteMembers.get(child)!;
     const explicitForChild = explicitParents.get(child)!;
 
-    for (const parent of superLabels) {
+    for (const parent of explicitForChild) {
       if (parent === child) continue;
+      if (explicitParents.get(parent)?.has(child)) continue;
       const parentMembers = concreteMembers.get(parent)!;
-
-      // 1. Strict non-empty subset inclusion: members(child) ⊂ members(parent)
-      if (
-        childMembers.size > 0 &&
-        parentMembers.size > childMembers.size &&
-        isSubsetOf(childMembers, parentMembers)
-      ) {
-        parents.add(parent);
-        continue;
-      }
-
-      // 2. Explicit nesting in parent.childLabels (supports empty & co-extensive supertypes)
-      if (
-        explicitForChild.has(parent) &&
-        !explicitParents.get(parent)?.has(child) &&
-        (childMembers.size === 0 || isSubsetOf(childMembers, parentMembers))
-      ) {
+      if (childMembers.size === 0 || isSubsetOf(childMembers, parentMembers)) {
         parents.add(parent);
       }
     }
