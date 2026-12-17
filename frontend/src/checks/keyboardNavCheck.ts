@@ -54,6 +54,11 @@ const cases: Array<{ name: string; input: ArrowKeyInput; expected: ArrowNavActio
     input: { key: "Enter", view: "stage" },
     expected: null,
   },
+  {
+    name: "ontology-viewer: ArrowRight does not hijack into tour",
+    input: { key: "ArrowRight", view: "ontology-viewer" },
+    expected: null,
+  },
 ];
 
 const errors: string[] = [];

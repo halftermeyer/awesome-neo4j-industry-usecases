@@ -15,9 +15,11 @@ import {
 } from "./lib/api";
 import { buildLabelColorMap } from "./lib/labelColors";
 import { resolveArrowKeyAction } from "./lib/keyboardNav";
+import { parseHashRoute } from "./lib/ontologyParser";
 import type { ViewDimension } from "./lib/projection3d";
 import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
 import { type SchemaScope } from "./lib/schemaArtifacts";
+import { OntologyViewerPage } from "./ontology/OntologyViewerPage";
 import { ElectricWaveStage } from "./stage/ElectricWaveStage";
 import { GraphModelStage, type SchemaSelection } from "./stage/GraphModelStage";
 import { TourBar } from "./tour/TourBar";
@@ -30,7 +32,7 @@ import type {
   WhatIfExecutionResult,
 } from "./types/demo";
 
-type ViewMode = "atlas" | "list" | "stage";
+type ViewMode = "atlas" | "list" | "stage" | "ontology-viewer";
 
 const AUTO_ADVANCE_MS = 14000;
 
@@ -53,10 +55,12 @@ export const App: React.FC = () => {
     atlas: ViewDimension;
     stage: ViewDimension;
     model: ViewDimension;
+    ontology: ViewDimension;
   }>({
     atlas: "3d",
     stage: "3d",
     model: "2d",
+    ontology: "2d",
   });
 
   // Left-click -> Right-query live synchronization
@@ -88,17 +92,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const syncFromHash = (cat: CatalogPayload) => {
-      const hash = window.location.hash;
-      if (hash === "#list") {
-        setView("list");
-      } else if (hash.startsWith("#demo/")) {
-        const id = hash.slice("#demo/".length);
-        if (cat.useCases.some((u) => u.id === id)) {
-          setActiveUseCaseId(id);
-          setView("stage");
-        }
+      const validIds = new Set(cat.useCases.map((u) => u.id));
+      const route = parseHashRoute(window.location.hash, validIds);
+      if (route.view === "stage" && route.useCaseId) {
+        setActiveUseCaseId(route.useCaseId);
+        setView("stage");
       } else {
-        setView("atlas");
+        if (route.view === "ontology-viewer") setIsPlaying(false);
+        setView(route.view);
       }
     };
 
@@ -289,7 +290,7 @@ export const App: React.FC = () => {
         else if (arrowAction === "beat-prev") stepBeat(-1);
         else if (arrowAction === "tour-next") stepTour(1);
         else if (arrowAction === "tour-prev") stepTour(-1);
-      } else if (e.key === " ") {
+      } else if (e.key === " " && view !== "ontology-viewer") {
         e.preventDefault();
         setIsPlaying((p) => !p);
       } else if (e.key.toLowerCase() === "r" && view === "stage") {
@@ -435,8 +436,16 @@ export const App: React.FC = () => {
     : undefined;
 
   const isLive = Boolean(catalog.runtime?.neo4jConnected);
-  const activeCanvasKey: "atlas" | "stage" | "model" | null =
-    view === "atlas" ? "atlas" : view === "stage" ? (isModelStage ? "model" : "stage") : null;
+  const activeCanvasKey: "atlas" | "stage" | "model" | "ontology" | null =
+    view === "atlas"
+      ? "atlas"
+      : view === "ontology-viewer"
+        ? "ontology"
+        : view === "stage"
+          ? isModelStage
+            ? "model"
+            : "stage"
+          : null;
   const activeDim: ViewDimension = activeCanvasKey ? viewDim[activeCanvasKey] : "3d";
 
   return (
@@ -476,6 +485,16 @@ export const App: React.FC = () => {
             }}
           >
             #list Directory
+          </button>
+          <button
+            className={view === "ontology-viewer" ? "active" : ""}
+            onClick={() => {
+              setIsPlaying(false);
+              setView("ontology-viewer");
+              window.location.hash = "#ontology-viewer";
+            }}
+          >
+            #ontology-viewer
           </button>
           {activeUseCaseId && (
             <button
@@ -552,6 +571,10 @@ export const App: React.FC = () => {
       )}
 
       {view === "list" && <DirectoryView catalog={catalog} onSelectUseCase={openUseCase} />}
+
+      {view === "ontology-viewer" && (
+        <OntologyViewerPage theme={theme} dimension={viewDim.ontology} />
+      )}
 
       {view === "stage" && graph && scenarioQueries && (
         <>
@@ -701,44 +724,46 @@ export const App: React.FC = () => {
       )}
 
       {/* Persistent AoC-2026 Guided Tour Bar */}
-      <TourBar
-        mode={view}
-        playlists={tourPlaylists}
-        activePlaylistId={activePlaylistId}
-        currentIndex={currentIndex}
-        isPlaying={isPlaying}
-        timerProgress={timerProgress}
-        speedMode={speedMode}
-        xrayMode={xrayMode}
-        modelOpen={isModelStage}
-        onSelectPlaylist={(pid) => {
-          setActivePlaylistId(pid);
-          setIsPlaying(false);
-          const pl = tourPlaylists.find((p) => p.id === pid);
-          if (pl && pl.useCaseIds.length > 0 && view === "stage") {
-            openUseCase(pl.useCaseIds[0]);
-          }
-        }}
-        onStep={(delta) => {
-          setIsPlaying(false);
-          stepTour(delta);
-        }}
-        onJumpToIndex={(idx) => {
-          setIsPlaying(false);
-          jumpToPlaylistIndex(idx);
-        }}
-        onTogglePlay={() => setIsPlaying((p) => !p)}
-        onReplayWave={() => setWaveTrigger((v) => v + 1)}
-        onToggleSpeed={() => setSpeedMode((s) => (s === "story" ? "lightning" : "story"))}
-        onToggleXray={() => setXrayMode((x) => !x)}
-        onToggleModel={toggleModelStage}
-        onReturnToAtlas={() => {
-          setIsPlaying(false);
-          setIsModelStage(false);
-          setView("atlas");
-          window.location.hash = "#graph";
-        }}
-      />
+      {view !== "ontology-viewer" && (
+        <TourBar
+          mode={view}
+          playlists={tourPlaylists}
+          activePlaylistId={activePlaylistId}
+          currentIndex={currentIndex}
+          isPlaying={isPlaying}
+          timerProgress={timerProgress}
+          speedMode={speedMode}
+          xrayMode={xrayMode}
+          modelOpen={isModelStage}
+          onSelectPlaylist={(pid) => {
+            setActivePlaylistId(pid);
+            setIsPlaying(false);
+            const pl = tourPlaylists.find((p) => p.id === pid);
+            if (pl && pl.useCaseIds.length > 0 && view === "stage") {
+              openUseCase(pl.useCaseIds[0]);
+            }
+          }}
+          onStep={(delta) => {
+            setIsPlaying(false);
+            stepTour(delta);
+          }}
+          onJumpToIndex={(idx) => {
+            setIsPlaying(false);
+            jumpToPlaylistIndex(idx);
+          }}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          onReplayWave={() => setWaveTrigger((v) => v + 1)}
+          onToggleSpeed={() => setSpeedMode((s) => (s === "story" ? "lightning" : "story"))}
+          onToggleXray={() => setXrayMode((x) => !x)}
+          onToggleModel={toggleModelStage}
+          onReturnToAtlas={() => {
+            setIsPlaying(false);
+            setIsModelStage(false);
+            setView("atlas");
+            window.location.hash = "#graph";
+          }}
+        />
+      )}
 
       <CommandPalette
         open={cmdOpen}
