@@ -26,6 +26,7 @@ import {
 } from "../lib/schemaArtifacts";
 import {
   CONNECT_DRAG_THRESHOLD_PX,
+  hitSuperCollapseToggle,
   hitSuperHeader,
   hitSuperVennContainer,
   resolveConnectEndpoint,
@@ -34,17 +35,26 @@ import {
   type ProjectedSuperAnchor,
 } from "../lib/schemaCanvasHitTest";
 import {
+  clampArcHeightInsideContainer,
   computeArrowheadT,
+  computeConcreteSelfLoopAngle2D,
   computeVennSelfLoopAngle2D,
   evalPerpendicularArc,
+  resolveEdgeLabelPosition2D,
   resolveSchemaEdgeEndpoints,
+  type PlacedLabelRect,
   type SchemaEndpoint,
+  type ScreenContainerCircle,
+  type ScreenNodeExclusion,
+  type SuperContainerBounds,
 } from "../lib/schemaEdgeGeometry";
 import {
+  COLLAPSED_SUPER_RADIUS,
   computeDirectVisualNodes,
   computeVennBoundingSpheres,
   computeVennSeparatedLayout,
   mergeVennLivePositions,
+  resolveCollapsedSupertypeState,
   type RenderNodeInstance,
 } from "../lib/vennLayout";
 import type { UseCaseGraphPayload } from "../types/demo";
@@ -83,6 +93,8 @@ interface GraphModelStageProps {
   onRenameSupertype?: (oldLabel: string, newLabel: string) => { ok: boolean; error?: string } | void;
   onRenameRel?: (relKey: string, newType: string) => { ok: boolean; error?: string } | void;
   onRequestDelete?: (target: NonNullable<SchemaSelection>) => void;
+  collapsedSupertypes?: ReadonlySet<string>;
+  onToggleCollapseSupertype?: (superLabel: string) => void;
 }
 
 export function makeRelKey(r: Pick<DerivedRelType, "sourceLabel" | "type" | "targetLabel">): string {
@@ -175,6 +187,20 @@ function computeIsaLayout(
   return { instances, nodePos, superAnchors };
 }
 
+/** Blend a hex accent color toward white so text over dark canvas backgrounds always exceeds WCAG AA (>= 4.5:1). */
+function brightenForDarkCanvas(hex: string, amount = 0.34): string {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return "#eef6ff";
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return "#eef6ff";
+  const nr = Math.round(r + (255 - r) * amount);
+  const ng = Math.round(g + (255 - g) * amount);
+  const nb = Math.round(b + (255 - b) * amount);
+  return `rgb(${nr}, ${ng}, ${nb})`;
+}
+
 function drawArrowhead(
   ctx: CanvasRenderingContext2D,
   fromX: number,
@@ -191,8 +217,8 @@ function drawArrowhead(
   ctx.globalAlpha = alpha;
   ctx.beginPath();
   ctx.moveTo(tipX, tipY);
-  ctx.lineTo(tipX - size * Math.cos(angle - 0.42), tipY - size * Math.sin(angle - 0.42));
-  ctx.lineTo(tipX - size * Math.cos(angle + 0.42), tipY - size * Math.sin(angle + 0.42));
+  ctx.lineTo(tipX - size * Math.cos(angle - 0.44), tipY - size * Math.sin(angle - 0.44));
+  ctx.lineTo(tipX - size * Math.cos(angle + 0.44), tipY - size * Math.sin(angle + 0.44));
   ctx.closePath();
   if (hollow) {
     ctx.fillStyle = "#030814";
@@ -203,6 +229,9 @@ function drawArrowhead(
   } else {
     ctx.fillStyle = color;
     ctx.fill();
+    ctx.strokeStyle = "rgba(3, 8, 20, 0.72)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -231,7 +260,25 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   onRenameSupertype,
   onRenameRel,
   onRequestDelete,
+  collapsedSupertypes: externalCollapsedSupertypes,
+  onToggleCollapseSupertype: externalToggleCollapseSupertype,
 }) => {
+  const [internalCollapsedSupertypes, setInternalCollapsedSupertypes] = useState<Set<string>>(
+    () => new Set()
+  );
+  const activeCollapsedSupertypes = externalCollapsedSupertypes ?? internalCollapsedSupertypes;
+  const handleToggleCollapseSupertype = (superLabel: string) => {
+    if (externalToggleCollapseSupertype) {
+      externalToggleCollapseSupertype(superLabel);
+    } else {
+      setInternalCollapsedSupertypes((prev) => {
+        const next = new Set(prev);
+        if (next.has(superLabel)) next.delete(superLabel);
+        else next.add(superLabel);
+        return next;
+      });
+    }
+  };
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef<{ w: number; h: number }>({
@@ -433,7 +480,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
   useEffect(() => {
     const cam = camRef.current;
-    cam.targetDistance = embedded ? (is2D ? 980 : 840) : is2D ? 1120 : 900;
+    cam.targetDistance = embedded ? (is2D ? 1120 : 860) : is2D ? 1160 : 900;
     cam.targetPitch = 0.28;
     cam.targetCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
   }, [resolvedKey, is2D, hierarchyMode, scope, embedded]);
@@ -526,7 +573,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
       }
 
-      // Active focus sets (supertype focus illuminates entire inheritance family!)
+      // Active focus sets (3-tier: selected/focused, half-lit connected neighbor, dimmed)
       const activeNodeFocus =
         hoveredNodeRef.current || (selection?.kind === "node" ? selection.label : null);
       const activeRelFocus =
@@ -534,8 +581,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       const activeSuperFocus =
         hoveredSuperRef.current || (selection?.kind === "supertype" ? selection.label : null);
 
+      const superLabelSet = new Set(supertypes.map((s) => s.label));
       const litLabels = new Set<string>();
+      const neighborLabels = new Set<string>();
       const litSupers = new Set<string>();
+      const neighborSupers = new Set<string>();
+      const edgeFocusKind = new Map<string, "direct" | "inherited">();
+      const hasFocus = Boolean(activeNodeFocus || activeRelFocus || activeSuperFocus);
 
       if (activeSuperFocus) {
         litSupers.add(activeSuperFocus);
@@ -543,22 +595,70 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         if (desc) desc.forEach((d) => litSupers.add(d));
         const st = supertypes.find((s) => s.label === activeSuperFocus);
         if (st) st.childLabels.forEach((c) => litLabels.add(c));
+        for (const se of schemaEdges) {
+          const r = se.rel;
+          const isDirect = r.sourceLabel === activeSuperFocus || r.targetLabel === activeSuperFocus;
+          const isInherited =
+            !isDirect && litLabels.has(r.sourceLabel) && litLabels.has(r.targetLabel);
+          if (isDirect || isInherited) {
+            edgeFocusKind.set(se.key, isDirect ? "direct" : "inherited");
+            for (const ep of [r.sourceLabel, r.targetLabel]) {
+              if (superLabelSet.has(ep)) {
+                if (!litSupers.has(ep)) neighborSupers.add(ep);
+              } else if (!litLabels.has(ep)) {
+                neighborLabels.add(ep);
+              }
+            }
+          }
+        }
       } else if (activeNodeFocus) {
         litLabels.add(activeNodeFocus);
         const nt = nodeTypes.find((n) => n.label === activeNodeFocus);
         if (nt) nt.parentLabels.forEach((p) => litSupers.add(p));
         for (const se of schemaEdges) {
-          if (se.rel.sourceLabel === activeNodeFocus) litLabels.add(se.rel.targetLabel);
-          if (se.rel.targetLabel === activeNodeFocus) litLabels.add(se.rel.sourceLabel);
+          const r = se.rel;
+          const isDirect = r.sourceLabel === activeNodeFocus || r.targetLabel === activeNodeFocus;
+          const isInherited =
+            !isDirect &&
+            (Boolean(r.appliesToSourceSubtypes?.includes(activeNodeFocus)) ||
+              Boolean(r.appliesToTargetSubtypes?.includes(activeNodeFocus)));
+          if (isDirect || isInherited) {
+            edgeFocusKind.set(se.key, isDirect ? "direct" : "inherited");
+            for (const ep of [r.sourceLabel, r.targetLabel]) {
+              if (ep === activeNodeFocus) continue;
+              if (superLabelSet.has(ep)) {
+                if (!litSupers.has(ep)) neighborSupers.add(ep);
+              } else {
+                neighborLabels.add(ep);
+              }
+            }
+          }
         }
       } else if (activeRelFocus) {
         const match = schemaEdges.find((se) => se.key === activeRelFocus);
         if (match) {
-          litLabels.add(match.rel.sourceLabel);
-          litLabels.add(match.rel.targetLabel);
+          edgeFocusKind.set(match.key, "direct");
+          for (const ep of [match.rel.sourceLabel, match.rel.targetLabel]) {
+            if (superLabelSet.has(ep)) litSupers.add(ep);
+            else litLabels.add(ep);
+          }
         }
       }
-      const hasFocus = Boolean(activeNodeFocus || activeRelFocus || activeSuperFocus);
+
+      const collapsedState =
+        hierarchyMode === "venn"
+          ? resolveCollapsedSupertypeState(
+              supertypes,
+              superHierarchy,
+              relTypes,
+              activeCollapsedSupertypes
+            )
+          : {
+              topCollapsedAncestor: new Map<string, string>(),
+              hiddenSupertypes: new Set<string>(),
+              visibleCollapsedSupers: new Set<string>(),
+              badgeCounts: new Map<string, { subtypeCount: number; edgeCount: number }>(),
+            };
 
       // Compute dynamic bounding spheres/circles bottom-up (deepest nested supertypes first)
       // so outer supertypes cleanly enclose both their direct concrete nodes and nested child supertypes.
@@ -570,17 +670,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         proj: ProjectedPoint;
         isaPos3D: Vec3;
         isaProj: ProjectedPoint;
+        collapsed: boolean;
       };
-      const superHitAnchors: Array<{
-        label: string;
-        lx: number;
-        ly: number;
-        hitR: number;
-        sx: number;
-        sy: number;
-        screenR: number;
-        depth: number;
-      }> = [];
+      const superHitAnchors: ProjectedSuperAnchor[] = [];
       const computedBoundsByLabel = computeVennBoundingSpheres(
         supertypes,
         superHierarchy,
@@ -592,10 +684,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       );
       const computedSphereByLabel = new Map<string, SuperSphereInfo>();
       for (const [lbl, b] of computedBoundsByLabel.entries()) {
+        const isCollapsed = collapsedState.visibleCollapsedSupers.has(lbl);
         computedSphereByLabel.set(lbl, {
           ...b,
+          radius3D: isCollapsed ? COLLAPSED_SUPER_RADIUS : b.radius3D,
           proj: projPt(b.center3D),
           isaProj: projPt(b.isaPos3D),
+          collapsed: isCollapsed,
         });
       }
 
@@ -605,9 +700,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
       // 2A. VENN MODE: Translucent 3D Cosmic Nebula / Glass Containment Shells (outermost first, inner on top)
       if (hierarchyMode === "venn") {
-        const sortedShells = [...superSpheres].sort(
-          (a, b) => a.depth - b.depth || b.proj.zCam - a.proj.zCam
-        );
+        const sortedShells = [...superSpheres]
+          .filter((sh) => !collapsedState.hiddenSupertypes.has(sh.st.label))
+          .sort((a, b) => a.depth - b.depth || b.proj.zCam - a.proj.zCam);
         let groupCx = 0,
           groupCy = 0,
           visCount = 0;
@@ -623,16 +718,103 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
         for (const sh of sortedShells) {
           if (!sh.proj.visible) continue;
-          const { st, depth, center3D, radius3D, proj } = sh;
-          const screenR = Math.max(46, radius3D * proj.scale);
-          const isHot = !hasFocus || litSupers.has(st.label);
+          const { st, depth, center3D, radius3D, proj, collapsed } = sh;
+          const screenR = collapsed
+            ? Math.max(48, radius3D * proj.scale)
+            : Math.max(46, radius3D * proj.scale);
           const isDirect = activeSuperFocus === st.label;
+          const isLitSuper = !hasFocus || litSupers.has(st.label);
+          const isNeighborSuper = hasFocus && !isLitSuper && neighborSupers.has(st.label);
+          const isHot = isLitSuper || isNeighborSuper;
+          const headerTextColor = isLight ? "#0f172a" : brightenForDarkCanvas(st.color, 0.36);
+
+          if (collapsed) {
+            const counts = collapsedState.badgeCounts.get(st.label) || {
+              subtypeCount: st.childLabels.length,
+              edgeCount: 0,
+            };
+            // Compact double-ring collapsed supertype badge
+            ctx.save();
+            ctx.globalAlpha = isDirect ? 1.0 : isLitSuper ? 0.98 : isNeighborSuper ? 0.8 : 0.25;
+            ctx.fillStyle = isLight ? "rgba(248,250,252,0.96)" : "rgba(6,14,32,0.94)";
+            ctx.strokeStyle = st.color;
+            ctx.lineWidth = isDirect ? 2.6 : 2.0;
+            ctx.beginPath();
+            ctx.arc(proj.sx, proj.sy, screenR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Inner dashed ring signals collapsed supertype container
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 1.1;
+            ctx.globalAlpha = isDirect ? 0.85 : isHot ? 0.65 : 0.2;
+            ctx.beginPath();
+            ctx.arc(proj.sx, proj.sy, Math.max(12, screenR - 5), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Badge title + counts (WCAG AA contrast)
+            ctx.globalAlpha = isDirect ? 1.0 : isLitSuper ? 1.0 : isNeighborSuper ? 0.88 : 0.3;
+            ctx.font = '700 12.5px "Fira Code", monospace';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = headerTextColor;
+            ctx.fillText(`:${st.label}`, proj.sx, proj.sy - 8);
+
+            ctx.font = '600 10px "Fira Code", monospace';
+            ctx.fillStyle = isLight ? "#1e293b" : "#dceeff";
+            ctx.fillText(
+              `${counts.subtypeCount} sub · ${counts.edgeCount} rel`,
+              proj.sx,
+              proj.sy + 9
+            );
+
+            // Crisp `+` expand button at top-right rim of the collapsed badge
+            const toggleX = proj.sx + screenR * 0.72;
+            const toggleY = proj.sy - screenR * 0.72;
+            const toggleR = 9.5;
+            ctx.fillStyle = isLight ? "#ffffff" : "#0b1836";
+            ctx.strokeStyle = headerTextColor;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(toggleX, toggleY, toggleR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = '700 12px "Fira Code", monospace';
+            ctx.fillStyle = headerTextColor;
+            ctx.fillText("+", toggleX, toggleY + 0.5);
+            ctx.restore();
+
+            superHitAnchors.push({
+              label: st.label,
+              lx: proj.sx,
+              ly: proj.sy,
+              hitR: Math.max(38, screenR),
+              sx: proj.sx,
+              sy: proj.sy,
+              screenR,
+              depth,
+              toggleX,
+              toggleY,
+              toggleR: 12,
+              collapsed: true,
+            });
+            continue;
+          }
 
           ctx.save();
           if (!isLight) ctx.globalCompositeOperation = "lighter";
 
           // Soft translucent nebula/glass sphere fill (blends cleanly in Venn intersections & nesting!)
-          const fillAlpha = isDirect ? 0.22 : isHot ? (depth > 0 ? 0.14 : 0.12) : 0.03;
+          const fillAlpha = isDirect
+            ? 0.22
+            : isLitSuper
+              ? depth > 0
+                ? 0.14
+                : 0.12
+              : isNeighborSuper
+                ? 0.08
+                : 0.03;
           const grad = ctx.createRadialGradient(
             proj.sx - screenR * 0.22,
             proj.sy - screenR * 0.22,
@@ -652,9 +834,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           ctx.fill();
 
           // Luminous outer glass rim
-          ctx.globalAlpha = isDirect ? 0.85 : isHot ? (depth > 0 ? 0.56 : 0.42) * proj.fog : 0.1 * proj.fog;
+          ctx.globalAlpha = isDirect
+            ? 0.9
+            : isLitSuper
+              ? (depth > 0 ? 0.62 : 0.5) * proj.fog
+              : isNeighborSuper
+                ? 0.36 * proj.fog
+                : 0.12 * proj.fog;
           ctx.strokeStyle = st.color;
-          ctx.lineWidth = isDirect ? 2.0 : depth > 0 ? 1.35 : 1.15;
+          ctx.lineWidth = isDirect ? 2.2 : depth > 0 ? 1.5 : 1.3;
           ctx.beginPath();
           ctx.arc(proj.sx, proj.sy, screenR, 0, Math.PI * 2);
           ctx.stroke();
@@ -678,13 +866,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             );
           }
 
-          // Place `:Supertype (abstract)` cleanly on the rim:
-          // - Root containers: outward-facing rim away from cluster centroid
-          // - Nested containers (depth > 0): top rim inside parent padding gap
+          // Place `:Supertype (abstract)` cleanly on the rim inside a high-contrast pill with `−` collapse toggle
           let headerX = proj.sx;
-          let headerY = proj.sy - screenR - (depth > 0 ? 5 : 8);
-          let align: CanvasTextAlign = "center";
-          let baseline: CanvasTextBaseline = "bottom";
+          let headerY = proj.sy - screenR - (depth > 0 ? 12 : 16);
           if (depth === 0 && visCount >= 2 && is2D) {
             const dx = proj.sx - groupCx;
             const dy = proj.sy - groupCy;
@@ -693,48 +877,79 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             const uy = dy / dist;
             if (uy > 0.15) {
               headerX = proj.sx + ux * screenR * 0.35;
-              headerY = proj.sy + screenR + 10;
-              align = "center";
-              baseline = "top";
+              headerY = proj.sy + screenR + 18;
             } else {
               headerX = proj.sx;
-              headerY = proj.sy - screenR - 10;
-              align = "center";
-              baseline = "bottom";
+              headerY = proj.sy - screenR - 16;
             }
           }
           ctx.save();
-          ctx.globalAlpha = isDirect ? 1.0 : isHot ? 0.92 : 0.22;
-          ctx.font = '700 10.5px "Fira Code", monospace';
-          ctx.textAlign = align;
-          ctx.textBaseline = baseline;
+          ctx.globalAlpha = isDirect ? 1.0 : isLitSuper ? 1.0 : isNeighborSuper ? 0.85 : 0.28;
+          ctx.font = '700 12.5px "Fira Code", monospace';
           const hdr = st.abstract ? `:${st.label} (abstract)` : `:${st.label}`;
-          const measuredHitR = Math.max(48, Math.ceil(ctx.measureText(hdr).width * 0.5) + 10);
+          const textW = ctx.measureText(hdr).width;
+          const toggleAreaW = 18;
+          const pillW = textW + 18 + toggleAreaW;
+          const pillH = 22;
+          const pillLeft = headerX - pillW * 0.5;
+          const pillTop = headerY - pillH * 0.5;
+          const toggleX = pillLeft + pillW - 11;
+          const toggleY = headerY;
+
+          // High-contrast WCAG AA pill backdrop
+          ctx.fillStyle = isLight ? "rgba(248,250,252,0.95)" : "rgba(5,11,24,0.92)";
+          ctx.strokeStyle = isDirect ? "#ffd36b" : st.color;
+          ctx.lineWidth = isDirect ? 1.5 : 1.0;
+          ctx.beginPath();
+          ctx.roundRect(pillLeft, pillTop, pillW, pillH, 11);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = headerTextColor;
+          ctx.fillText(hdr, pillLeft + 9, headerY + 0.5);
+
+          // Collapse `−` button circle on right side of header pill
+          ctx.fillStyle = isLight ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.1)";
+          ctx.beginPath();
+          ctx.arc(toggleX, toggleY, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = '700 11.5px "Fira Code", monospace';
+          ctx.textAlign = "center";
+          ctx.fillStyle = isLight ? "#0f172a" : "#eef6ff";
+          ctx.fillText("−", toggleX, toggleY + 0.5);
+          ctx.restore();
+
           superHitAnchors.push({
             label: st.label,
             lx: headerX,
             ly: headerY,
-            hitR: measuredHitR,
+            hitR: Math.max(48, Math.ceil(pillW * 0.5) + 4),
             sx: proj.sx,
             sy: proj.sy,
             screenR,
             depth,
+            toggleX,
+            toggleY,
+            toggleR: 11,
+            collapsed: false,
           });
-          ctx.lineWidth = 3;
-          ctx.lineJoin = "round";
-          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
-          ctx.strokeText(hdr, headerX, headerY);
-          ctx.fillStyle = st.color;
-          ctx.fillText(hdr, headerX, headerY);
-          ctx.restore();
         }
       }
 
-      // Pre-project all concrete schema node instances (duplicated across supertypes in Venn mode!)
+      // Pre-project all visible concrete schema node instances (skipping instances inside collapsed supertypes)
       const projMap = new Map<string, ProjectedPoint>();
       const copiesByLabel = new Map<string, Array<{ inst: RenderNodeInstance; pos3D: Vec3; proj: ProjectedPoint }>>();
       const projectedList: Array<{ inst: RenderNodeInstance; proj: ProjectedPoint; radius: number }> = [];
       for (const inst of renderInstances) {
+        if (
+          hierarchyMode === "venn" &&
+          inst.supertypeLabel &&
+          collapsedState.topCollapsedAncestor.has(inst.supertypeLabel)
+        ) {
+          continue;
+        }
         const p3 = posMap.get(inst.key) || { x: 0, y: 0, z: 0 };
         const proj = projPt(p3);
         projMap.set(inst.key, proj);
@@ -750,6 +965,24 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           });
         }
       }
+
+      // Build screen-space exclusion zones (selection halos + node captions) for collision-free edge labels
+      const nodeExclusions: ScreenNodeExclusion[] = projectedList.map(({ inst, proj, radius }) => {
+        const isSelOrHov =
+          (selection?.kind === "node" && selection.label === inst.nt.label) ||
+          hoveredNodeRef.current === inst.nt.label;
+        const haloR = isSelOrHov ? radius * 1.18 + 14 : radius + 9;
+        const captionHalfW = Math.max(40, inst.nt.label.length * 4.5 + 16);
+        return {
+          sx: proj.sx,
+          sy: proj.sy,
+          haloR,
+          captionMinX: proj.sx - captionHalfW,
+          captionMaxX: proj.sx + captionHalfW,
+          captionMinY: proj.sy + radius + 4,
+          captionMaxY: proj.sy + radius + 42,
+        };
+      });
 
       // 2A-eq. VENN MODE: Subtle dotted `≡` equivalence links connecting duplicated multi-label node copies
       if (hierarchyMode === "venn") {
@@ -973,7 +1206,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             }
           : { x: 0, y: 0, z: 0 };
       const effectiveVennRadius = (sh: (typeof superSpheres)[number]): number =>
-        is2D ? Math.max(sh.radius3D, 46 / Math.max(sh.proj.scale, 0.05)) : sh.radius3D;
+        sh.collapsed
+          ? is2D
+            ? Math.max(sh.radius3D, 48 / Math.max(sh.proj.scale, 0.05))
+            : sh.radius3D
+          : is2D
+            ? Math.max(sh.radius3D, 46 / Math.max(sh.proj.scale, 0.05))
+            : sh.radius3D;
 
       const pickCopyClosestToSuper = (
         copies: Array<{ inst: RenderNodeInstance; pos3D: Vec3; proj: ProjectedPoint }>,
@@ -999,13 +1238,85 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         return best.pos3D;
       };
 
-      // 3. Draw Solid Domain Directed Relationship Filaments + Arrowheads + Labels
+      const nodeByLabelMap = new Map(nodeTypes.map((n) => [n.label, n]));
+      const resolveCollapsedSuperForEndpoint = (label: string): SuperSphereInfo | undefined => {
+        if (hierarchyMode !== "venn") return undefined;
+        const directCollapsed = collapsedState.topCollapsedAncestor.get(label);
+        if (directCollapsed) return superSphereByLabel.get(directCollapsed);
+        if ((copiesByLabel.get(label)?.length ?? 0) === 0) {
+          const nt = nodeByLabelMap.get(label);
+          if (nt) {
+            for (const p of nt.parentLabels) {
+              const badge = collapsedState.topCollapsedAncestor.get(p);
+              if (badge) return superSphereByLabel.get(badge);
+            }
+          }
+        }
+        return undefined;
+      };
+
+      const drawEdgeLabelPill = (
+        text: string,
+        lx: number,
+        ly: number,
+        alpha: number,
+        selected: boolean,
+        inherited: boolean
+      ) => {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `${selected ? 700 : 600} 11px "Fira Code", monospace`;
+        const textW = ctx.measureText(text).width;
+        const pillW = textW + 14;
+        const pillH = 19;
+        ctx.fillStyle = isLight ? "rgba(248,250,252,0.95)" : "rgba(5,11,24,0.92)";
+        ctx.strokeStyle = selected
+          ? "#ffd36b"
+          : inherited
+            ? isLight
+              ? "rgba(71,85,105,0.55)"
+              : "rgba(148,210,255,0.38)"
+            : isLight
+              ? "rgba(15,23,42,0.28)"
+              : "rgba(148,210,255,0.52)";
+        ctx.lineWidth = selected ? 1.4 : 1.0;
+        if (inherited && !selected) ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.roundRect(lx - pillW * 0.5, ly - pillH * 0.5, pillW, pillH, 9.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = selected ? "#ffe082" : isLight ? "#0f172a" : "#f2f8ff";
+        ctx.fillText(text, lx, ly + 0.5);
+        ctx.restore();
+      };
+
+      // 3. Draw Domain Directed Relationship Filaments + Static Arrowheads + WCAG AA Labels
       const relHitAnchors: Array<{ key: string; lx: number; ly: number }> = [];
+      const placedEdgeLabels: PlacedLabelRect[] = [];
 
       for (const se of schemaEdges) {
-        const { rel, key, isSelfLoop, pairIndex, pairTotal } = se;
-        const superSrc = superSphereByLabel.get(rel.sourceLabel);
-        const superTgt = superSphereByLabel.get(rel.targetLabel);
+        const { rel, key, pairIndex, pairTotal } = se;
+        const collapsedSrc = resolveCollapsedSuperForEndpoint(rel.sourceLabel);
+        const collapsedTgt = resolveCollapsedSuperForEndpoint(rel.targetLabel);
+        const superSrc = collapsedSrc ?? superSphereByLabel.get(rel.sourceLabel);
+        const superTgt = collapsedTgt ?? superSphereByLabel.get(rel.targetLabel);
+
+        // Hide strictly-internal edges encapsulated inside a single collapsed badge (keep explicit supertype self-loops)
+        if (
+          collapsedSrc &&
+          collapsedTgt &&
+          collapsedSrc.st.label === collapsedTgt.st.label &&
+          !(rel.sourceLabel === collapsedSrc.st.label && rel.targetLabel === collapsedTgt.st.label)
+        ) {
+          continue;
+        }
+
+        const effectiveSelfLoop =
+          se.isSelfLoop ||
+          Boolean(collapsedSrc && collapsedTgt && collapsedSrc.st.label === collapsedTgt.st.label);
 
         let srcEndpoint: SchemaEndpoint | undefined = superSrc
           ? hierarchyMode === "venn"
@@ -1029,6 +1340,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               }
             : { kind: "node", pos: superTgt.isaPos3D }
           : undefined;
+
+        let sharedSuperContainer: SuperSphereInfo | undefined;
 
         if (!srcEndpoint || !tgtEndpoint) {
           const srcCopies = copiesByLabel.get(rel.sourceLabel) || [];
@@ -1058,6 +1371,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             }
             srcEndpoint = { kind: "node", pos: bestS.pos3D };
             tgtEndpoint = { kind: "node", pos: bestT.pos3D };
+            if (
+              hierarchyMode === "venn" &&
+              bestS.inst.supertypeLabel &&
+              bestS.inst.supertypeLabel === bestT.inst.supertypeLabel
+            ) {
+              sharedSuperContainer = superSphereByLabel.get(bestS.inst.supertypeLabel);
+            }
           } else {
             if (!srcEndpoint && srcCopies.length > 0) {
               const pos = superTgt ? pickCopyClosestToSuper(srcCopies, superTgt) : srcCopies[0].pos3D;
@@ -1072,7 +1392,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
         if (!srcEndpoint || !tgtEndpoint) continue;
 
-        const resolvedEdge = isSelfLoop
+        const resolvedEdge = effectiveSelfLoop
           ? null
           : resolveSchemaEdgeEndpoints(srcEndpoint, tgtEndpoint, {
               is2D,
@@ -1098,24 +1418,24 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const srcColor = superSrc?.st.color || labelColorMap.get(rel.sourceLabel) || industryColor;
         const tgtColor = superTgt?.st.color || labelColorMap.get(rel.targetLabel) || industryColor;
 
-        const isEdgeHot =
-          !hasFocus ||
-          activeRelFocus === key ||
-          (activeNodeFocus !== null &&
-            (rel.sourceLabel === activeNodeFocus ||
-              rel.targetLabel === activeNodeFocus ||
-              Boolean(rel.appliesToSubtypes?.includes(activeNodeFocus)))) ||
-          (activeSuperFocus !== null &&
-            (rel.sourceLabel === activeSuperFocus ||
-              rel.targetLabel === activeSuperFocus ||
-              (litLabels.has(rel.sourceLabel) && litLabels.has(rel.targetLabel))));
+        const focusKind = edgeFocusKind.get(key);
+        const isEdgeHot = !hasFocus || Boolean(focusKind);
+        const isEdgeInherited = hasFocus && focusKind === "inherited";
         const isDirectlySelected = activeRelFocus === key;
         const avgFog = (prS.fog + prT.fog) * 0.5;
-        const edgeAlpha = isDirectlySelected ? 1.0 : isEdgeHot ? 0.85 * avgFog : 0.14 * avgFog;
+        const edgeAlpha = isDirectlySelected
+          ? 1.0
+          : !hasFocus
+            ? 0.88 * avgFog
+            : focusKind === "direct"
+              ? 0.96 * avgFog
+              : focusKind === "inherited"
+                ? 0.68 * avgFog
+                : 0.14 * avgFog;
+        const relDisplay = rel.cardinality ? `:${rel.type} [${rel.cardinality}]` : `:${rel.type}`;
 
-        if (isSelfLoop) {
-          // Sleek, generous circular arc self-loop (Bloom / Arrows.app style) anchored symmetrically
-          // on the node or supertype perimeter — never a pinched teardrop.
+        if (effectiveSelfLoop) {
+          // Sleek, generous circular arc self-loop anchored symmetrically on the node or supertype perimeter
           const isVennSuper = Boolean(superSrc && hierarchyMode === "venn");
           const isIsaSuper = Boolean(superSrc && hierarchyMode === "isa");
           const anchorCenter: Vec3 = isVennSuper
@@ -1138,31 +1458,34 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           let tz = 0;
 
           if (is2D) {
-            let baseAngle = -Math.PI / 2;
+            let fanAngle = -Math.PI / 2;
             if (isVennSuper) {
-              baseAngle = computeVennSelfLoopAngle2D(
+              const baseAngle = computeVennSelfLoopAngle2D(
                 anchorCenter,
                 superClusterCentroid3D,
                 superSpheres.length
               );
+              fanAngle = baseAngle + (pairIndex - (pairTotal - 1) / 2) * 0.58;
             } else if (isIsaSuper) {
-              // Clear the `:Supertype` + `«abstract»` labels above the star by bowing cleanly to the upper-left/right
-              baseAngle = anchorCenter.x <= 0 ? -Math.PI * 0.82 : -Math.PI * 0.18;
-            } else if (hierarchyMode === "venn") {
-              // Point outward from containing supertype center when possible
+              const baseAngle = anchorCenter.x <= 0 ? -Math.PI * 0.82 : -Math.PI * 0.18;
+              fanAngle = baseAngle + (pairIndex - (pairTotal - 1) / 2) * 0.58;
+            } else {
+              // Concrete node self-loop: orient cleanly away from the bottom `:Label` + `N props` caption
               const hostCopy = (copiesByLabel.get(rel.sourceLabel) || [])[0];
-              const hostSuper = hostCopy?.inst.supertypeLabel
-                ? superSphereByLabel.get(hostCopy.inst.supertypeLabel)
+              const hostSuper =
+                hierarchyMode === "venn" && hostCopy?.inst.supertypeLabel
+                  ? superSphereByLabel.get(hostCopy.inst.supertypeLabel)
+                  : undefined;
+              const hostContainer: SuperContainerBounds | undefined = hostSuper
+                ? { center: hostSuper.center3D, radius: effectiveVennRadius(hostSuper) }
                 : undefined;
-              if (hostSuper) {
-                const dx = anchorCenter.x - hostSuper.center3D.x;
-                const dy = anchorCenter.y - hostSuper.center3D.y;
-                if (Math.hypot(dx, dy) > 6) {
-                  baseAngle = Math.atan2(dy, dx);
-                }
-              }
+              fanAngle = computeConcreteSelfLoopAngle2D(
+                anchorCenter,
+                hostContainer,
+                pairIndex,
+                pairTotal
+              );
             }
-            const fanAngle = baseAngle + (pairIndex - (pairTotal - 1) / 2) * 0.58;
             nx = Math.cos(fanAngle);
             ny = Math.sin(fanAngle);
             nz = 0;
@@ -1183,7 +1506,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             nx = rawNx / nLen;
             ny = rawNy / nLen;
             nz = rawNz / nLen;
-            // Tangent perpendicular to N in the horizontal-ish plane
             const rawTx = -nz;
             const rawTy = 0;
             const rawTz = nx;
@@ -1193,7 +1515,6 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             tz = rawTz / tLen;
           }
 
-          // Exact circular arc intersecting host perimeter at symmetric ±halfAlpha (~38° on nodes, ~18° on Venn shells)
           const halfAlpha = isVennSuper ? 0.31 : 0.66;
           const halfChord = anchorRadius * Math.sin(halfAlpha);
           const loopRadius = isVennSuper
@@ -1243,19 +1564,27 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
           ctx.strokeStyle = isDirectlySelected ? "#ffd36b" : srcColor;
           ctx.globalAlpha = edgeAlpha;
-          ctx.lineWidth = isDirectlySelected ? 2.4 : isEdgeHot ? 1.45 : 0.85;
+          ctx.lineWidth = isDirectlySelected
+            ? 2.5
+            : isEdgeInherited
+              ? 1.4
+              : isEdgeHot
+                ? 1.85
+                : 0.85;
+          if (isEdgeInherited) ctx.setLineDash([7, 5]);
           ctx.beginPath();
           loopPts.forEach((pt, idx) => {
             if (idx === 0) ctx.moveTo(pt.sx, pt.sy);
             else ctx.lineTo(pt.sx, pt.sy);
           });
           ctx.stroke();
+          ctx.setLineDash([]);
 
           if (isEdgeHot && !reducedMotion) {
             const sparkU = (t * 0.45 + pairIndex * 0.27) % 1;
             const sp = projPt(evalLoop(sparkU));
             if (sp.visible) {
-              ctx.globalAlpha = isDirectlySelected ? 0.98 : 0.78 * avgFog;
+              ctx.globalAlpha = isDirectlySelected ? 0.98 : isEdgeInherited ? 0.62 : 0.82 * avgFog;
               ctx.fillStyle = "#ffffff";
               ctx.beginPath();
               ctx.arc(sp.sx, sp.sy, Math.max(1.6, 2.4 * sp.scale), 0, Math.PI * 2);
@@ -1264,7 +1593,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           }
           ctx.restore();
 
-          // Crisp directional arrowhead tangent at the return perimeter entry point
+          // Always draw static directional arrowhead tangent at the return perimeter entry point
           const preTip = projPt(evalLoop(0.92));
           const tip = projPt(evalLoop(0.99));
           if (preTip.visible && tip.visible) {
@@ -1274,13 +1603,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               preTip.sy,
               tip.sx,
               tip.sy,
-              isDirectlySelected ? 8 : 6.5,
-              isDirectlySelected ? "#ffd36b" : srcColor,
-              edgeAlpha
+              isDirectlySelected ? 9.5 : 8,
+              isDirectlySelected ? "#ffd36b" : isLight ? "#0284c7" : brightenForDarkCanvas(srcColor, 0.35),
+              Math.min(1, edgeAlpha + 0.08)
             );
           }
 
-          // Place `:RELATIONSHIP` cleanly outside the outer apex with generous padding
+          // Place `:RELATIONSHIP` cleanly outside the outer apex, avoiding node halos and captions
           const apexPt = projPt(evalLoop(0.5));
           const centerProj = projPt(loopCenter);
           if (apexPt.visible) {
@@ -1294,22 +1623,40 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               outDx = 0;
               outDy = -1;
             }
-            const labelPad = 17;
-            const lx = apexPt.sx + outDx * labelPad;
-            const ly = apexPt.sy + outDy * labelPad;
-            relHitAnchors.push({ key, lx, ly });
             ctx.save();
-            ctx.globalAlpha = isEdgeHot ? 0.96 : 0.22;
-            ctx.font = `${isDirectlySelected ? 700 : 600} 9.5px "Fira Code", monospace`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
-            const relDisplay = rel.cardinality ? `:${rel.type} [${rel.cardinality}]` : `:${rel.type}`;
-            ctx.strokeText(relDisplay, lx, ly);
-            ctx.fillStyle = isDirectlySelected ? "#ffd36b" : isLight ? "#0f172a" : "#e2f2ff";
-            ctx.fillText(relDisplay, lx, ly);
+            ctx.font = `${isDirectlySelected ? 700 : 600} 11px "Fira Code", monospace`;
+            const halfW = ctx.measureText(relDisplay).width * 0.5 + 8;
             ctx.restore();
+            const rawLx = apexPt.sx + outDx * 16;
+            const rawLy = apexPt.sy + outDy * 16;
+            const safePos = is2D
+              ? resolveEdgeLabelPosition2D(
+                  rawLx,
+                  rawLy,
+                  outDx,
+                  outDy,
+                  halfW,
+                  10,
+                  nodeExclusions,
+                  undefined,
+                  placedEdgeLabels
+                )
+              : { x: rawLx, y: rawLy };
+            placedEdgeLabels.push({
+              minX: safePos.x - halfW,
+              maxX: safePos.x + halfW,
+              minY: safePos.y - 10,
+              maxY: safePos.y + 10,
+            });
+            relHitAnchors.push({ key, lx: safePos.x, ly: safePos.y });
+            drawEdgeLabelPill(
+              relDisplay,
+              safePos.x,
+              safePos.y,
+              isDirectlySelected ? 1.0 : isEdgeHot ? (isEdgeInherited ? 0.88 : 0.98) : 0.24,
+              isDirectlySelected,
+              isEdgeInherited
+            );
           }
           continue;
         }
@@ -1321,10 +1668,38 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           is2D ? 0 : p3T.z - p3S.z
         );
         const archNormal = resolvedEdge!.archNormal;
-        const archH =
+        const rawArchH =
           pairTotal === 1
-            ? Math.min(26, Math.max(12, edgeLen * 0.14))
+            ? Math.min(26, Math.max(10, edgeLen * 0.14))
             : (pairIndex - (pairTotal - 1) / 2) * Math.min(44, Math.max(24, edgeLen * 0.24));
+
+        // Keep internal edges (interior node <-> own supertype rim, or two nodes in same supertype) cleanly inside their enclosing circle
+        let enclosingSuper: SuperSphereInfo | undefined = sharedSuperContainer;
+        if (hierarchyMode === "venn" && resolvedEdge!.isInternalToSupertype) {
+          if (superSrc && !superTgt) enclosingSuper = superSrc;
+          else if (superTgt && !superSrc) enclosingSuper = superTgt;
+          else if (superSrc && superTgt) {
+            enclosingSuper =
+              effectiveVennRadius(superSrc) >= effectiveVennRadius(superTgt)
+                ? superSrc
+                : superTgt;
+          }
+        }
+        const archH =
+          enclosingSuper && hierarchyMode === "venn"
+            ? clampArcHeightInsideContainer(
+                p3S,
+                p3T,
+                archNormal,
+                resolvedEdge!.isInternalToSupertype && pairTotal === 1 ? 0 : rawArchH,
+                {
+                  center: enclosingSuper.center3D,
+                  radius: effectiveVennRadius(enclosingSuper),
+                },
+                is2D,
+                8
+              )
+            : rawArchH;
 
         ctx.save();
         if (!isLight) ctx.globalCompositeOperation = "lighter";
@@ -1335,7 +1710,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           grad.addColorStop(1, "#ffffff");
         } else {
           grad.addColorStop(0, srcColor);
-          grad.addColorStop(0.5, isLight ? "#475569" : "#bae6fd");
+          grad.addColorStop(0.5, isLight ? "#475569" : "#d6f0ff");
           grad.addColorStop(1, tgtColor);
         }
 
@@ -1354,7 +1729,14 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
         ctx.globalAlpha = edgeAlpha;
         ctx.strokeStyle = grad;
-        ctx.lineWidth = isDirectlySelected ? 2.4 : isEdgeHot ? 1.3 : 0.8;
+        ctx.lineWidth = isDirectlySelected
+          ? 2.5
+          : isEdgeInherited
+            ? 1.4
+            : isEdgeHot
+              ? 1.85
+              : 0.85;
+        if (isEdgeInherited) ctx.setLineDash([7, 5]);
         ctx.beginPath();
         for (let i = 0; i <= 18; i++) {
           const pp = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, i / 18));
@@ -1362,12 +1744,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           else ctx.lineTo(pp.sx, pp.sy);
         }
         ctx.stroke();
+        ctx.setLineDash([]);
 
         if (isEdgeHot && !reducedMotion) {
           const sparkU = (t * 0.42 + pairIndex * 0.31) % 1;
           const sp = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, sparkU));
           if (sp.visible) {
-            ctx.globalAlpha = isDirectlySelected ? 0.98 : 0.72 * avgFog;
+            ctx.globalAlpha = isDirectlySelected ? 0.98 : isEdgeInherited ? 0.6 : 0.78 * avgFog;
             ctx.fillStyle = "#ffffff";
             ctx.beginPath();
             ctx.arc(sp.sx, sp.sy, Math.max(1.6, 2.4 * sp.scale), 0, Math.PI * 2);
@@ -1376,6 +1759,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
         ctx.restore();
 
+        // Always draw static directional arrowhead (legible in static PNG exports & under prefers-reduced-motion)
         const { preT, tipT } = computeArrowheadT(edgeLen, resolvedEdge!.endOnBoundary);
         const preArr = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, preT));
         const arrTip = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, tipT));
@@ -1386,33 +1770,70 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             preArr.sy,
             arrTip.sx,
             arrTip.sy,
-            isDirectlySelected ? 8 : 6.5,
-            isDirectlySelected ? "#ffd36b" : isLight ? "#0284c7" : "#bae6fd",
-            edgeAlpha
+            isDirectlySelected ? 9.5 : 8,
+            isDirectlySelected ? "#ffd36b" : isLight ? "#0284c7" : "#d6f0ff",
+            Math.min(1, edgeAlpha + 0.08)
           );
         }
 
-        const midPt = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, 0.5));
+        const labelT = resolvedEdge!.isInternalToSupertype
+          ? resolvedEdge!.endOnBoundary
+            ? 0.58
+            : 0.42
+          : 0.5;
+        const midPt = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, labelT));
         if (midPt.visible) {
-          relHitAnchors.push({ key, lx: midPt.sx, ly: midPt.sy - 6 });
           ctx.save();
-          ctx.globalAlpha = isEdgeHot ? 0.95 : 0.2;
-          ctx.font = `${isDirectlySelected ? 700 : 600} 9.5px "Fira Code", monospace`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
-          const relDisplay = rel.cardinality ? `:${rel.type} [${rel.cardinality}]` : `:${rel.type}`;
-          ctx.strokeText(relDisplay, midPt.sx, midPt.sy - 6);
-          ctx.fillStyle = isDirectlySelected ? "#ffd36b" : isLight ? "#0f172a" : "#ccecff";
-          ctx.fillText(relDisplay, midPt.sx, midPt.sy - 6);
+          ctx.font = `${isDirectlySelected ? 700 : 600} 11px "Fira Code", monospace`;
+          const halfW = ctx.measureText(relDisplay).width * 0.5 + 8;
           ctx.restore();
+          const segDx = prT.sx - prS.sx;
+          const segDy = prT.sy - prS.sy;
+          const segLen = Math.hypot(segDx, segDy) || 1;
+          const screenPerpX = segDy / segLen;
+          const screenPerpY = -segDx / segLen;
+          const enclosingScreenCircle: ScreenContainerCircle | undefined =
+            enclosingSuper && enclosingSuper.proj.visible
+              ? {
+                  sx: enclosingSuper.proj.sx,
+                  sy: enclosingSuper.proj.sy,
+                  screenR: Math.max(46, effectiveVennRadius(enclosingSuper) * enclosingSuper.proj.scale),
+                }
+              : undefined;
+          const safePos = is2D
+            ? resolveEdgeLabelPosition2D(
+                midPt.sx,
+                midPt.sy,
+                screenPerpX,
+                screenPerpY,
+                halfW,
+                10,
+                nodeExclusions,
+                enclosingScreenCircle,
+                placedEdgeLabels
+              )
+            : { x: midPt.sx, y: midPt.sy - 8 };
+          placedEdgeLabels.push({
+            minX: safePos.x - halfW,
+            maxX: safePos.x + halfW,
+            minY: safePos.y - 10,
+            maxY: safePos.y + 10,
+          });
+          relHitAnchors.push({ key, lx: safePos.x, ly: safePos.y });
+          drawEdgeLabelPill(
+            relDisplay,
+            safePos.x,
+            safePos.y,
+            isDirectlySelected ? 1.0 : isEdgeHot ? (isEdgeInherited ? 0.88 : 0.98) : 0.24,
+            isDirectlySelected,
+            isEdgeInherited
+          );
         }
       }
 
       projectedRelsRef.current = relHitAnchors;
 
-      // 4. Painter's Algorithm Depth Sort & Additive Starlight Node Label Orbs
+      // 4. Painter's Algorithm Depth Sort & Additive Starlight Node Label Orbs (3-tier focus: selected / half-lit neighbor / dimmed)
       projectedList.sort((a, b) => b.proj.zCam - a.proj.zCam);
       projectedNodesRef.current = projectedList;
 
@@ -1423,10 +1844,17 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const isSelected = selection?.kind === "node" && selection.label === nt.label;
         const isHover = hoveredNodeRef.current === nt.label;
         const isDragged = nodeDragRef.current.active && nodeDragRef.current.key === inst.key;
-        const isLit = !hasFocus || litLabels.has(nt.label);
+        const isPrimaryLit = !hasFocus || litLabels.has(nt.label);
+        const isHalfLitNeighbor = hasFocus && !isPrimaryLit && neighborLabels.has(nt.label);
         const isUnusedInFull = scope === "full" && !nt.usedInDemo;
         const baseAlpha =
-          isSelected || isHover ? 1.0 : isLit ? Math.min(1, proj.fog + 0.16) : 0.2 * proj.fog;
+          isSelected || isHover
+            ? 1.0
+            : isPrimaryLit
+              ? Math.min(1, proj.fog + 0.16)
+              : isHalfLitNeighbor
+                ? 0.78 * Math.min(1, proj.fog + 0.15)
+                : 0.18 * proj.fog;
         const alpha = isUnusedInFull && !isSelected && !isHover ? baseAlpha * 0.42 : baseAlpha;
 
         draw3DSphere(
@@ -1437,45 +1865,69 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           color,
           alpha,
           isLight,
-          isSelected || isHover || isDragged ? 1.6 : isUnusedInFull ? 0.85 : 1.18,
+          isSelected || isHover || isDragged
+            ? 1.6
+            : isHalfLitNeighbor
+              ? 1.05
+              : isUnusedInFull
+                ? 0.85
+                : 1.18,
           isSelected || isHover || isDragged
         );
+
+        // Subtle crisp ring on half-lit neighbor nodes to visually anchor the intermediate highlight tier
+        if (isHalfLitNeighbor && !isSelected && !isHover) {
+          ctx.save();
+          ctx.globalAlpha = 0.65;
+          ctx.strokeStyle = isLight ? color : brightenForDarkCanvas(color, 0.35);
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(proj.sx, proj.sy, radius + 3.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
 
         // Subtle dashed outer ring on duplicated multi-label instances so it's unmistakable they're linked copies
         if (isDuplicate && hierarchyMode === "venn") {
           ctx.save();
-          ctx.globalAlpha = isSelected || isHover ? 0.9 : alpha * 0.55;
+          ctx.globalAlpha = isSelected || isHover ? 0.9 : alpha * 0.6;
           ctx.strokeStyle = color;
-          ctx.lineWidth = 1.1;
+          ctx.lineWidth = 1.15;
           ctx.setLineDash([2.5, 3]);
           ctx.beginPath();
-          ctx.arc(proj.sx, proj.sy, radius + 4.5, 0, Math.PI * 2);
+          ctx.arc(proj.sx, proj.sy, radius + 5.5, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
 
         ctx.save();
         const labelBaseAlpha =
-          isSelected || isHover ? 1.0 : isLit ? Math.min(0.98, proj.fog + 0.2) : 0.22;
+          isSelected || isHover
+            ? 1.0
+            : isPrimaryLit
+              ? Math.min(1.0, proj.fog + 0.22)
+              : isHalfLitNeighbor
+                ? 0.9
+                : 0.22;
         ctx.globalAlpha =
           isUnusedInFull && !isSelected && !isHover ? labelBaseAlpha * 0.5 : labelBaseAlpha;
         const fontSize = Math.max(
-          10.5,
-          Math.round(12 * Math.min(1.16, Math.max(0.88, proj.scale * 1.05)))
+          12,
+          Math.round(13 * Math.min(1.16, Math.max(0.92, proj.scale * 1.05)))
         );
         ctx.font = `700 ${fontSize}px "Public Sans", sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         const ly = proj.sy + radius + 8;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3.5;
         ctx.lineJoin = "round";
-        ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.9)";
+        ctx.strokeStyle = isLight ? "rgba(248,250,252,0.95)" : "rgba(2,5,13,0.94)";
         const titleText = isDuplicate && hierarchyMode === "venn" ? `:${nt.label} ≡` : `:${nt.label}`;
         ctx.strokeText(titleText, proj.sx, ly);
         ctx.fillStyle = isLight ? "#0b162e" : "#ffffff";
         ctx.fillText(titleText, proj.sx, ly);
 
-        ctx.font = '500 8.8px "Fira Code", monospace';
+        ctx.font = '600 11px "Fira Code", monospace';
         const meta = isUnusedInFull
           ? nt.parentLabels.length > 0
             ? `unused · ${nt.parentLabels.map((p) => `:${p}`).join(" & ")}`
@@ -1485,9 +1937,14 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             : nt.count > 0
               ? `${nt.properties.length} props · ${nt.count} nodes`
               : `${nt.properties.length} props`;
-        ctx.strokeText(meta, proj.sx, ly + fontSize + 3);
-        ctx.fillStyle = isUnusedInFull ? "rgba(148, 179, 214, 0.78)" : color;
-        ctx.fillText(meta, proj.sx, ly + fontSize + 3);
+        ctx.lineWidth = 3.2;
+        ctx.strokeText(meta, proj.sx, ly + fontSize + 4);
+        ctx.fillStyle = isUnusedInFull
+          ? "rgba(186, 208, 232, 0.88)"
+          : isLight
+            ? "#1e293b"
+            : brightenForDarkCanvas(color, 0.48);
+        ctx.fillText(meta, proj.sx, ly + fontSize + 4);
         ctx.restore();
       }
 
@@ -1652,6 +2109,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     autoOrbit,
     reducedMotion,
     editable,
+    activeCollapsedSupertypes,
   ]);
 
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1778,6 +2236,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           }
           const sh = hitSuper(x, y);
           if (sh) {
+            if (sh.collapsed) {
+              handleToggleCollapseSupertype(sh.label);
+              return;
+            }
             setInlineEdit({
               kind: "supertype",
               id: sh.label,
@@ -1953,6 +2415,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             return;
           }
 
+          const toggleHit = hitSuperCollapseToggle(projectedSupersRef.current, x, y);
+          if (toggleHit) {
+            hoveredSuperRef.current = toggleHit.label;
+            hoveredNodeRef.current = null;
+            hoveredRelRef.current = null;
+            setCursorStyle("pointer");
+            return;
+          }
+
           const nh = hitNode(x, y);
           if (nh) {
             hoveredNodeRef.current = nh.inst.nt.label;
@@ -1980,6 +2451,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           if (inlineEdit) setInlineEdit(null);
           const { x, y } = getCanvasCoords(e);
           setAutoOrbit(false);
+
+          // Click on a supertype header's `−` or collapsed badge's `+` icon toggles collapse immediately
+          if (hierarchyMode === "venn" && !(editable && (editorTool === "connect" || e.shiftKey))) {
+            const toggleHit = hitSuperCollapseToggle(projectedSupersRef.current, x, y);
+            if (toggleHit) {
+              handleToggleCollapseSupertype(toggleHit.label);
+              return;
+            }
+          }
 
           // Draw relationship in Connect tool mode or Shift+Drag from any node or supertype (header, rim, or Venn interior)
           if (editable && (editorTool === "connect" || e.shiftKey)) {
@@ -2345,7 +2825,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           onClick={() => {
             camRef.current.targetYaw = 0.38;
             camRef.current.targetPitch = 0.28;
-            camRef.current.targetDistance = embedded ? (is2D ? 980 : 840) : is2D ? 1120 : 900;
+            camRef.current.targetDistance = embedded ? (is2D ? 1120 : 860) : is2D ? 1160 : 900;
             camRef.current.targetCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
             const fresh = new Map<string, Vec3>();
             for (const [lbl, p] of baseLayout.entries()) fresh.set(lbl, { ...p });

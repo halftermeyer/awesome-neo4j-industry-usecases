@@ -5,12 +5,13 @@ import {
   computeSupertypeHierarchy,
   makeEditorRelKey,
 } from "../lib/ontologyEditorModel";
-import type {
-  DerivedNodeType,
-  DerivedRelType,
-  ExtractedGraphSchema,
-  LabelSupertype,
-  RelCardinality,
+import {
+  detectRedundantInheritance,
+  type DerivedNodeType,
+  type DerivedRelType,
+  type ExtractedGraphSchema,
+  type LabelSupertype,
+  type RelCardinality,
 } from "../lib/schemaArtifacts";
 import type { SchemaSelection } from "../stage/GraphModelStage";
 
@@ -63,6 +64,8 @@ interface OntologyInspectorPanelProps {
     patch: Partial<{ name: string; cypherType: string }>
   ) => void;
   onDeleteRelProp: (relKey: string, propIndex: number) => void;
+  collapsedSupertypes?: ReadonlySet<string>;
+  onToggleCollapseSupertype?: (superLabel: string) => void;
 }
 
 export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
@@ -93,6 +96,8 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
   onAddRelProp,
   onUpdateRelProp,
   onDeleteRelProp,
+  collapsedSupertypes,
+  onToggleCollapseSupertype,
 }) => {
   const selectedNode: DerivedNodeType | null =
     selection?.kind === "node"
@@ -140,6 +145,13 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
   ]);
 
   const superHierarchy = computeSupertypeHierarchy(schema);
+  const redundantInheritance = detectRedundantInheritance(schema);
+  const selectedNodeRedundant = selectedNode
+    ? redundantInheritance.filter((e) => e.nodeLabel === selectedNode.label)
+    : [];
+  const selectedNodeRedundantMap = new Map(
+    selectedNodeRedundant.map((e) => [e.redundantParent, e.viaParents])
+  );
   const superLabelSet = new Set(schema.supertypes.map((s) => s.label));
   const allEndpoints = [
     ...schema.nodeTypes
@@ -234,10 +246,17 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
               ) : (
                 schema.supertypes.map((st) => {
                   const active = selectedNode.parentLabels.includes(st.label);
+                  const viaParents = selectedNodeRedundantMap.get(st.label);
+                  const isTransitive = Boolean(active && viaParents && viaParents.length > 0);
                   return (
                     <button
                       key={st.label}
                       type="button"
+                      title={
+                        isTransitive
+                          ? `Inherited transitively via ${viaParents!.map((v) => `:${v}`).join(", ")} (omitted from JSON subClassOf on export)`
+                          : undefined
+                      }
                       onClick={() =>
                         onToggleNodeSupertype(selectedNode.label, st.label, !active)
                       }
@@ -247,18 +266,48 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
                         fontWeight: 600,
                         padding: "2px 8px",
                         borderRadius: 999,
-                        border: `1px solid ${active ? st.color : "var(--panel-border)"}`,
-                        background: active ? `${st.color}24` : "transparent",
+                        border: isTransitive
+                          ? `1px dashed ${st.color}`
+                          : `1px solid ${active ? st.color : "var(--panel-border)"}`,
+                        background: active
+                          ? isTransitive
+                            ? `${st.color}14`
+                            : `${st.color}24`
+                          : "transparent",
                         color: active ? st.color : "var(--text-secondary)",
                         cursor: "pointer",
                       }}
                     >
-                      {active ? "✓ " : "+ "}:{st.label}
+                      {isTransitive ? "↑ " : active ? "✓ " : "+ "}:{st.label}
                     </button>
                   );
                 })
               )}
             </div>
+            {selectedNodeRedundant.length > 0 && (
+              <div
+                role="status"
+                style={{
+                  marginTop: 6,
+                  padding: "5px 8px",
+                  borderRadius: 7,
+                  background: "rgba(255, 211, 107, 0.1)",
+                  border: "1px solid rgba(255, 211, 107, 0.34)",
+                  fontSize: 10.5,
+                  color: "var(--accent-gold)",
+                  lineHeight: 1.4,
+                }}
+              >
+                {selectedNodeRedundant.map((entry) => (
+                  <div key={entry.redundantParent}>
+                    ⚠ Transitive inheritance: <code>:{entry.redundantParent}</code> is already
+                    inherited via{" "}
+                    {entry.viaParents.map((v) => `:${v}`).join(", ")} (omitted from exported JSON{" "}
+                    <code>subClassOf</code>; kept in Cypher DDL).
+                  </div>
+                ))}
+              </div>
+            )}
             <div style={{ display: "flex", gap: 5, marginTop: 6 }}>
               <input
                 className="ontology-input"
@@ -655,7 +704,7 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
             </label>
           </div>
 
-          {selectedRel.declaredOnSupertype && selectedRel.appliesToSubtypes?.length ? (
+          {selectedRel.declaredOnSupertype ? (
             <div
               style={{
                 padding: "6px 8px",
@@ -666,8 +715,46 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
                 lineHeight: 1.4,
               }}
             >
-              Declared on supertype — applies to{" "}
-              {selectedRel.appliesToSubtypes.map((s) => `:${s}`).join(", ")}.
+              Declared on{" "}
+              <strong>
+                {selectedRel.declaredOn === "source"
+                  ? `source supertype :${selectedRel.sourceLabel}`
+                  : selectedRel.declaredOn === "target"
+                    ? `target supertype :${selectedRel.targetLabel}`
+                    : selectedRel.sourceLabel === selectedRel.targetLabel
+                      ? `supertype :${selectedRel.sourceLabel} (both ends)`
+                      : `supertypes :${selectedRel.sourceLabel} → :${selectedRel.targetLabel}`}
+              </strong>
+              {selectedRel.declaredOn === "source" && (
+                <>
+                  {" "}
+                  — source subtypes:{" "}
+                  {(selectedRel.appliesToSourceSubtypes || []).map((s) => `:${s}`).join(", ") ||
+                    "none"}
+                  .
+                </>
+              )}
+              {selectedRel.declaredOn === "target" && (
+                <>
+                  {" "}
+                  — target subtypes:{" "}
+                  {(selectedRel.appliesToTargetSubtypes || []).map((s) => `:${s}`).join(", ") ||
+                    "none"}
+                  .
+                </>
+              )}
+              {selectedRel.declaredOn === "both" && (
+                <>
+                  {" "}
+                  — source subtypes:{" "}
+                  {(selectedRel.appliesToSourceSubtypes || []).map((s) => `:${s}`).join(", ") ||
+                    "none"}
+                  ; target subtypes:{" "}
+                  {(selectedRel.appliesToTargetSubtypes || []).map((s) => `:${s}`).join(", ") ||
+                    "none"}
+                  .
+                </>
+              )}
             </div>
           ) : null}
 
@@ -750,6 +837,20 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
               </span>
             </span>
             <div style={{ display: "flex", gap: 4 }}>
+              {onToggleCollapseSupertype && (
+                <button
+                  className="icon-btn"
+                  style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                  onClick={() => onToggleCollapseSupertype(selectedSuper.label)}
+                  title={
+                    collapsedSupertypes?.has(selectedSuper.label)
+                      ? `Expand :${selectedSuper.label} circle on canvas`
+                      : `Collapse :${selectedSuper.label} into a compact badge`
+                  }
+                >
+                  {collapsedSupertypes?.has(selectedSuper.label) ? "Expand" : "Collapse"}
+                </button>
+              )}
               <button
                 className="icon-btn danger"
                 style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
@@ -1098,16 +1199,19 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
               {schema.supertypes.length === 0 ? (
                 <span style={{ fontSize: 10.5, color: "var(--text-muted)" }}>None</span>
               ) : (
-                schema.supertypes.map((st) => (
-                  <button
-                    key={st.label}
-                    className="ontology-chip"
-                    style={{ borderColor: st.color, color: st.color }}
-                    onClick={() => onSelect({ kind: "supertype", label: st.label })}
-                  >
-                    :{st.label} ({st.childLabels.length})
-                  </button>
-                ))
+                schema.supertypes.map((st) => {
+                  const isCollapsed = Boolean(collapsedSupertypes?.has(st.label));
+                  return (
+                    <button
+                      key={st.label}
+                      className="ontology-chip"
+                      style={{ borderColor: st.color, color: st.color }}
+                      onClick={() => onSelect({ kind: "supertype", label: st.label })}
+                    >
+                      {isCollapsed ? "▸ " : ""}:{st.label} ({st.childLabels.length})
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>

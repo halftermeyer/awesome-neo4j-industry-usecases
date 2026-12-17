@@ -1,10 +1,12 @@
 import { SHARED_LABEL_PALETTE } from "./labelColors";
-import type {
-  DerivedNodeType,
-  DerivedRelType,
-  ExtractedGraphSchema,
-  LabelSupertype,
-  RelCardinality,
+import {
+  detectRedundantInheritance,
+  type DerivedNodeType,
+  type DerivedRelType,
+  type ExtractedGraphSchema,
+  type LabelSupertype,
+  type RelCardinality,
+  type SupertypeRelDeclaration,
 } from "./schemaArtifacts";
 
 export type OntologyInputFormat = "json" | "cypher";
@@ -389,16 +391,18 @@ function finalizeSchema(
     }
   }
 
-  // Annotate relationships declared on supertypes
+  // Annotate relationships declared on supertypes (always compute endpoint-specific subtype lists)
   for (const rt of relTypes) {
     const srcSuper = superMap.get(rt.sourceLabel);
     const tgtSuper = superMap.get(rt.targetLabel);
-    if ((srcSuper || tgtSuper) && !rt.declaredOnSupertype) {
+    if (srcSuper || tgtSuper) {
       rt.declaredOnSupertype = true;
-      const subs = new Set<string>();
-      srcSuper?.childLabels.forEach((c) => subs.add(c));
-      tgtSuper?.childLabels.forEach((c) => subs.add(c));
-      rt.appliesToSubtypes = Array.from(subs);
+      rt.declaredOn = srcSuper && tgtSuper ? "both" : srcSuper ? "source" : "target";
+      rt.appliesToSourceSubtypes = srcSuper ? [...srcSuper.childLabels] : [];
+      rt.appliesToTargetSubtypes = tgtSuper ? [...tgtSuper.childLabels] : [];
+    } else if (rt.declaredOnSupertype) {
+      rt.appliesToSourceSubtypes = rt.appliesToSourceSubtypes || [];
+      rt.appliesToTargetSubtypes = rt.appliesToTargetSubtypes || [];
     }
   }
 
@@ -898,7 +902,26 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
         ? obj.description.trim()
         : undefined;
     const declaredOnSupertype = Boolean(obj.declaredOnSupertype);
-    const appliesToSubtypes = asStringArray(obj.appliesToSubtypes);
+    const rawDeclaredOn =
+      obj.declaredOn === "source" || obj.declaredOn === "target" || obj.declaredOn === "both"
+        ? (obj.declaredOn as SupertypeRelDeclaration)
+        : undefined;
+    const rawSrcSubtypes = asStringArray(obj.appliesToSourceSubtypes);
+    const rawTgtSubtypes = asStringArray(obj.appliesToTargetSubtypes);
+    // Backward-compatible import for legacy `appliesToSubtypes`
+    const legacySubtypes = asStringArray(obj.appliesToSubtypes);
+    const hasExplicitSplit =
+      Array.isArray(obj.appliesToSourceSubtypes) || Array.isArray(obj.appliesToTargetSubtypes);
+    const appliesToSourceSubtypes = hasExplicitSplit
+      ? rawSrcSubtypes
+      : legacySubtypes.length > 0 && (superSet.has(sourceLabel) || !superSet.has(targetLabel))
+        ? legacySubtypes
+        : [];
+    const appliesToTargetSubtypes = hasExplicitSplit
+      ? rawTgtSubtypes
+      : legacySubtypes.length > 0 && superSet.has(targetLabel)
+        ? legacySubtypes
+        : [];
     const cardinality = parseCardinality(obj.cardinality);
 
     relTypes.push({
@@ -910,7 +933,13 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
       ...(relDesc ? { description: relDesc } : {}),
       properties,
       ...(declaredOnSupertype ? { declaredOnSupertype: true } : {}),
-      ...(appliesToSubtypes.length > 0 ? { appliesToSubtypes } : {}),
+      ...(rawDeclaredOn ? { declaredOn: rawDeclaredOn } : {}),
+      ...(declaredOnSupertype || appliesToSourceSubtypes.length > 0
+        ? { appliesToSourceSubtypes }
+        : {}),
+      ...(declaredOnSupertype || appliesToTargetSubtypes.length > 0
+        ? { appliesToTargetSubtypes }
+        : {}),
       ...(cardinality ? { cardinality } : {}),
     });
   }
@@ -924,7 +953,19 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
     };
   }
 
+  const rawExplicitParents = new Map<string, Set<string>>(
+    nodeTypes.map((nt) => [nt.label, new Set(nt.parentLabels)])
+  );
   const schema = finalizeSchema(nodeTypes, relTypes, supertypes, title);
+  for (const entry of detectRedundantInheritance(schema)) {
+    if (rawExplicitParents.get(entry.nodeLabel)?.has(entry.redundantParent)) {
+      warnings.push(
+        `Redundant transitive inheritance: :${entry.nodeLabel} declares subClassOf :${entry.redundantParent} which is already inherited via ${entry.viaParents
+          .map((v) => `:${v}`)
+          .join(", ")}.`
+      );
+    }
+  }
   return {
     ok: true,
     format: "json",

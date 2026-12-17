@@ -343,3 +343,235 @@ export function computeVennSelfLoopAngle2D(
   }
   return ang;
 }
+
+function angleDiff(a: number, b: number): number {
+  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+}
+
+/**
+ * Compute a 2D self-loop outward angle for a concrete node so the loop and its
+ * `:REL` label never overlap the node's bottom caption (`:Label` + `N props`)
+ * located around `+π/2` (downward in screen coordinates).
+ */
+export function computeConcreteSelfLoopAngle2D(
+  nodePos: Vec3,
+  hostContainer: SuperContainerBounds | undefined,
+  pairIndex = 0,
+  pairTotal = 1
+): number {
+  let baseAngle = -Math.PI / 2;
+  if (hostContainer) {
+    const dx = nodePos.x - hostContainer.center.x;
+    const dy = nodePos.y - hostContainer.center.y;
+    if (Math.hypot(dx, dy) > 6) {
+      baseAngle = Math.atan2(dy, dx);
+    }
+  }
+  const bottomConeHalf = 1.12; // ~64° around +π/2 covers `:Label` and `N props` below node
+  const keepClearOfCaption = (ang: number): number => {
+    const dBottom = angleDiff(ang, Math.PI / 2);
+    if (Math.abs(dBottom) < bottomConeHalf) {
+      // Deflect to upper-right or upper-left depending on which side the preferred angle leans
+      return Math.cos(ang) >= 0 ? -0.42 : -Math.PI + 0.42;
+    }
+    return ang;
+  };
+  const safeBase = keepClearOfCaption(baseAngle);
+  const fanned = safeBase + (pairIndex - (pairTotal - 1) / 2) * 0.58;
+  return keepClearOfCaption(fanned);
+}
+
+/**
+ * Clamp a quadratic Bézier arc height so every interior sample along `[0, 1]`
+ * stays cleanly inside `container` (used when both edge endpoints are inside
+ * the same supertype container or an interior node connects to its own enclosing
+ * supertype's inner rim).
+ */
+export function clampArcHeightInsideContainer(
+  start: Vec3,
+  end: Vec3,
+  archNormal: Vec3,
+  desiredArchH: number,
+  container: SuperContainerBounds,
+  is2D: boolean,
+  margin = 6
+): number {
+  const maxR = Math.max(8, container.radius - margin);
+  const fits = (h: number): boolean => {
+    const samples = [0.15, 0.3, 0.5, 0.7, 0.85];
+    for (const t of samples) {
+      const pt = evalPerpendicularArc(start, end, archNormal, h, t);
+      const d = is2D
+        ? Math.hypot(pt.x - container.center.x, pt.y - container.center.y)
+        : Math.hypot(
+            pt.x - container.center.x,
+            pt.y - container.center.y,
+            pt.z - container.center.z
+          );
+      if (d > maxR) return false;
+    }
+    return true;
+  };
+
+  if (fits(desiredArchH)) return desiredArchH;
+  if (fits(-desiredArchH)) return -desiredArchH;
+
+  // Binary search the largest magnitude along the better-fitting sign
+  const bestSign = (() => {
+    const posMid = evalPerpendicularArc(start, end, archNormal, desiredArchH, 0.5);
+    const negMid = evalPerpendicularArc(start, end, archNormal, -desiredArchH, 0.5);
+    const dPos = is2D
+      ? Math.hypot(posMid.x - container.center.x, posMid.y - container.center.y)
+      : Math.hypot(
+          posMid.x - container.center.x,
+          posMid.y - container.center.y,
+          posMid.z - container.center.z
+        );
+    const dNeg = is2D
+      ? Math.hypot(negMid.x - container.center.x, negMid.y - container.center.y)
+      : Math.hypot(
+          negMid.x - container.center.x,
+          negMid.y - container.center.y,
+          negMid.z - container.center.z
+        );
+    return dNeg <= dPos ? -1 : 1;
+  })();
+
+  let lo = 0;
+  let hi = Math.abs(desiredArchH);
+  for (let i = 0; i < 10; i++) {
+    const mid = (lo + hi) * 0.5;
+    if (fits(bestSign * mid)) lo = mid;
+    else hi = mid;
+  }
+  return bestSign * lo;
+}
+
+export interface ScreenNodeExclusion {
+  sx: number;
+  sy: number;
+  haloR: number;
+  captionMinX: number;
+  captionMaxX: number;
+  captionMinY: number;
+  captionMaxY: number;
+}
+
+export interface ScreenContainerCircle {
+  sx: number;
+  sy: number;
+  screenR: number;
+}
+
+export interface PlacedLabelRect {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/**
+ * Find a screen-space `(x, y)` for an edge label pill near `anchor` that avoids
+ * overlapping node selection halos, node captions (`:Label`, `N props`), and
+ * already-placed edge label pills, while staying inside `enclosingContainer` when provided.
+ */
+export function resolveEdgeLabelPosition2D(
+  anchorX: number,
+  anchorY: number,
+  perpX: number,
+  perpY: number,
+  labelHalfW: number,
+  labelHalfH: number,
+  exclusions: readonly ScreenNodeExclusion[],
+  enclosingContainer?: ScreenContainerCircle,
+  placedLabels: readonly PlacedLabelRect[] = []
+): { x: number; y: number } {
+  const collides = (cx: number, cy: number): number => {
+    let penalty = 0;
+    const minX = cx - labelHalfW;
+    const maxX = cx + labelHalfW;
+    const minY = cy - labelHalfH;
+    const maxY = cy + labelHalfH;
+
+    for (const ex of exclusions) {
+      // Closest point on label rect to node center for halo clearance
+      const nearX = Math.max(minX, Math.min(ex.sx, maxX));
+      const nearY = Math.max(minY, Math.min(ex.sy, maxY));
+      const dist = Math.hypot(nearX - ex.sx, nearY - ex.sy);
+      if (dist < ex.haloR + 5) {
+        penalty += (ex.haloR + 5 - dist) * 16;
+      }
+      // Overlap with node caption bounding box
+      const ox = Math.min(maxX, ex.captionMaxX) - Math.max(minX, ex.captionMinX);
+      const oy = Math.min(maxY, ex.captionMaxY) - Math.max(minY, ex.captionMinY);
+      if (ox > 0 && oy > 0) {
+        penalty += (ox + oy) * 10;
+      }
+    }
+
+    for (const pl of placedLabels) {
+      const ox = Math.min(maxX + 4, pl.maxX) - Math.max(minX - 4, pl.minX);
+      const oy = Math.min(maxY + 3, pl.maxY) - Math.max(minY - 3, pl.minY);
+      if (ox > 0 && oy > 0) {
+        penalty += (ox + oy) * 12;
+      }
+    }
+
+    if (enclosingContainer) {
+      const margin = 5;
+      const maxAllowed = Math.max(8, enclosingContainer.screenR - margin);
+      const corners = [
+        [minX, minY],
+        [maxX, minY],
+        [minX, maxY],
+        [maxX, maxY],
+      ];
+      for (const [px, py] of corners) {
+        const d = Math.hypot(px - enclosingContainer.sx, py - enclosingContainer.sy);
+        if (d > maxAllowed) {
+          penalty += (d - maxAllowed) * 10;
+        }
+      }
+    }
+    return penalty;
+  };
+
+  const tanX = -perpY;
+  const tanY = perpX;
+  const offsets: Array<[number, number]> = [
+    [0, -10],
+    [perpX * 16, perpY * 16],
+    [-perpX * 16, -perpY * 16],
+    [perpX * 26, perpY * 26],
+    [-perpX * 26, -perpY * 26],
+    [0, -28],
+    [0, -38],
+    [perpX * 36, perpY * 36],
+    [-perpX * 36, -perpY * 36],
+    [0, 26],
+    [tanX * 18 + perpX * 24, tanY * 18 + perpY * 24],
+    [-tanX * 18 + perpX * 24, -tanY * 18 + perpY * 24],
+    [tanX * 18 - perpX * 24, tanY * 18 - perpY * 24],
+    [-tanX * 18 - perpX * 24, -tanY * 18 - perpY * 24],
+    [perpX * 44, perpY * 44],
+    [-perpX * 44, -perpY * 44],
+  ];
+
+  let bestX = anchorX;
+  let bestY = anchorY - 10;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < offsets.length; i++) {
+    const cx = anchorX + offsets[i][0];
+    const cy = anchorY + offsets[i][1];
+    const p = collides(cx, cy) + i * 0.25;
+    if (p < bestScore) {
+      bestScore = p;
+      bestX = cx;
+      bestY = cy;
+      if (p <= i * 0.25) break; // zero collision
+    }
+  }
+
+  return { x: bestX, y: bestY };
+}
