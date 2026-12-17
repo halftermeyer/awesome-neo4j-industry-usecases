@@ -1,0 +1,2863 @@
+{
+  "schema": "https://neo4j.com/docs/ontology-graph-spec/2.0.0/schema.json",
+  "version": "0.1.0",
+  "id": "agent-orchestra-neo4j-poc",
+  "name": "Agent orchestration on Neo4j (PoC)",
+  "description": "Graph model of halftermeyer/agent-orchestra-neo4j-poc: a multi-agent orchestration platform where Neo4j is both the bus (CDC) and the memory. It spans three databases: 'orchestra' (agents, inboxes, messages, sessions, memories, rights, routines, governance) and two knowledge graphs, 'kgproduit' (product BOM, tests, versions) and 'kgprojet' (schedule tasks, resources). The databases never link directly: Ref proxies carry (db, key). Each element's extensions.custom['agent-orchestra-poc'].database names its database; status 'specified-only' marks what docs/spec.md defines but the PoC code does not write.",
+  "nodes": {
+    "agent": {
+      "labels": {
+        "identifier": "Agent"
+      },
+      "description": "Any actor, human or software. People and software agents share one model (aligned with PROV-O); the access policy tells them apart.",
+      "properties": {
+        "id": {
+          "type": "STRING",
+          "description": "Stable application-level identifier, e.g. 'coordinateur' or 'ing-qualite'."
+        },
+        "name": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "agent-key": {
+          "type": "KEY",
+          "properties": [
+            "id"
+          ],
+          "name": "agent_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "person": {
+      "labels": {
+        "identifier": "Person",
+        "implied": [
+          "Agent"
+        ]
+      },
+      "description": "A human actor. Only people vote on irreversible actions.",
+      "properties": {
+        "title": {
+          "type": "STRING"
+        },
+        "oidcSub": {
+          "type": "STRING",
+          "description": "Subject of the person's external (OIDC) identity."
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "software-agent": {
+      "labels": {
+        "identifier": "SoftwareAgent",
+        "implied": [
+          "Agent"
+        ]
+      },
+      "description": "A software agent: an LLM agent or a rule-based agent. Defined by its identity and mandate; its prompt, model and tools live on its current AgentVersion.",
+      "properties": {
+        "workloadId": {
+          "type": "STRING",
+          "description": "Workload identity of the agent's runtime."
+        },
+        "role": {
+          "type": "STRING",
+          "one_of": [
+            "coordinator",
+            "specialist",
+            "bridge",
+            "interpreter",
+            "auditor"
+          ]
+        },
+        "quarantined": {
+          "type": "BOOLEAN",
+          "description": "Set by the auditor; a quarantined agent is not woken."
+        },
+        "quarantinedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "releasedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "releasedBy": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "agent-version": {
+      "labels": {
+        "identifier": "AgentVersion"
+      },
+      "description": "An immutable, versioned definition of a software agent: prompt, model and toolset. Changing any of them creates a new version that SUPERSEDES the old one.",
+      "properties": {
+        "id": {
+          "type": "STRING",
+          "description": "'<agentId>@v<n>'."
+        },
+        "kind": {
+          "type": "STRING",
+          "one_of": [
+            "llm",
+            "rule"
+          ]
+        },
+        "prompt": {
+          "type": "STRING"
+        },
+        "model": {
+          "type": "STRING",
+          "description": "LLM model name; null for rule-based agents."
+        },
+        "toolset": {
+          "type": "LIST<STRING>",
+          "description": "Names of the tools this version may call."
+        },
+        "createdAt": {
+          "type": "ZONED DATETIME"
+        },
+        "createdBy": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "agent-version-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "id"
+          ],
+          "name": "version_id"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "mandate": {
+      "labels": {
+        "identifier": "Mandate"
+      },
+      "description": "What an agent is for: its purpose, scope and success criteria. Written by its manager; the agent only reads it.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "purpose": {
+          "type": "STRING"
+        },
+        "scope": {
+          "type": "STRING"
+        },
+        "successCriteria": {
+          "type": "STRING"
+        },
+        "authoredBy": {
+          "type": "STRING"
+        },
+        "createdAt": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "constraints": {
+        "mandate-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "id"
+          ],
+          "name": "mandate_id"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "inbox": {
+      "labels": {
+        "identifier": "Inbox"
+      },
+      "description": "Where an agent receives messages. Everything an agent reacts to (messages, cron slots, timers, events, approvals) arrives as a message in an inbox. Several people can share one inbox (the change committee).",
+      "properties": {
+        "id": {
+          "type": "STRING",
+          "description": "'inbox:<agentId>', or a topic name."
+        }
+      },
+      "constraints": {
+        "inbox-key": {
+          "type": "KEY",
+          "properties": [
+            "id"
+          ],
+          "name": "inbox_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "topic": {
+      "labels": {
+        "identifier": "Topic",
+        "implied": [
+          "Inbox"
+        ]
+      },
+      "description": "An event inbox (publish/subscribe). Routines subscribe to it with LISTENS_TO.",
+      "properties": {
+        "retention": {
+          "type": "STRING",
+          "description": "ISO 8601 duration, e.g. 'P30D' or 'PT1H'."
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "inbox-day": {
+      "labels": {
+        "identifier": "InboxDay",
+        "implied": [
+          "Day"
+        ]
+      },
+      "description": "A daily bucket of an inbox. Messages are appended to it with RECEIVED; nothing is ever moved (append-only).",
+      "properties": {
+        "inboxId": {
+          "type": "STRING"
+        },
+        "date": {
+          "type": "DATE"
+        }
+      },
+      "constraints": {
+        "inbox-day-key": {
+          "type": "KEY",
+          "properties": [
+            "inboxId",
+            "date"
+          ],
+          "name": "inboxday_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "workspace": {
+      "labels": {
+        "identifier": "Workspace"
+      },
+      "description": "Where an agent's work is recorded (its episodic memory): the sessions it opened, organised by day.",
+      "properties": {
+        "id": {
+          "type": "STRING",
+          "description": "'ws:<agentId>'."
+        }
+      },
+      "constraints": {
+        "workspace-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "id"
+          ],
+          "name": "workspace_id"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "work-day": {
+      "labels": {
+        "identifier": "WorkDay",
+        "implied": [
+          "Day"
+        ]
+      },
+      "description": "A daily bucket of a workspace.",
+      "properties": {
+        "workspaceId": {
+          "type": "STRING"
+        },
+        "date": {
+          "type": "DATE"
+        },
+        "summary": {
+          "type": "STRING",
+          "description": "Specified; not written by the PoC."
+        }
+      },
+      "constraints": {
+        "work-day-key": {
+          "type": "KEY",
+          "properties": [
+            "workspaceId",
+            "date"
+          ],
+          "name": "workday_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "session": {
+      "labels": {
+        "identifier": "Session"
+      },
+      "description": "One ephemeral run of an agent, opened when a message wakes it. Merged on the triggering message, so a wake-up is idempotent.",
+      "properties": {
+        "id": {
+          "type": "STRING",
+          "description": "'ses:<triggerMsgId>'."
+        },
+        "triggerMsgId": {
+          "type": "STRING"
+        },
+        "agentId": {
+          "type": "STRING"
+        },
+        "chainId": {
+          "type": "STRING"
+        },
+        "openedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "closedAt": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "constraints": {
+        "session-key": {
+          "type": "KEY",
+          "properties": [
+            "triggerMsgId"
+          ],
+          "name": "session_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "status-update": {
+      "labels": {
+        "identifier": "StatusUpdate"
+      },
+      "description": "A short 'thinking' status an agent publishes during a session (set_status tool).",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "text": {
+          "type": "STRING"
+        },
+        "at": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "message": {
+      "labels": {
+        "identifier": "Message"
+      },
+      "description": "A message between agents, people, routines and topics. Intent is a FIPA-ACL performative; the business content is a JSON payload.",
+      "properties": {
+        "id": {
+          "type": "STRING",
+          "description": "Unique; for a cron slot, '<routineId>@<deadline>', which makes each slot fire once."
+        },
+        "from": {
+          "type": "STRING",
+          "description": "Sender agent id."
+        },
+        "performative": {
+          "type": "STRING",
+          "description": "FIPA-ACL performative.",
+          "one_of": [
+            "inform",
+            "request",
+            "query",
+            "agree",
+            "refuse",
+            "propose",
+            "accept-proposal",
+            "reject-proposal",
+            "confirm",
+            "failure",
+            "cancel"
+          ]
+        },
+        "conversationId": {
+          "type": "STRING"
+        },
+        "chainId": {
+          "type": "STRING",
+          "description": "The causal chain this message belongs to (budget unit)."
+        },
+        "createdAt": {
+          "type": "ZONED DATETIME"
+        },
+        "body": {
+          "type": "STRING",
+          "description": "Human-readable text."
+        },
+        "inReplyTo": {
+          "type": "STRING"
+        },
+        "payloadJson": {
+          "type": "STRING",
+          "description": "Structured content as a JSON string; payload.kind names the message type, e.g. 'impact-request'."
+        },
+        "system": {
+          "type": "BOOLEAN",
+          "description": "True for messages created by the platform (routines, approvals) rather than by an agent session."
+        },
+        "actingAgent": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "message-key": {
+          "type": "KEY",
+          "properties": [
+            "id"
+          ],
+          "name": "message_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        },
+        "indexes": {
+          "message-chain": {
+            "type": "RANGE",
+            "labels": [
+              "Message"
+            ],
+            "properties": [
+              "chainId"
+            ],
+            "name": "message_chain"
+          },
+          "message-conv": {
+            "type": "RANGE",
+            "labels": [
+              "Message"
+            ],
+            "properties": [
+              "conversationId"
+            ],
+            "name": "message_conv"
+          },
+          "message-created": {
+            "type": "RANGE",
+            "labels": [
+              "Message"
+            ],
+            "properties": [
+              "createdAt"
+            ],
+            "name": "message_created"
+          }
+        }
+      }
+    },
+    "memory": {
+      "labels": {
+        "identifier": "Memory"
+      },
+      "description": "An agent's acquired knowledge (its beliefs). Private by default; shared only through CAN_READ links.",
+      "properties": {
+        "id": {
+          "type": "STRING",
+          "description": "'mem:<agentId>'."
+        },
+        "ownerId": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "memory-key": {
+          "type": "KEY",
+          "properties": [
+            "id"
+          ],
+          "name": "memory_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "fact": {
+      "labels": {
+        "identifier": "Fact"
+      },
+      "description": "One belief in an agent's memory, with provenance and a validity period. Facts are revised, never overwritten: a contradicted fact gets validTo and a new fact SUPERSEDES it.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "statement": {
+          "type": "STRING"
+        },
+        "embedding": {
+          "type": "LIST<FLOAT>",
+          "description": "768-dimension embedding (gemini-embedding-001) for similarity recall.",
+          "dimension": 768
+        },
+        "confidence": {
+          "type": "FLOAT"
+        },
+        "validFrom": {
+          "type": "ZONED DATETIME"
+        },
+        "validTo": {
+          "type": "ZONED DATETIME",
+          "description": "Set when the fact is superseded; null while it is current."
+        },
+        "memoryId": {
+          "type": "STRING",
+          "description": "Owning memory, denormalised so reads can be filtered and native access control added later."
+        },
+        "recordedAt": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "constraints": {
+        "fact-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "id"
+          ],
+          "name": "fact_id"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        },
+        "indexes": {
+          "fact-memory": {
+            "type": "RANGE",
+            "labels": [
+              "Fact"
+            ],
+            "properties": [
+              "memoryId"
+            ],
+            "name": "fact_memory"
+          },
+          "fact-embedding": {
+            "type": "VECTOR",
+            "labels": [
+              "Fact"
+            ],
+            "properties": [
+              "embedding"
+            ],
+            "name": "fact_embedding",
+            "options": {
+              "type": "VECTOR",
+              "vector.dimensions": 768,
+              "vector.similarity_function": "cosine"
+            },
+            "custom": {
+              "agent-orchestra-poc": {
+                "filterProperties": [
+                  "memoryId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "procedure": {
+      "labels": {
+        "identifier": "Procedure"
+      },
+      "description": "A learned procedure in an agent's memory.",
+      "properties": {},
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra",
+            "status": "specified-only"
+          }
+        }
+      }
+    },
+    "commitment": {
+      "labels": {
+        "identifier": "Commitment"
+      },
+      "description": "Something an agent promised, to whom and by when. A one-off routine nudges the agent if it is late.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "agentId": {
+          "type": "STRING"
+        },
+        "toAgent": {
+          "type": "STRING"
+        },
+        "description": {
+          "type": "STRING"
+        },
+        "dueAt": {
+          "type": "ZONED DATETIME"
+        },
+        "status": {
+          "type": "STRING",
+          "one_of": [
+            "open",
+            "fulfilled"
+          ]
+        },
+        "createdAt": {
+          "type": "ZONED DATETIME"
+        },
+        "fulfilledAt": {
+          "type": "ZONED DATETIME"
+        },
+        "chainId": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "commitment-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "id"
+          ],
+          "name": "commitment_id"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "routine": {
+      "labels": {
+        "identifier": "Routine"
+      },
+      "description": "A wake-up source that drops a message into an inbox: a cron schedule, a one-off timer, or a subscription to a topic.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "trigger": {
+          "type": "STRING",
+          "one_of": [
+            "cron",
+            "once",
+            "event"
+          ]
+        },
+        "cron": {
+          "type": "STRING"
+        },
+        "tz": {
+          "type": "STRING"
+        },
+        "runAt": {
+          "type": "ZONED DATETIME"
+        },
+        "payload": {
+          "type": "STRING",
+          "description": "JSON string delivered as the message payload."
+        },
+        "filter": {
+          "type": "STRING",
+          "description": "Structured predicate as a JSON string ({field, op, value}); never free-form Cypher."
+        },
+        "enabled": {
+          "type": "BOOLEAN"
+        },
+        "misfire": {
+          "type": "STRING",
+          "description": "What to do with missed slots; default 'skip'."
+        },
+        "nextRunAt": {
+          "type": "ZONED DATETIME"
+        },
+        "lastFiredAt": {
+          "type": "ZONED DATETIME"
+        },
+        "lastSkippedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "lastError": {
+          "type": "STRING"
+        },
+        "firedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "disabledAt": {
+          "type": "ZONED DATETIME"
+        },
+        "createdAt": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "constraints": {
+        "routine-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "id"
+          ],
+          "name": "routine_id"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "chain": {
+      "labels": {
+        "identifier": "Chain"
+      },
+      "description": "A causal chain of messages and the budget it runs on. An exhausted budget suspends the chain and hands it to the auditor.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "budget": {
+          "type": "INTEGER",
+          "description": "Message budget."
+        },
+        "spent": {
+          "type": "INTEGER"
+        },
+        "tokenBudget": {
+          "type": "INTEGER"
+        },
+        "tokensSpent": {
+          "type": "INTEGER"
+        },
+        "status": {
+          "type": "STRING",
+          "one_of": [
+            "active",
+            "suspended",
+            "closed"
+          ]
+        },
+        "stopCriterion": {
+          "type": "STRING",
+          "description": "For a declared (intentional) loop."
+        },
+        "maxTurns": {
+          "type": "INTEGER"
+        },
+        "createdAt": {
+          "type": "ZONED DATETIME"
+        },
+        "createdBy": {
+          "type": "STRING"
+        },
+        "suspendedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "suspendReason": {
+          "type": "STRING",
+          "one_of": [
+            "budget",
+            "tokens",
+            "audit"
+          ]
+        },
+        "resumedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "resumedBy": {
+          "type": "STRING"
+        },
+        "closedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "closedBy": {
+          "type": "STRING"
+        },
+        "closeReason": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "chain-key": {
+          "type": "KEY",
+          "properties": [
+            "id"
+          ],
+          "name": "chain_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "tool": {
+      "labels": {
+        "identifier": "Tool"
+      },
+      "description": "A synchronous capability an agent can call within a session.",
+      "properties": {
+        "name": {
+          "type": "STRING"
+        },
+        "effect": {
+          "type": "STRING",
+          "description": "Irreversible tools need a human approval.",
+          "one_of": [
+            "read",
+            "write",
+            "irreversible"
+          ]
+        },
+        "schema": {
+          "type": "STRING",
+          "description": "Specified; not written by the PoC."
+        },
+        "secretRef": {
+          "type": "STRING",
+          "description": "Reference to a secret held outside the graph. Specified; not written by the PoC."
+        }
+      },
+      "constraints": {
+        "tool-key": {
+          "type": "KEY",
+          "properties": [
+            "name"
+          ],
+          "name": "tool_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "tool-call": {
+      "labels": {
+        "identifier": "ToolCall"
+      },
+      "description": "One traced call of a tool, with A2A-aligned status.",
+      "properties": {
+        "idempotencyKey": {
+          "type": "STRING"
+        },
+        "status": {
+          "type": "STRING",
+          "one_of": [
+            "submitted",
+            "working",
+            "input-required",
+            "completed",
+            "failed",
+            "canceled"
+          ]
+        },
+        "agentId": {
+          "type": "STRING"
+        },
+        "tool": {
+          "type": "STRING"
+        },
+        "args": {
+          "type": "STRING",
+          "description": "Call arguments as a JSON string (truncated to 4,000 characters)."
+        },
+        "tokens": {
+          "type": "INTEGER"
+        },
+        "error": {
+          "type": "STRING"
+        },
+        "startedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "workingAt": {
+          "type": "ZONED DATETIME"
+        },
+        "inputRequiredAt": {
+          "type": "ZONED DATETIME"
+        },
+        "endedAt": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "constraints": {
+        "tool-call-key": {
+          "type": "KEY",
+          "properties": [
+            "idempotencyKey"
+          ],
+          "name": "toolcall_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "approval": {
+      "labels": {
+        "identifier": "Approval"
+      },
+      "description": "A multi-signature human approval of an irreversible tool call, e.g. 2-of-3 from the change committee.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "policy": {
+          "type": "STRING",
+          "description": "e.g. '2-of-3'."
+        },
+        "quorum": {
+          "type": "INTEGER"
+        },
+        "size": {
+          "type": "INTEGER"
+        },
+        "status": {
+          "type": "STRING",
+          "one_of": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "electorate": {
+          "type": "STRING",
+          "description": "Id of the shared inbox whose owners may vote."
+        },
+        "requestedBy": {
+          "type": "STRING"
+        },
+        "requestedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "decidedAt": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "constraints": {
+        "approval-key": {
+          "type": "KEY",
+          "properties": [
+            "id"
+          ],
+          "name": "approval_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "knowledge-graph": {
+      "labels": {
+        "identifier": "KnowledgeGraph"
+      },
+      "description": "A registered knowledge graph, which lives in its own database.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "dbName": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "knowledge-graph-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "id"
+          ],
+          "name": "kg_id"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "ref": {
+      "labels": {
+        "identifier": "Ref"
+      },
+      "description": "A proxy for a node in another database, with a role label (EntityRef, SessionRef). The only way the databases point at each other: never a relationship across databases, never an elementId as key. The repo declares the (db, key) node key on :Ref in the KG databases (ref_key) and on :EntityRef in the orchestration database (entityref_key).",
+      "properties": {
+        "db": {
+          "type": "STRING",
+          "description": "Database of the referenced node."
+        },
+        "key": {
+          "type": "STRING",
+          "description": "Application-level id of the referenced node."
+        }
+      },
+      "constraints": {
+        "ref-key": {
+          "type": "KEY",
+          "properties": [
+            "db",
+            "key"
+          ],
+          "name": "ref_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra, kgproduit, kgprojet"
+          }
+        }
+      }
+    },
+    "entity-ref": {
+      "labels": {
+        "identifier": "EntityRef",
+        "implied": [
+          "Ref"
+        ]
+      },
+      "description": "Proxy, in the orchestration database, for an Entity of a knowledge graph. Copies as little as possible: the key and a dated display label.",
+      "properties": {
+        "label": {
+          "type": "STRING",
+          "description": "Display label copied from the entity."
+        },
+        "labelAt": {
+          "type": "ZONED DATETIME"
+        },
+        "redirectedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "deletedAt": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "run": {
+      "labels": {
+        "identifier": "Run"
+      },
+      "description": "A recorded demo or scenario run, used to group a replay.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "name": {
+          "type": "STRING"
+        },
+        "note": {
+          "type": "STRING"
+        },
+        "chainId": {
+          "type": "STRING"
+        },
+        "startedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "endedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "createdBy": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "run-key": {
+          "type": "KEY",
+          "properties": [
+            "id"
+          ],
+          "name": "run_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "access-log": {
+      "labels": {
+        "identifier": "AccessLog"
+      },
+      "description": "One access decision made by the gateway, logged in the graph.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "at": {
+          "type": "ZONED DATETIME"
+        },
+        "agentId": {
+          "type": "STRING"
+        },
+        "kind": {
+          "type": "STRING"
+        },
+        "granted": {
+          "type": "BOOLEAN"
+        },
+        "targets": {
+          "type": "LIST<STRING>"
+        },
+        "count": {
+          "type": "INTEGER"
+        },
+        "detail": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "entity": {
+      "labels": {
+        "identifier": "Entity"
+      },
+      "description": "Any business entity of a knowledge graph (both KG databases), with a stable, unique application-level id.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        }
+      },
+      "constraints": {
+        "entity-key": {
+          "type": "KEY",
+          "properties": [
+            "id"
+          ],
+          "name": "entity_key"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit, kgprojet"
+          }
+        }
+      }
+    },
+    "part": {
+      "labels": {
+        "identifier": "Part",
+        "implied": [
+          "Entity"
+        ],
+        "optional": [
+          "Product",
+          "Assembly"
+        ]
+      },
+      "description": "A node of the product BOM (fictional modular pumping station SPM-7, about 200 parts over 4 levels). The root also carries :Product and levels 1-2 carry :Assembly.",
+      "properties": {
+        "name": {
+          "type": "STRING"
+        },
+        "level": {
+          "type": "INTEGER",
+          "description": "0 = product, 1-2 = assemblies, 3 = leaf parts."
+        },
+        "family": {
+          "type": "STRING"
+        },
+        "revision": {
+          "type": "STRING"
+        },
+        "criticality": {
+          "type": "INTEGER",
+          "description": "1 (low) to 5 (high)."
+        },
+        "cost": {
+          "type": "FLOAT",
+          "description": "Leaf parts only."
+        },
+        "weight": {
+          "type": "FLOAT",
+          "description": "Leaf parts only."
+        },
+        "retiredIn": {
+          "type": "STRING",
+          "description": "Id of the ProductVersion that retired the part."
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "test": {
+      "labels": {
+        "identifier": "Test",
+        "implied": [
+          "Entity"
+        ]
+      },
+      "description": "A qualification test that covers parts.",
+      "properties": {
+        "name": {
+          "type": "STRING"
+        },
+        "kind": {
+          "type": "STRING",
+          "one_of": [
+            "pressure",
+            "vibration",
+            "fatigue",
+            "leak-tightness",
+            "thermal",
+            "EMC",
+            "endurance"
+          ]
+        },
+        "durationDays": {
+          "type": "INTEGER"
+        },
+        "status": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "product-version": {
+      "labels": {
+        "identifier": "ProductVersion",
+        "implied": [
+          "Entity"
+        ]
+      },
+      "description": "A released version of the product. A launched modification creates a new version.",
+      "properties": {
+        "label": {
+          "type": "STRING"
+        },
+        "releasedAt": {
+          "type": "STRING",
+          "description": "ISO date, stored as a string."
+        },
+        "current": {
+          "type": "BOOLEAN"
+        },
+        "supersededAt": {
+          "type": "STRING",
+          "description": "ISO datetime, stored as a string."
+        },
+        "reason": {
+          "type": "STRING"
+        },
+        "changeKey": {
+          "type": "STRING"
+        },
+        "partId": {
+          "type": "STRING",
+          "description": "Part replaced by this version."
+        },
+        "replacementId": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "config-group": {
+      "labels": {
+        "identifier": "ConfigGroup",
+        "implied": [
+          "Entity"
+        ]
+      },
+      "description": "Configurable BOM (150% BOM) overlay: one position where a part may be chosen among options of the same family.",
+      "properties": {
+        "category": {
+          "type": "STRING"
+        },
+        "options_properties": {
+          "type": "LIST<STRING>"
+        },
+        "desc": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "assertion": {
+      "labels": {
+        "identifier": "Assertion"
+      },
+      "description": "A knowledge-graph assertion with provenance: proposed by an extractor, published by a curator.",
+      "properties": {
+        "id": {
+          "type": "STRING"
+        },
+        "status": {
+          "type": "STRING",
+          "one_of": [
+            "proposed",
+            "published"
+          ]
+        }
+      },
+      "constraints": {
+        "assertion-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "id"
+          ],
+          "name": "assertion_id"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit",
+            "status": "specified-only"
+          }
+        }
+      }
+    },
+    "session-ref": {
+      "labels": {
+        "identifier": "SessionRef",
+        "implied": [
+          "Ref"
+        ]
+      },
+      "description": "Proxy for an orchestration Session, used as an assertion's provenance.",
+      "properties": {},
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit",
+            "status": "specified-only"
+          }
+        }
+      }
+    },
+    "task": {
+      "labels": {
+        "identifier": "Task",
+        "implied": [
+          "Entity"
+        ]
+      },
+      "description": "A project schedule task (about 30, in five phases).",
+      "properties": {
+        "name": {
+          "type": "STRING"
+        },
+        "phase": {
+          "type": "STRING",
+          "one_of": [
+            "Design",
+            "Prototype",
+            "Testing",
+            "Industrialisation",
+            "Delivery"
+          ]
+        },
+        "durationDays": {
+          "type": "INTEGER"
+        },
+        "plannedStartDay": {
+          "type": "INTEGER"
+        },
+        "plannedStart": {
+          "type": "STRING",
+          "description": "ISO date, stored as a string."
+        },
+        "status": {
+          "type": "STRING"
+        },
+        "testRefs": {
+          "type": "LIST<STRING>",
+          "description": "Ids of Tests in kgproduit this task runs (a link by key, not a relationship)."
+        },
+        "partRef": {
+          "type": "STRING",
+          "description": "Id of a Part in kgproduit (a link by key)."
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgprojet"
+          }
+        }
+      }
+    },
+    "resource": {
+      "labels": {
+        "identifier": "Resource",
+        "implied": [
+          "Entity"
+        ]
+      },
+      "description": "A project resource (a role).",
+      "properties": {
+        "name": {
+          "type": "STRING"
+        },
+        "role": {
+          "type": "STRING"
+        },
+        "capacity": {
+          "type": "FLOAT"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgprojet"
+          }
+        }
+      }
+    }
+  },
+  "relationships": {
+    "current": {
+      "type": "CURRENT",
+      "from": {
+        "node": "software-agent",
+        "label": "SoftwareAgent"
+      },
+      "to": {
+        "node": "agent-version",
+        "label": "AgentVersion"
+      },
+      "description": "The agent's current definition.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "agent-version-supersedes": {
+      "type": "SUPERSEDES",
+      "from": {
+        "node": "agent-version",
+        "label": "AgentVersion"
+      },
+      "to": {
+        "node": "agent-version",
+        "label": "AgentVersion"
+      },
+      "description": "Newer version to the one it replaced.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "has-mandate": {
+      "type": "HAS_MANDATE",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "mandate",
+        "label": "Mandate"
+      },
+      "description": "An agent without a mandate can only send a query to its manager.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "has-inbox": {
+      "type": "HAS_INBOX",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "inbox",
+        "label": "Inbox"
+      },
+      "description": "The agent's inbox (shared for the committee).",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "inbox-has-day": {
+      "type": "HAS_DAY",
+      "from": {
+        "node": "inbox",
+        "label": "Inbox"
+      },
+      "to": {
+        "node": "inbox-day",
+        "label": "InboxDay"
+      },
+      "description": "Daily bucket of the inbox.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "received": {
+      "type": "RECEIVED",
+      "from": {
+        "node": "inbox-day",
+        "label": "InboxDay"
+      },
+      "to": {
+        "node": "message",
+        "label": "Message"
+      },
+      "description": "Delivery of a message to an inbox, with A2A task status. Its creation is the CDC event that wakes the agent.",
+      "properties": {
+        "status": {
+          "type": "STRING",
+          "one_of": [
+            "submitted",
+            "working",
+            "input-required",
+            "completed",
+            "failed",
+            "canceled"
+          ]
+        },
+        "submittedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "workingAt": {
+          "type": "ZONED DATETIME"
+        },
+        "completedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "failedAt": {
+          "type": "ZONED DATETIME"
+        },
+        "canceledAt": {
+          "type": "ZONED DATETIME"
+        },
+        "inputRequiredAt": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        },
+        "indexes": {
+          "received-status": {
+            "type": "RANGE",
+            "properties": [
+              "status"
+            ],
+            "name": "received_status"
+          }
+        }
+      }
+    },
+    "has-workspace": {
+      "type": "HAS_WORKSPACE",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "workspace",
+        "label": "Workspace"
+      },
+      "description": "The agent's workspace (episodic memory).",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "workspace-has-day": {
+      "type": "HAS_DAY",
+      "from": {
+        "node": "workspace",
+        "label": "Workspace"
+      },
+      "to": {
+        "node": "work-day",
+        "label": "WorkDay"
+      },
+      "description": "Daily bucket of the workspace.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "opened": {
+      "type": "OPENED",
+      "from": {
+        "node": "work-day",
+        "label": "WorkDay"
+      },
+      "to": {
+        "node": "session",
+        "label": "Session"
+      },
+      "description": "A session opened that day.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "sent": {
+      "type": "SENT",
+      "from": {
+        "node": "session",
+        "label": "Session"
+      },
+      "to": {
+        "node": "message",
+        "label": "Message"
+      },
+      "description": "A message sent during the session.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "triggered-by": {
+      "type": "TRIGGERED_BY",
+      "from": {
+        "node": "session",
+        "label": "Session"
+      },
+      "to": {
+        "node": "message",
+        "label": "Message"
+      },
+      "description": "The message that woke the agent.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "ran-as": {
+      "type": "RAN_AS",
+      "from": {
+        "node": "session",
+        "label": "Session"
+      },
+      "to": {
+        "node": "agent-version",
+        "label": "AgentVersion"
+      },
+      "description": "The agent version the session ran.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "STATUS",
+      "from": {
+        "node": "session",
+        "label": "Session"
+      },
+      "to": {
+        "node": "status-update",
+        "label": "StatusUpdate"
+      },
+      "description": "A status published during the session.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "has-memory": {
+      "type": "HAS_MEMORY",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "memory",
+        "label": "Memory"
+      },
+      "description": "The agent's own memory.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "asserts": {
+      "type": "ASSERTS",
+      "from": {
+        "node": "memory",
+        "label": "Memory"
+      },
+      "to": {
+        "node": "fact",
+        "label": "Fact"
+      },
+      "description": "A fact held in the memory.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "about": {
+      "type": "ABOUT",
+      "from": {
+        "node": "fact",
+        "label": "Fact"
+      },
+      "to": {
+        "node": "entity-ref",
+        "label": "EntityRef"
+      },
+      "description": "The knowledge-graph entity the fact is about.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "learned-in": {
+      "type": "LEARNED_IN",
+      "from": {
+        "node": "fact",
+        "label": "Fact"
+      },
+      "to": {
+        "node": "session",
+        "label": "Session"
+      },
+      "description": "Provenance: the session that produced the fact.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "fact-supersedes": {
+      "type": "SUPERSEDES",
+      "from": {
+        "node": "fact",
+        "label": "Fact"
+      },
+      "to": {
+        "node": "fact",
+        "label": "Fact"
+      },
+      "description": "Revision: the new fact replaces a closed one.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "fact-derived-from": {
+      "type": "DERIVED_FROM",
+      "from": {
+        "node": "fact",
+        "label": "Fact"
+      },
+      "to": {
+        "node": "fact",
+        "label": "Fact"
+      },
+      "description": "A fact integrated from a shared memory becomes a new fact derived from the original.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "has-procedure": {
+      "type": "HAS_PROCEDURE",
+      "from": {
+        "node": "memory",
+        "label": "Memory"
+      },
+      "to": {
+        "node": "procedure",
+        "label": "Procedure"
+      },
+      "description": "A procedure held in the memory.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra",
+            "status": "specified-only"
+          }
+        }
+      }
+    },
+    "committed": {
+      "type": "COMMITTED",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "commitment",
+        "label": "Commitment"
+      },
+      "description": "A promise the agent made.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "made-in": {
+      "type": "MADE_IN",
+      "from": {
+        "node": "commitment",
+        "label": "Commitment"
+      },
+      "to": {
+        "node": "session",
+        "label": "Session"
+      },
+      "description": "The session in which the commitment was made.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "supervises": {
+      "type": "SUPERVISES",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "description": "Transitive and acyclic. Gives read access to subordinates' memories (not for people). Creating it is privileged; a software agent never supervises a person.",
+      "properties": {
+        "since": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "can-send-to": {
+      "type": "CAN_SEND_TO",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "inbox",
+        "label": "Inbox"
+      },
+      "description": "Right to send to an inbox or publish to a topic; checked on every send and every routine trigger.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "can-use": {
+      "type": "CAN_USE",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "tool",
+        "label": "Tool"
+      },
+      "description": "Right to call a tool. Not inherited through supervision.",
+      "properties": {
+        "approval": {
+          "type": "STRING",
+          "description": "'none' or the approval policy required, e.g. '2-of-3'."
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "audits": {
+      "type": "AUDITS",
+      "from": {
+        "node": "software-agent",
+        "label": "SoftwareAgent"
+      },
+      "to": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "description": "The auditor watches this agent's episodic data (not its memories).",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "acts-for": {
+      "type": "ACTS_FOR",
+      "from": {
+        "node": "person",
+        "label": "Person"
+      },
+      "to": {
+        "node": "person",
+        "label": "Person"
+      },
+      "description": "Delegation between people during an absence, e.g. to vote on an approval.",
+      "properties": {
+        "scope": {
+          "type": "STRING"
+        },
+        "until": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "agent-can-read": {
+      "type": "CAN_READ",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "memory",
+        "label": "Memory"
+      },
+      "description": "A memory shared with an agent. Snapshot by default (facts valid at asOf); live only when granted, and it expires.",
+      "properties": {
+        "mode": {
+          "type": "STRING",
+          "one_of": [
+            "snapshot",
+            "live"
+          ]
+        },
+        "asOf": {
+          "type": "ZONED DATETIME"
+        },
+        "until": {
+          "type": "ZONED DATETIME"
+        },
+        "private": {
+          "type": "BOOLEAN",
+          "description": "If true, the share does not go up the recipient's hierarchy."
+        },
+        "grantedBy": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "message-can-read": {
+      "type": "CAN_READ",
+      "from": {
+        "node": "message",
+        "label": "Message"
+      },
+      "to": {
+        "node": "memory",
+        "label": "Memory"
+      },
+      "description": "A memory attached to a message: whoever can reach the message can read the memory. Purging the message removes the share.",
+      "properties": {
+        "mode": {
+          "type": "STRING",
+          "one_of": [
+            "snapshot",
+            "live"
+          ]
+        },
+        "asOf": {
+          "type": "ZONED DATETIME"
+        },
+        "until": {
+          "type": "ZONED DATETIME"
+        },
+        "private": {
+          "type": "BOOLEAN"
+        },
+        "grantedBy": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "can-share": {
+      "type": "CAN_SHARE",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "memory",
+        "label": "Memory"
+      },
+      "description": "Right to pass on (re-share) a memory the agent does not own.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "can-query": {
+      "type": "CAN_QUERY",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "knowledge-graph",
+        "label": "KnowledgeGraph"
+      },
+      "description": "Right to query a knowledge graph (read-only).",
+      "properties": {
+        "mode": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "owns": {
+      "type": "OWNS",
+      "from": {
+        "node": "agent",
+        "label": "Agent"
+      },
+      "to": {
+        "node": "routine",
+        "label": "Routine"
+      },
+      "description": "The routine's owner.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "delivers-to": {
+      "type": "DELIVERS_TO",
+      "from": {
+        "node": "routine",
+        "label": "Routine"
+      },
+      "to": {
+        "node": "inbox",
+        "label": "Inbox"
+      },
+      "description": "Where the routine drops its messages.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "listens-to": {
+      "type": "LISTENS_TO",
+      "from": {
+        "node": "routine",
+        "label": "Routine"
+      },
+      "to": {
+        "node": "topic",
+        "label": "Topic"
+      },
+      "description": "The topic an event routine subscribes to.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "message-derived-from": {
+      "type": "DERIVED_FROM",
+      "from": {
+        "node": "message",
+        "label": "Message"
+      },
+      "to": {
+        "node": "message",
+        "label": "Message"
+      },
+      "description": "e.g. a business event interpreted from a raw KG change message.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "about-event": {
+      "type": "ABOUT_EVENT",
+      "from": {
+        "node": "message",
+        "label": "Message"
+      },
+      "to": {
+        "node": "message",
+        "label": "Message"
+      },
+      "description": "A routed message to the topic event it is about.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "in-chain": {
+      "type": "IN_CHAIN",
+      "from": {
+        "node": "message",
+        "label": "Message"
+      },
+      "to": {
+        "node": "chain",
+        "label": "Chain"
+      },
+      "description": "The causal chain the message counts against.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "called": {
+      "type": "CALLED",
+      "from": {
+        "node": "session",
+        "label": "Session"
+      },
+      "to": {
+        "node": "tool-call",
+        "label": "ToolCall"
+      },
+      "description": "A tool call made during the session.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "of": {
+      "type": "OF",
+      "from": {
+        "node": "tool-call",
+        "label": "ToolCall"
+      },
+      "to": {
+        "node": "tool",
+        "label": "Tool"
+      },
+      "description": "The tool called.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "produced-fact": {
+      "type": "PRODUCED",
+      "from": {
+        "node": "tool-call",
+        "label": "ToolCall"
+      },
+      "to": {
+        "node": "fact",
+        "label": "Fact"
+      },
+      "description": "A fact produced by the tool call.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "produced-message": {
+      "type": "PRODUCED",
+      "from": {
+        "node": "tool-call",
+        "label": "ToolCall"
+      },
+      "to": {
+        "node": "message",
+        "label": "Message"
+      },
+      "description": "A message produced by the tool call.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "suspended": {
+      "type": "SUSPENDED",
+      "from": {
+        "node": "software-agent",
+        "label": "SoftwareAgent"
+      },
+      "to": {
+        "node": "chain",
+        "label": "Chain"
+      },
+      "description": "The auditor suspended the chain.",
+      "properties": {
+        "chainId": {
+          "type": "STRING"
+        },
+        "reason": {
+          "type": "STRING"
+        },
+        "at": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "quarantined": {
+      "type": "QUARANTINED",
+      "from": {
+        "node": "software-agent",
+        "label": "SoftwareAgent"
+      },
+      "to": {
+        "node": "software-agent",
+        "label": "SoftwareAgent"
+      },
+      "description": "The auditor quarantined an agent.",
+      "properties": {
+        "targetId": {
+          "type": "STRING"
+        },
+        "reason": {
+          "type": "STRING"
+        },
+        "at": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "for": {
+      "type": "FOR",
+      "from": {
+        "node": "approval",
+        "label": "Approval"
+      },
+      "to": {
+        "node": "tool-call",
+        "label": "ToolCall"
+      },
+      "description": "The irreversible tool call awaiting approval.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "voted": {
+      "type": "VOTED",
+      "from": {
+        "node": "person",
+        "label": "Person"
+      },
+      "to": {
+        "node": "approval",
+        "label": "Approval"
+      },
+      "description": "A person's vote. One vote per person and approval.",
+      "properties": {
+        "approvalId": {
+          "type": "STRING"
+        },
+        "personId": {
+          "type": "STRING"
+        },
+        "decision": {
+          "type": "STRING",
+          "one_of": [
+            "approve",
+            "reject"
+          ]
+        },
+        "at": {
+          "type": "ZONED DATETIME"
+        },
+        "comment": {
+          "type": "STRING"
+        },
+        "onBehalfOf": {
+          "type": "STRING",
+          "description": "Set when voting under an ACTS_FOR delegation."
+        }
+      },
+      "constraints": {
+        "voted-unique": {
+          "type": "UNIQUE",
+          "properties": [
+            "approvalId",
+            "personId"
+          ],
+          "name": "vote_once"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "in-kg": {
+      "type": "IN_KG",
+      "from": {
+        "node": "entity-ref",
+        "label": "EntityRef"
+      },
+      "to": {
+        "node": "knowledge-graph",
+        "label": "KnowledgeGraph"
+      },
+      "description": "The knowledge graph the proxied entity lives in.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "same-as": {
+      "type": "SAME_AS",
+      "from": {
+        "node": "entity-ref",
+        "label": "EntityRef"
+      },
+      "to": {
+        "node": "entity-ref",
+        "label": "EntityRef"
+      },
+      "description": "Redirects a proxy after the entity was merged or renamed in its knowledge graph.",
+      "properties": {
+        "at": {
+          "type": "ZONED DATETIME"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "orchestra"
+          }
+        }
+      }
+    },
+    "contains": {
+      "type": "CONTAINS",
+      "from": {
+        "node": "part",
+        "label": "Part"
+      },
+      "to": {
+        "node": "part",
+        "label": "Part"
+      },
+      "description": "BOM structure. A replaced part's link is closed (removedIn), never deleted.",
+      "properties": {
+        "qty": {
+          "type": "INTEGER"
+        },
+        "configurable": {
+          "type": "BOOLEAN"
+        },
+        "group": {
+          "type": "STRING",
+          "description": "ConfigGroup id of a configurable position."
+        },
+        "addedIn": {
+          "type": "STRING"
+        },
+        "removedIn": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "covers": {
+      "type": "COVERS",
+      "from": {
+        "node": "test",
+        "label": "Test"
+      },
+      "to": {
+        "node": "part",
+        "label": "Part"
+      },
+      "description": "The test qualifies this part (or assembly).",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "in-version": {
+      "type": "IN_VERSION",
+      "from": {
+        "node": "part",
+        "label": "Part"
+      },
+      "to": {
+        "node": "product-version",
+        "label": "ProductVersion"
+      },
+      "description": "The version the part was introduced in.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "product-version-supersedes": {
+      "type": "SUPERSEDES",
+      "from": {
+        "node": "product-version",
+        "label": "ProductVersion"
+      },
+      "to": {
+        "node": "product-version",
+        "label": "ProductVersion"
+      },
+      "description": "New version to the one it replaced.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "requires": {
+      "type": "REQUIRES",
+      "from": {
+        "node": "part",
+        "label": "Part"
+      },
+      "to": {
+        "node": "config-group",
+        "label": "ConfigGroup"
+      },
+      "description": "An assembly requires one option of the group.",
+      "properties": {
+        "qty": {
+          "type": "INTEGER"
+        },
+        "note": {
+          "type": "STRING"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "has-option": {
+      "type": "HAS_OPTION",
+      "from": {
+        "node": "config-group",
+        "label": "ConfigGroup"
+      },
+      "to": {
+        "node": "part",
+        "label": "Part"
+      },
+      "description": "A part that can fill the configurable position.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "resolved-link": {
+      "type": "RESOLVED_LINK",
+      "from": {
+        "node": "entity",
+        "label": "Entity"
+      },
+      "to": {
+        "node": "entity",
+        "label": "Entity"
+      },
+      "description": "Materialised link of one resolved configuration (variant) of the configurable BOM, between Parts and ConfigGroups.",
+      "properties": {
+        "id_variant": {
+          "type": "STRING"
+        },
+        "rel_type": {
+          "type": "STRING",
+          "one_of": [
+            "CONTAINS",
+            "REQUIRES",
+            "HAS_OPTION"
+          ]
+        },
+        "qty": {
+          "type": "INTEGER"
+        }
+      },
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit"
+          }
+        }
+      }
+    },
+    "from": {
+      "type": "FROM",
+      "from": {
+        "node": "assertion",
+        "label": "Assertion"
+      },
+      "to": {
+        "node": "session-ref",
+        "label": "SessionRef"
+      },
+      "description": "Provenance of the assertion.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgproduit",
+            "status": "specified-only"
+          }
+        }
+      }
+    },
+    "depends-on": {
+      "type": "DEPENDS_ON",
+      "from": {
+        "node": "task",
+        "label": "Task"
+      },
+      "to": {
+        "node": "task",
+        "label": "Task"
+      },
+      "description": "Finish-to-start dependency.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgprojet"
+          }
+        }
+      }
+    },
+    "assigned-to": {
+      "type": "ASSIGNED_TO",
+      "from": {
+        "node": "task",
+        "label": "Task"
+      },
+      "to": {
+        "node": "resource",
+        "label": "Resource"
+      },
+      "description": "Resource assigned to the task.",
+      "extensions": {
+        "custom": {
+          "agent-orchestra-poc": {
+            "database": "kgprojet"
+          }
+        }
+      }
+    }
+  },
+  "extensions": {
+    "custom": {
+      "agent-orchestra-poc": {
+        "source": "https://github.com/halftermeyer/agent-orchestra-neo4j-poc",
+        "commit": "bf7ae48",
+        "databases": [
+          "orchestra",
+          "kgproduit",
+          "kgprojet"
+        ],
+        "compositeDatabase": "fed"
+      }
+    }
+  }
+}

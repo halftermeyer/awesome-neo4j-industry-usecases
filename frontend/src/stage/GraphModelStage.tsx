@@ -249,26 +249,36 @@ function computeVennSeparatedLayout(
     }
   }
 
-  // Standalone nodes (no parent supertype) placed cleanly in a row below the containers
-  const standalones = nodeTypes.filter((nt) => nt.parentLabels.length === 0);
+  // Standalone nodes (no parent supertype, and not themselves a concrete supertype container)
+  const superLabelSet = new Set(supertypes.map((s) => s.label));
+  const standalones = nodeTypes.filter(
+    (nt) => nt.parentLabels.length === 0 && !superLabelSet.has(nt.label)
+  );
   const bottomY =
     supertypes.reduce((m, st, i) => {
       const a = superAnchors.get(st.label);
       return Math.max(m, (a?.y ?? 0) + radii[i]);
     }, 100) + 64;
 
+  const standalonesPerRow = standalones.length <= 7 ? standalones.length : Math.min(7, Math.ceil(Math.sqrt(standalones.length * 1.5)));
   standalones.forEach((nt, idx) => {
     const key = `__standalone__::${nt.label}`;
     instances.push({ key, nt, supertypeLabel: null, isDuplicate: false });
-    const x = (idx - (standalones.length - 1) / 2) * 124;
-    nodePos.set(key, { x, y: bottomY, z: 0 });
+    const row = standalonesPerRow > 0 ? Math.floor(idx / standalonesPerRow) : 0;
+    const col = standalonesPerRow > 0 ? idx % standalonesPerRow : idx;
+    const colsInRow =
+      standalonesPerRow > 0
+        ? Math.min(standalonesPerRow, standalones.length - row * standalonesPerRow)
+        : standalones.length;
+    const x = (col - (colsInRow - 1) / 2) * 124;
+    nodePos.set(key, { x, y: bottomY + row * 108, z: 0 });
   });
 
   return { instances, nodePos, superAnchors };
 }
 
 /**
- * IS_A taxonomy layout (single instance per concrete node below the abstract supertype row).
+ * IS_A taxonomy layout (single instance per concrete non-supertype node below the supertype row).
  */
 function computeIsaLayout(
   nodeTypes: DerivedNodeType[],
@@ -279,7 +289,9 @@ function computeIsaLayout(
   nodePos: Map<string, Vec3>;
   superAnchors: Map<string, Vec3>;
 } {
-  const instances: RenderNodeInstance[] = nodeTypes.map((nt) => ({
+  const superLabelSet = new Set(supertypes.map((s) => s.label));
+  const concreteNodes = nodeTypes.filter((nt) => !superLabelSet.has(nt.label));
+  const instances: RenderNodeInstance[] = concreteNodes.map((nt) => ({
     key: nt.label,
     nt,
     supertypeLabel: null,
@@ -293,27 +305,28 @@ function computeIsaLayout(
     superAnchors.set(st.label, { x, y: -185, z: 0 });
   });
 
-  const count = nodeTypes.length;
+  const count = concreteNodes.length;
   if (count === 0) return { instances, nodePos, superAnchors };
   if (count === 1) {
-    nodePos.set(nodeTypes[0].label, { x: 0, y: 40, z: 0 });
+    nodePos.set(concreteNodes[0].label, { x: 0, y: 40, z: 0 });
     return { instances, nodePos, superAnchors };
   }
 
   if (is2D) {
-    // Clean 1 or 2 horizontal rows below the abstract supertype row
-    const perRow = count <= 5 ? count : Math.ceil(count / 2);
-    nodeTypes.forEach((nt, idx) => {
+    // Clean horizontal rows below the supertype row
+    const perRow =
+      count <= 5 ? count : count <= 12 ? Math.ceil(count / 2) : Math.ceil(Math.sqrt(count * 1.6));
+    concreteNodes.forEach((nt, idx) => {
       const row = Math.floor(idx / perRow);
       const col = idx % perRow;
-      const colsInRow = row === 0 ? Math.min(perRow, count) : count - perRow;
+      const colsInRow = Math.min(perRow, count - row * perRow);
       const x = (col - (colsInRow - 1) / 2) * 138;
       const y = 32 + row * 124;
       nodePos.set(nt.label, { x, y, z: 0 });
     });
   } else {
-    const ringR = count <= 4 ? 145 : 195;
-    nodeTypes.forEach((nt, idx) => {
+    const ringR = count <= 4 ? 145 : count <= 12 ? 195 : 265;
+    concreteNodes.forEach((nt, idx) => {
       const theta = (idx / count) * Math.PI * 2 - Math.PI / 6;
       nodePos.set(nt.label, {
         x: Math.cos(theta) * ringR,
@@ -835,7 +848,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           ctx.font = '700 10.5px "Fira Code", monospace';
           ctx.textAlign = align;
           ctx.textBaseline = baseline;
-          const hdr = `:${st.label} (abstract)`;
+          const hdr = st.abstract ? `:${st.label} (abstract)` : `:${st.label}`;
           ctx.lineWidth = 3;
           ctx.lineJoin = "round";
           ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
@@ -1030,10 +1043,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           ctx.fillStyle = st.color;
           ctx.fillText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
 
+          const badge = st.abstract ? "«abstract»" : "«concrete»";
           ctx.font = '500 8.5px "Fira Code", monospace';
-          ctx.strokeText("«abstract»", isaProj.sx, isaProj.sy - starR - 21);
+          ctx.strokeText(badge, isaProj.sx, isaProj.sy - starR - 21);
           ctx.fillStyle = isLight ? "#475569" : "#94a3b8";
-          ctx.fillText("«abstract»", isaProj.sx, isaProj.sy - starR - 21);
+          ctx.fillText(badge, isaProj.sx, isaProj.sy - starR - 21);
           ctx.restore();
         }
       }

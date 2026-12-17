@@ -252,7 +252,10 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                     color: selectedSupertype.color,
                   }}
                 >
-                  :{selectedSupertype.label} <span style={{ fontSize: 10, opacity: 0.78 }}>(abstract)</span>
+                  :{selectedSupertype.label}{" "}
+                  <span style={{ fontSize: 10, opacity: 0.78 }}>
+                    ({selectedSupertype.abstract ? "abstract" : "concrete"})
+                  </span>
                 </span>
                 <button
                   className="icon-btn"

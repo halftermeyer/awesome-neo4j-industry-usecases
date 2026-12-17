@@ -123,26 +123,107 @@ function parseCardinality(value: unknown): RelCardinality | undefined {
     : undefined;
 }
 
-function normalizeProperty(
-  raw: unknown
-): { name: string; cypherType: string; required: boolean; isKey?: boolean } | null {
-  if (!raw || typeof raw !== "object") return null;
-  const obj = raw as Record<string, unknown>;
-  const name = typeof obj.name === "string" ? obj.name.trim() : "";
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+interface NormalizedProperty {
+  name: string;
+  cypherType: string;
+  required: boolean;
+  isKey?: boolean;
+  description?: string;
+  oneOf?: string[];
+  dimension?: number;
+}
+
+function normalizeProperty(raw: unknown): NormalizedProperty | null {
+  if (!isPlainObject(raw)) return null;
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
   if (!name) return null;
   const typeVal =
-    typeof obj.cypherType === "string"
-      ? obj.cypherType.trim()
-      : typeof obj.type === "string"
-        ? obj.type.trim()
+    typeof raw.cypherType === "string"
+      ? raw.cypherType.trim()
+      : typeof raw.type === "string"
+        ? raw.type.trim()
         : "STRING";
-  const isKey = typeof obj.isKey === "boolean" ? obj.isKey : undefined;
+  const isKey = typeof raw.isKey === "boolean" ? raw.isKey : undefined;
+  const description =
+    typeof raw.description === "string" && raw.description.trim()
+      ? raw.description.trim()
+      : undefined;
+  const rawOneOf = Array.isArray(raw.one_of)
+    ? raw.one_of
+    : Array.isArray(raw.oneOf)
+      ? raw.oneOf
+      : null;
+  const oneOf =
+    rawOneOf && rawOneOf.length > 0
+      ? rawOneOf.map((v) => String(v)).filter(Boolean)
+      : undefined;
+  const dimension =
+    typeof raw.dimension === "number" && Number.isFinite(raw.dimension)
+      ? raw.dimension
+      : undefined;
   return {
     name,
     cypherType: typeVal || "STRING",
-    required: Boolean(obj.required) || Boolean(isKey),
+    required: Boolean(raw.required) || Boolean(isKey),
     ...(isKey !== undefined ? { isKey } : {}),
+    ...(description ? { description } : {}),
+    ...(oneOf && oneOf.length > 0 ? { oneOf } : {}),
+    ...(dimension !== undefined ? { dimension } : {}),
   };
+}
+
+function parseOgs2PropertyMap(rawProps: unknown): NormalizedProperty[] {
+  if (!isPlainObject(rawProps)) return [];
+  const props: NormalizedProperty[] = [];
+  for (const [propName, rawVal] of Object.entries(rawProps)) {
+    const cleanName = propName.trim();
+    if (!cleanName || !isPlainObject(rawVal)) continue;
+    const normalized = normalizeProperty({ ...rawVal, name: cleanName });
+    if (normalized) props.push(normalized);
+  }
+  return props;
+}
+
+function applyOgs2Constraints(
+  properties: NormalizedProperty[],
+  rawConstraints: unknown
+): void {
+  const list = Array.isArray(rawConstraints)
+    ? rawConstraints
+    : isPlainObject(rawConstraints)
+      ? Object.values(rawConstraints)
+      : [];
+  const propByName = new Map(properties.map((p) => [p.name, p]));
+  for (const item of list) {
+    if (!isPlainObject(item)) continue;
+    const cType = typeof item.type === "string" ? item.type.trim().toUpperCase() : "";
+    const propNames = asStringArray(item.properties);
+    const isKeyConstraint =
+      cType === "KEY" ||
+      cType === "NODE_KEY" ||
+      cType === "RELATIONSHIP_KEY" ||
+      cType === "UNIQUE" ||
+      cType === "UNIQUENESS";
+    const isRequiredConstraint =
+      isKeyConstraint || cType === "EXISTS" || cType === "NOT NULL" || cType === "NOT_NULL";
+    if (!isRequiredConstraint) continue;
+    for (const pName of propNames) {
+      let prop = propByName.get(pName);
+      if (!prop) {
+        prop = { name: pName, cypherType: "STRING", required: true };
+        properties.push(prop);
+        propByName.set(pName, prop);
+      }
+      prop.required = true;
+      if (isKeyConstraint) {
+        prop.isKey = true;
+      }
+    }
+  }
 }
 
 function buildSummary(
@@ -255,6 +336,223 @@ function finalizeSchema(
   };
 }
 
+function parseOgs2Json(
+  root: Record<string, unknown>,
+  title: string,
+  description: string | undefined,
+  warnings: string[]
+): ParsedOntologyResult {
+  const rawNodesMap = isPlainObject(root.nodes) ? root.nodes : {};
+  const rawRelsMap = isPlainObject(root.relationships) ? root.relationships : {};
+
+  const nodeTypes: DerivedNodeType[] = [];
+  const nodeMap = new Map<string, DerivedNodeType>();
+  const nodeKeyToIdentifier = new Map<string, string>();
+  const impliedOrder: string[] = [];
+  const impliedSeen = new Set<string>();
+
+  for (const [nodeKey, item] of Object.entries(rawNodesMap)) {
+    if (!isPlainObject(item)) {
+      warnings.push(`Skipped non-object node entry "${nodeKey}".`);
+      continue;
+    }
+    const labelsObj = isPlainObject(item.labels) ? item.labels : null;
+    const rawIdent =
+      (typeof labelsObj?.identifier === "string" && labelsObj.identifier.trim()) ||
+      (typeof item.label === "string" && item.label.trim()) ||
+      "";
+    const label = rawIdent || nodeKey.trim();
+    if (!label) {
+      warnings.push(`Skipped node entry "${nodeKey}" missing \`labels.identifier\`.`);
+      continue;
+    }
+    if (!rawIdent) {
+      warnings.push(`Node "${nodeKey}" missing \`labels.identifier\`; used key :${label}.`);
+    }
+    nodeKeyToIdentifier.set(nodeKey, label);
+
+    if (nodeMap.has(label)) {
+      warnings.push(`Duplicate node type :${label} ignored.`);
+      continue;
+    }
+
+    const parentLabels = Array.from(
+      new Set(asStringArray(labelsObj?.implied).filter((p) => p !== label))
+    );
+    for (const parent of parentLabels) {
+      if (!impliedSeen.has(parent)) {
+        impliedSeen.add(parent);
+        impliedOrder.push(parent);
+      }
+    }
+
+    const optionalLabels = Array.from(
+      new Set(asStringArray(labelsObj?.optional).filter((l) => l !== label))
+    );
+
+    const properties = parseOgs2PropertyMap(item.properties);
+    applyOgs2Constraints(properties, item.constraints);
+
+    const nodeDesc =
+      typeof item.description === "string" && item.description.trim()
+        ? item.description.trim()
+        : undefined;
+
+    const nt: DerivedNodeType = {
+      label,
+      count: 0,
+      usedInDemo: true,
+      ...(nodeDesc ? { description: nodeDesc } : {}),
+      parentLabels,
+      ...(optionalLabels.length > 0 ? { optionalLabels } : {}),
+      properties,
+      inheritedProperties: [],
+    };
+    nodeTypes.push(nt);
+    nodeMap.set(label, nt);
+  }
+
+  // Materialize supertypes from `labels.implied`:
+  // - If the implied label is also declared in `nodes`, it becomes a concrete supertype (`abstract: false`)
+  //   with its own properties as `sharedProperties` (rendered once as a supertype container, not duplicated).
+  // - If not declared in `nodes`, it becomes an abstract supertype (`abstract: true`).
+  const supertypes: LabelSupertype[] = [];
+  const superSet = new Set<string>();
+  for (const impliedLabel of impliedOrder) {
+    const concreteNode = nodeMap.get(impliedLabel);
+    superSet.add(impliedLabel);
+    if (concreteNode) {
+      supertypes.push({
+        label: impliedLabel,
+        abstract: false,
+        description: concreteNode.description || `Concrete supertype :${impliedLabel}.`,
+        color: pickSupertypeColor(supertypes.length),
+        sharedProperties: concreteNode.properties.map((p) => ({
+          name: p.name,
+          cypherType: p.cypherType,
+          required: p.required,
+        })),
+        childLabels: [],
+        usedInDemo: true,
+      });
+    } else {
+      supertypes.push({
+        label: impliedLabel,
+        abstract: true,
+        description: `Abstract supertype :${impliedLabel}.`,
+        color: pickSupertypeColor(supertypes.length),
+        sharedProperties: [],
+        childLabels: [],
+        usedInDemo: true,
+      });
+    }
+  }
+
+  const resolveEndpoint = (ep: unknown): string => {
+    if (isPlainObject(ep)) {
+      if (typeof ep.label === "string" && ep.label.trim()) {
+        return ep.label.trim();
+      }
+      if (typeof ep.node === "string" && ep.node.trim()) {
+        return nodeKeyToIdentifier.get(ep.node.trim()) || "";
+      }
+      return "";
+    }
+    if (typeof ep === "string" && ep.trim()) {
+      const trimmed = ep.trim();
+      return nodeKeyToIdentifier.get(trimmed) || trimmed;
+    }
+    return "";
+  };
+
+  const relTypes: DerivedRelType[] = [];
+  const relSeen = new Set<string>();
+
+  for (const [relKey, item] of Object.entries(rawRelsMap)) {
+    if (!isPlainObject(item)) {
+      warnings.push(`Skipped non-object relationship entry "${relKey}".`);
+      continue;
+    }
+    const type = typeof item.type === "string" ? item.type.trim() : "";
+    const sourceLabel = resolveEndpoint(item.from);
+    const targetLabel = resolveEndpoint(item.to);
+
+    if (!type || !sourceLabel || !targetLabel) {
+      warnings.push(
+        `Skipped incomplete relationship "${relKey}" (${type || "unnamed"}: ${sourceLabel || "?"} -> ${targetLabel || "?"}).`
+      );
+      continue;
+    }
+
+    const key = `${sourceLabel}::${type}::${targetLabel}`;
+    if (relSeen.has(key)) continue;
+    relSeen.add(key);
+
+    for (const endpoint of [sourceLabel, targetLabel]) {
+      if (!nodeMap.has(endpoint) && !superSet.has(endpoint)) {
+        const inferred: DerivedNodeType = {
+          label: endpoint,
+          count: 0,
+          usedInDemo: true,
+          parentLabels: [],
+          properties: [],
+          inheritedProperties: [],
+        };
+        nodeTypes.push(inferred);
+        nodeMap.set(endpoint, inferred);
+        warnings.push(`Inferred undeclared node type :${endpoint} referenced by :${type}.`);
+      }
+    }
+
+    const relProps = parseOgs2PropertyMap(item.properties);
+    applyOgs2Constraints(relProps, item.constraints);
+    const properties: DerivedRelType["properties"] = relProps.map((p) => ({
+      name: p.name,
+      cypherType: p.cypherType,
+      ...(p.required ? { required: true } : {}),
+      ...(p.isKey ? { isKey: true } : {}),
+      ...(p.description ? { description: p.description } : {}),
+      ...(p.oneOf && p.oneOf.length > 0 ? { oneOf: p.oneOf } : {}),
+      ...(p.dimension !== undefined ? { dimension: p.dimension } : {}),
+    }));
+
+    const relDesc =
+      typeof item.description === "string" && item.description.trim()
+        ? item.description.trim()
+        : undefined;
+    const cardinality = parseCardinality(item.cardinality);
+
+    relTypes.push({
+      type,
+      sourceLabel,
+      targetLabel,
+      count: 0,
+      usedInDemo: true,
+      ...(relDesc ? { description: relDesc } : {}),
+      properties,
+      ...(cardinality ? { cardinality } : {}),
+    });
+  }
+
+  if (nodeTypes.length === 0 && relTypes.length === 0) {
+    return {
+      ok: false,
+      format: "json",
+      error: "Ontology JSON contains no valid `nodes` or `relationships`.",
+    };
+  }
+
+  const schema = finalizeSchema(nodeTypes, relTypes, supertypes, title);
+  return {
+    ok: true,
+    format: "json",
+    schema,
+    title,
+    description,
+    warnings,
+  };
+}
+
 function parseOntologyJson(raw: string): ParsedOntologyResult {
   let parsed: unknown;
   try {
@@ -357,10 +655,14 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
         : null;
 
   if (!rawNodes && !rawRels) {
+    if (isPlainObject(root.nodes) || isPlainObject(root.relationships)) {
+      return parseOgs2Json(root, title, description, warnings);
+    }
     return {
       ok: false,
       format: "json",
-      error: "Expected `nodeTypes` (array) and/or `relationshipTypes` (array) in the ontology JSON.",
+      error:
+        "Expected `nodeTypes`/`relationshipTypes` (arrays) or OGS 2.0 `nodes`/`relationships` (objects) in the ontology JSON.",
     };
   }
 
@@ -421,6 +723,14 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
       inheritedProperties.push({ ...base, fromLabel });
     }
 
+    const optionalLabels = Array.from(
+      new Set(asStringArray(obj.optionalLabels).filter((l) => l !== label))
+    );
+    const nodeDesc =
+      typeof obj.description === "string" && obj.description.trim()
+        ? obj.description.trim()
+        : undefined;
+
     const count =
       typeof obj.count === "number" && Number.isFinite(obj.count) && obj.count >= 0
         ? obj.count
@@ -430,7 +740,9 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
       label,
       count,
       usedInDemo: true,
+      ...(nodeDesc ? { description: nodeDesc } : {}),
       parentLabels,
+      ...(optionalLabels.length > 0 ? { optionalLabels } : {}),
       properties,
       inheritedProperties,
     };
@@ -488,11 +800,23 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
     }
 
     const propsRaw = Array.isArray(obj.properties) ? obj.properties : [];
-    const properties = propsRaw
+    const properties: DerivedRelType["properties"] = propsRaw
       .map(normalizeProperty)
-      .filter((p): p is { name: string; cypherType: string; required: boolean } => Boolean(p))
-      .map(({ name, cypherType }) => ({ name, cypherType }));
+      .filter((p): p is NormalizedProperty => Boolean(p))
+      .map((p) => ({
+        name: p.name,
+        cypherType: p.cypherType,
+        ...(p.required ? { required: true } : {}),
+        ...(p.isKey ? { isKey: true } : {}),
+        ...(p.description ? { description: p.description } : {}),
+        ...(p.oneOf && p.oneOf.length > 0 ? { oneOf: p.oneOf } : {}),
+        ...(p.dimension !== undefined ? { dimension: p.dimension } : {}),
+      }));
 
+    const relDesc =
+      typeof obj.description === "string" && obj.description.trim()
+        ? obj.description.trim()
+        : undefined;
     const declaredOnSupertype = Boolean(obj.declaredOnSupertype);
     const appliesToSubtypes = asStringArray(obj.appliesToSubtypes);
     const cardinality = parseCardinality(obj.cardinality);
@@ -503,6 +827,7 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
       targetLabel,
       count: typeof obj.count === "number" && Number.isFinite(obj.count) ? obj.count : 0,
       usedInDemo: true,
+      ...(relDesc ? { description: relDesc } : {}),
       properties,
       ...(declaredOnSupertype ? { declaredOnSupertype: true } : {}),
       ...(appliesToSubtypes.length > 0 ? { appliesToSubtypes } : {}),
@@ -538,10 +863,12 @@ function stripCypherComments(raw: string): {
   cleaned: string;
   titleHint: string | null;
   superHints: Map<string, string[]>;
+  superAbstractHints: Map<string, boolean>;
   cardinalityHints: Map<string, RelCardinality>;
 } {
   let titleHint: string | null = null;
   const superHints = new Map<string, string[]>();
+  const superAbstractHints = new Map<string, boolean>();
   const cardinalityHints = new Map<string, RelCardinality>();
 
   const lines = raw.split(/\r?\n/);
@@ -552,11 +879,13 @@ function stripCypherComments(raw: string): {
       titleHint = titleMatch[1].trim();
     }
     const superMatch = line.match(
-      /^\s*\/\/\s*:([A-Za-z_][A-Za-z0-9_]*)\s*\(abstract\)\s*<-\s*(.+)$/i
+      /^\s*\/\/\s*:([A-Za-z_][A-Za-z0-9_]*)\s*\((abstract|concrete)\)\s*<-\s*(.+)$/i
     );
     if (superMatch) {
       const stLabel = superMatch[1].trim();
-      const rawChildren = superMatch[2].trim();
+      const isAbstract = superMatch[2].toLowerCase() !== "concrete";
+      superAbstractHints.set(stLabel, isAbstract);
+      const rawChildren = superMatch[3].trim();
       if (/^\(none\)$/i.test(rawChildren)) {
         superHints.set(stLabel, []);
       } else {
@@ -632,7 +961,7 @@ function stripCypherComments(raw: string): {
     i += 1;
   }
 
-  return { cleaned: out, titleHint, superHints, cardinalityHints };
+  return { cleaned: out, titleHint, superHints, superAbstractHints, cardinalityHints };
 }
 
 /**
@@ -738,7 +1067,8 @@ function parseCypherPropsBlock(
 }
 
 function parseCypherGraphType(raw: string): ParsedOntologyResult {
-  const { cleaned, titleHint, superHints, cardinalityHints } = stripCypherComments(raw);
+  const { cleaned, titleHint, superHints, superAbstractHints, cardinalityHints } =
+    stripCypherComments(raw);
   const trimmed = cleaned.trim();
   if (!trimmed) {
     return {
@@ -914,12 +1244,22 @@ function parseCypherGraphType(raw: string): ParsedOntologyResult {
   for (const [stLabel, childSet] of inferredSupers.entries()) {
     if (childSet.size === 0 && !superHints.has(stLabel)) continue;
     superNames.add(stLabel);
+    const concreteNode = nodeMap.get(stLabel);
+    const isAbstract = concreteNode ? false : (superAbstractHints.get(stLabel) ?? true);
     supertypes.push({
       label: stLabel,
-      abstract: true,
-      description: `Abstract supertype :${stLabel} inferred from multi-label definitions.`,
+      abstract: isAbstract,
+      description: isAbstract
+        ? `Abstract supertype :${stLabel} inferred from multi-label definitions.`
+        : `Concrete supertype :${stLabel}.`,
       color: pickSupertypeColor(colorIdx++),
-      sharedProperties: [],
+      sharedProperties: concreteNode
+        ? concreteNode.properties.map((p) => ({
+            name: p.name,
+            cypherType: p.cypherType,
+            required: p.required,
+          }))
+        : [],
       childLabels: Array.from(childSet),
       usedInDemo: true,
     });

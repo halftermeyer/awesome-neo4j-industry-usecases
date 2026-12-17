@@ -134,8 +134,11 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
     selection?.kind,
   ]);
 
+  const superLabelSet = new Set(schema.supertypes.map((s) => s.label));
   const allEndpoints = [
-    ...schema.nodeTypes.map((n) => ({ label: n.label, isSuper: false })),
+    ...schema.nodeTypes
+      .filter((n) => !superLabelSet.has(n.label))
+      .map((n) => ({ label: n.label, isSuper: false })),
     ...schema.supertypes.map((s) => ({ label: s.label, isSuper: true })),
   ];
 
@@ -270,6 +273,34 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
             </div>
           </div>
 
+          {/* Optional Labels (OGS 2.0.0 labels.optional — non-IS_A mixin/facet labels) */}
+          {selectedNode.optionalLabels && selectedNode.optionalLabels.length > 0 && (
+            <div className="ontology-subblock">
+              <div className="ontology-subblock-title">
+                Optional Labels ({selectedNode.optionalLabels.length})
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {selectedNode.optionalLabels.map((optLbl) => (
+                  <span
+                    key={optLbl}
+                    title="Optional label (OGS 2.0 labels.optional — not an IS_A supertype)"
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                      border: "1px dashed var(--panel-border)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    :{optLbl}?
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Own Properties & Keys */}
           <div className="ontology-subblock">
             <div className="ontology-subblock-header">
@@ -304,19 +335,23 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
                       <select
                         className="ontology-input ontology-input-sm"
                         aria-label={`Property ${idx + 1} type`}
-                        value={
-                          CYPHER_PROPERTY_TYPES.includes(
-                            p.cypherType as (typeof CYPHER_PROPERTY_TYPES)[number]
-                          )
-                            ? p.cypherType
-                            : "STRING"
-                        }
+                        value={p.cypherType || "STRING"}
                         onChange={(e) =>
                           onUpdateNodeProp(selectedNode.label, idx, {
                             cypherType: e.target.value,
                           })
                         }
                       >
+                        {!CYPHER_PROPERTY_TYPES.includes(
+                          p.cypherType as (typeof CYPHER_PROPERTY_TYPES)[number]
+                        ) && (
+                          <option
+                            value={p.cypherType}
+                            style={{ background: "#081024", color: "#eef4ff" }}
+                          >
+                            {p.cypherType}
+                          </option>
+                        )}
                         {CYPHER_PROPERTY_TYPES.map((t) => (
                           <option key={t} value={t} style={{ background: "#081024", color: "#eef4ff" }}>
                             {t}
@@ -359,6 +394,34 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
                         <span>IS KEY</span>
                       </label>
                     </div>
+                    {(p.dimension !== undefined ||
+                      (p.oneOf && p.oneOf.length > 0) ||
+                      p.description) && (
+                      <div
+                        style={{
+                          fontSize: 10,
+                          color: "var(--text-muted)",
+                          marginTop: 2,
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {p.dimension !== undefined && (
+                          <span style={{ fontFamily: "var(--font-mono)", marginRight: 6 }}>
+                            dim={p.dimension}
+                          </span>
+                        )}
+                        {p.oneOf && p.oneOf.length > 0 && (
+                          <span style={{ fontFamily: "var(--font-mono)" }}>
+                            one_of: {p.oneOf.join(" | ")}
+                          </span>
+                        )}
+                        {p.description && (
+                          <div style={{ color: "var(--text-secondary)", marginTop: 1 }}>
+                            {p.description}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -646,7 +709,10 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
         <div className="ontology-inspector-section">
           <div className="ontology-inspector-header">
             <span className="ontology-inspector-title" style={{ color: selectedSuper.color }}>
-              Supertype :{selectedSuper.label}
+              Supertype :{selectedSuper.label}{" "}
+              <span style={{ fontSize: 10, opacity: 0.78 }}>
+                ({selectedSuper.abstract ? "abstract" : "concrete"})
+              </span>
             </span>
             <div style={{ display: "flex", gap: 4 }}>
               <button
@@ -703,8 +769,10 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
               Member Subtypes ({selectedSuper.childLabels.length})
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-              {schema.nodeTypes.map((nt) => {
-                const isMember = selectedSuper.childLabels.includes(nt.label);
+              {schema.nodeTypes
+                .filter((nt) => nt.label !== selectedSuper.label)
+                .map((nt) => {
+                  const isMember = selectedSuper.childLabels.includes(nt.label);
                 return (
                   <button
                     key={nt.label}
