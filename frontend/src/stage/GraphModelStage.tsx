@@ -25,6 +25,15 @@ import {
   type SchemaScope,
 } from "../lib/schemaArtifacts";
 import {
+  CONNECT_DRAG_THRESHOLD_PX,
+  hitSuperHeader,
+  hitSuperVennContainer,
+  resolveConnectEndpoint,
+  shouldCommitConnection,
+  type ConnectEndpointHit,
+  type ProjectedSuperAnchor,
+} from "../lib/schemaCanvasHitTest";
+import {
   computeArrowheadT,
   computeVennSelfLoopAngle2D,
   evalPerpendicularArc,
@@ -387,24 +396,24 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
   const connectDragRef = useRef<{
     active: boolean;
+    moved: boolean;
+    sourceKind: "node" | "supertype" | null;
     sourceLabel: string | null;
     startX: number;
     startY: number;
     curX: number;
     curY: number;
-    targetLabel: string | null;
-    targetX: number;
-    targetY: number;
+    target: ConnectEndpointHit | null;
   }>({
     active: false,
+    moved: false,
+    sourceKind: null,
     sourceLabel: null,
     startX: 0,
     startY: 0,
     curX: 0,
     curY: 0,
-    targetLabel: null,
-    targetX: 0,
-    targetY: 0,
+    target: null,
   });
 
   const superDropTargetRef = useRef<{
@@ -420,18 +429,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   const hoveredSuperRef = useRef<string | null>(null);
   const projectedNodesRef = useRef<Array<{ inst: RenderNodeInstance; proj: ProjectedPoint; radius: number }>>([]);
   const projectedRelsRef = useRef<Array<{ key: string; lx: number; ly: number }>>([]);
-  const projectedSupersRef = useRef<
-    Array<{
-      label: string;
-      lx: number;
-      ly: number;
-      hitR: number;
-      sx: number;
-      sy: number;
-      screenR: number;
-      depth: number;
-    }>
-  >([]);
+  const projectedSupersRef = useRef<ProjectedSuperAnchor[]>([]);
 
   useEffect(() => {
     const cam = camRef.current;
@@ -502,6 +500,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         !orbitDragRef.current.active &&
         !nodeDragRef.current.active &&
         !superDragRef.current.active &&
+        !connectDragRef.current.active &&
         !reducedMotion
       ) {
         cam.targetYaw += dt * 0.095;
@@ -704,23 +703,23 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               baseline = "bottom";
             }
           }
-          superHitAnchors.push({
-            label: st.label,
-            lx: headerX,
-            ly: headerY,
-            hitR: 48,
-            sx: proj.sx,
-            sy: proj.sy,
-            screenR,
-            depth,
-          });
-
           ctx.save();
           ctx.globalAlpha = isDirect ? 1.0 : isHot ? 0.92 : 0.22;
           ctx.font = '700 10.5px "Fira Code", monospace';
           ctx.textAlign = align;
           ctx.textBaseline = baseline;
           const hdr = st.abstract ? `:${st.label} (abstract)` : `:${st.label}`;
+          const measuredHitR = Math.max(48, Math.ceil(ctx.measureText(hdr).width * 0.5) + 10);
+          superHitAnchors.push({
+            label: st.label,
+            lx: headerX,
+            ly: headerY,
+            hitR: measuredHitR,
+            sx: proj.sx,
+            sy: proj.sy,
+            screenR,
+            depth,
+          });
           ctx.lineWidth = 3;
           ctx.lineJoin = "round";
           ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
@@ -1495,17 +1494,41 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       // 5. Visual editor overlays: live drag-to-connect preview & supertype drop target
       const cd = connectDragRef.current;
       if (editable && cd.active && cd.sourceLabel) {
-        const endX = cd.targetLabel ? cd.targetX : cd.curX;
-        const endY = cd.targetLabel ? cd.targetY : cd.curY;
-        const isSelf = cd.targetLabel === cd.sourceLabel;
+        const tgt = cd.target;
+        const isSelf = Boolean(tgt && tgt.label === cd.sourceLabel);
+        const showSelf = isSelf && cd.moved;
+        const showDistinctTarget = Boolean(tgt && !isSelf);
+
+        let endX = cd.curX;
+        let endY = cd.curY;
+        if (showDistinctTarget && tgt) {
+          if (tgt.kind === "supertype" && hierarchyMode === "venn") {
+            const dx = cd.startX - tgt.ringX;
+            const dy = cd.startY - tgt.ringY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > tgt.ringR) {
+              endX = tgt.ringX + (dx / dist) * tgt.ringR;
+              endY = tgt.ringY + (dy / dist) * tgt.ringR;
+            } else {
+              endX = cd.curX;
+              endY = cd.curY;
+            }
+          } else {
+            endX = tgt.x;
+            endY = tgt.y;
+          }
+        }
+
         ctx.save();
-        ctx.strokeStyle = isSelf ? "#ffd36b" : "#5dd8ff";
+        ctx.strokeStyle = showSelf ? "#ffd36b" : "#5dd8ff";
         ctx.lineWidth = 2.2;
         ctx.setLineDash([6, 4]);
         ctx.beginPath();
-        if (isSelf) {
-          ctx.arc(cd.startX, cd.startY - 26, 22, 0.3, Math.PI * 2 - 0.3);
-        } else {
+        if (showSelf) {
+          const loopX = tgt ? tgt.ringX : cd.startX;
+          const loopY = tgt ? tgt.ringY - tgt.ringR : cd.startY;
+          ctx.arc(loopX, loopY - 22, 20, 0.3, Math.PI * 2 - 0.3);
+        } else if (!isSelf || cd.moved) {
           ctx.moveTo(cd.startX, cd.startY);
           const mx = (cd.startX + endX) * 0.5;
           const my = (cd.startY + endY) * 0.5 - 24;
@@ -1516,23 +1539,29 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         if (!isSelf && Math.hypot(endX - cd.startX, endY - cd.startY) > 10) {
           drawArrowhead(ctx, cd.startX, cd.startY, endX, endY, 8.5, "#5dd8ff", 0.96);
         }
-        if (cd.targetLabel) {
-          ctx.strokeStyle = isSelf ? "#ffd36b" : "#4fe39a";
-          ctx.lineWidth = 2;
+        if ((showDistinctTarget || showSelf) && tgt) {
+          ctx.strokeStyle = showSelf ? "#ffd36b" : "#4fe39a";
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.arc(endX, endY, 22, 0, Math.PI * 2);
+          ctx.arc(tgt.ringX, tgt.ringY, tgt.ringR, 0, Math.PI * 2);
           ctx.stroke();
-          const badge = isSelf
+          const badge = showSelf
             ? `Self-loop on :${cd.sourceLabel}`
-            : `Connect :${cd.sourceLabel} → :${cd.targetLabel}`;
+            : `Connect :${cd.sourceLabel} → :${tgt.label}`;
+          const badgeX =
+            tgt.kind === "supertype" && hierarchyMode === "venn" ? cd.curX : tgt.ringX;
+          const badgeY =
+            tgt.kind === "supertype" && hierarchyMode === "venn"
+              ? cd.curY - 16
+              : tgt.ringY - tgt.ringR - 10;
           ctx.font = '700 10.5px "Fira Code", monospace';
           ctx.textAlign = "center";
           ctx.textBaseline = "bottom";
           ctx.lineWidth = 3;
           ctx.strokeStyle = isLight ? "rgba(244,247,252,0.94)" : "rgba(2,5,13,0.94)";
-          ctx.strokeText(badge, endX, endY - 28);
-          ctx.fillStyle = isSelf ? "#ffd36b" : "#4fe39a";
-          ctx.fillText(badge, endX, endY - 28);
+          ctx.strokeText(badge, badgeX, badgeY);
+          ctx.fillStyle = showSelf ? "#ffd36b" : "#4fe39a";
+          ctx.fillText(badge, badgeX, badgeY);
         }
         ctx.restore();
       }
@@ -1673,29 +1702,33 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   };
 
   // Prioritize inner nested supertype headers (higher depth) over outer ones
-  const hitSuper = (localX: number, localY: number, excludeLabel?: string) => {
-    const sorted = [...projectedSupersRef.current].sort((a, b) => b.depth - a.depth);
-    for (const s of sorted) {
-      if (excludeLabel && s.label === excludeLabel) continue;
-      if (Math.abs(localX - s.lx) <= s.hitR && Math.abs(localY - s.ly) <= 18) return s;
-    }
-    return null;
-  };
+  const hitSuper = (localX: number, localY: number, excludeLabel?: string) =>
+    hitSuperHeader(projectedSupersRef.current, localX, localY, excludeLabel);
 
-  // Hit-test Venn container interior (prioritizing innermost / smallest nested container)
-  const hitSuperContainer = (localX: number, localY: number, excludeLabel?: string) => {
-    if (hierarchyMode !== "venn") return null;
-    const sorted = [...projectedSupersRef.current].sort(
-      (a, b) => b.depth - a.depth || a.screenR - b.screenR
+  // Hit-test Venn container rim & interior (prioritizing innermost / smallest nested container)
+  const hitSuperContainer = (localX: number, localY: number, excludeLabel?: string) =>
+    hitSuperVennContainer(
+      projectedSupersRef.current,
+      localX,
+      localY,
+      hierarchyMode,
+      excludeLabel
     );
-    for (const s of sorted) {
-      if (excludeLabel && s.label === excludeLabel) continue;
-      const dx = localX - s.sx;
-      const dy = localY - s.sy;
-      if (dx * dx + dy * dy <= s.screenR * s.screenR) return s;
-    }
-    return null;
-  };
+
+  // Hit-test any valid relationship endpoint (concrete node orb, supertype header/star, or Venn container)
+  const hitConnectEndpoint = (localX: number, localY: number) =>
+    resolveConnectEndpoint(
+      projectedNodesRef.current.map((item) => ({
+        label: item.inst.nt.label,
+        sx: item.proj.sx,
+        sy: item.proj.sy,
+        radius: item.radius,
+      })),
+      projectedSupersRef.current,
+      localX,
+      localY,
+      hierarchyMode
+    );
 
   const commitInlineEdit = () => {
     if (!inlineEdit) return;
@@ -1779,23 +1812,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           const { x, y } = getCanvasCoords(e);
 
           if (editable && connectDragRef.current.active) {
-            connectDragRef.current.curX = x;
-            connectDragRef.current.curY = y;
-            const targetNode = hitNode(x, y);
-            if (targetNode) {
-              connectDragRef.current.targetLabel = targetNode.inst.nt.label;
-              connectDragRef.current.targetX = targetNode.proj.sx;
-              connectDragRef.current.targetY = targetNode.proj.sy;
-            } else {
-              const targetSuper = hitSuper(x, y);
-              if (targetSuper) {
-                connectDragRef.current.targetLabel = targetSuper.label;
-                connectDragRef.current.targetX = targetSuper.lx;
-                connectDragRef.current.targetY = targetSuper.ly;
-              } else {
-                connectDragRef.current.targetLabel = null;
-              }
+            const cd = connectDragRef.current;
+            cd.curX = x;
+            cd.curY = y;
+            if (Math.hypot(x - cd.startX, y - cd.startY) >= CONNECT_DRAG_THRESHOLD_PX) {
+              cd.moved = true;
             }
+            cd.target = hitConnectEndpoint(x, y);
             setCursorStyle("crosshair");
             return;
           }
@@ -1911,12 +1934,31 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             return;
           }
 
+          if (editable && (editorTool === "connect" || e.shiftKey)) {
+            const endpoint = hitConnectEndpoint(x, y);
+            if (endpoint?.kind === "node") {
+              hoveredNodeRef.current = endpoint.label;
+              hoveredSuperRef.current = null;
+              hoveredRelRef.current = null;
+            } else if (endpoint?.kind === "supertype") {
+              hoveredNodeRef.current = null;
+              hoveredSuperRef.current = endpoint.label;
+              hoveredRelRef.current = null;
+            } else {
+              hoveredNodeRef.current = null;
+              hoveredSuperRef.current = null;
+              hoveredRelRef.current = null;
+            }
+            setCursorStyle("crosshair");
+            return;
+          }
+
           const nh = hitNode(x, y);
           if (nh) {
             hoveredNodeRef.current = nh.inst.nt.label;
             hoveredRelRef.current = null;
             hoveredSuperRef.current = null;
-            setCursorStyle(editable && editorTool === "connect" ? "crosshair" : "grab");
+            setCursorStyle("grab");
             return;
           }
           hoveredNodeRef.current = null;
@@ -1925,49 +1967,50 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           if (sh) {
             hoveredSuperRef.current = sh.label;
             hoveredRelRef.current = null;
-            setCursorStyle(
-              editable && editorTool === "connect"
-                ? "crosshair"
-                : editable
-                  ? "grab"
-                  : "pointer"
-            );
+            setCursorStyle(editable ? "grab" : "pointer");
             return;
           }
           hoveredSuperRef.current = null;
 
           const rh = hitRel(x, y);
           hoveredRelRef.current = rh ? rh.key : null;
-          setCursorStyle(
-            rh ? "pointer" : editable && editorTool === "connect" ? "crosshair" : "default"
-          );
+          setCursorStyle(rh ? "pointer" : "default");
         }}
         onMouseDown={(e) => {
           if (inlineEdit) setInlineEdit(null);
           const { x, y } = getCanvasCoords(e);
-          const nh = hitNode(x, y);
-          const sh = !nh ? hitSuper(x, y) : null;
           setAutoOrbit(false);
 
-          // Draw relationship in Connect tool mode or Shift+Drag from a node/supertype
-          if (editable && (editorTool === "connect" || e.shiftKey) && (nh || sh)) {
-            const sourceLabel = nh ? nh.inst.nt.label : sh!.label;
-            const startX = nh ? nh.proj.sx : sh!.lx;
-            const startY = nh ? nh.proj.sy : sh!.ly;
-            connectDragRef.current = {
-              active: true,
-              sourceLabel,
-              startX,
-              startY,
-              curX: x,
-              curY: y,
-              targetLabel: null,
-              targetX: startX,
-              targetY: startY,
-            };
-            setCursorStyle("crosshair");
-            return;
+          // Draw relationship in Connect tool mode or Shift+Drag from any node or supertype (header, rim, or Venn interior)
+          if (editable && (editorTool === "connect" || e.shiftKey)) {
+            const sourceEndpoint = hitConnectEndpoint(x, y);
+            if (sourceEndpoint) {
+              const startX =
+                sourceEndpoint.kind === "node" || hierarchyMode === "isa"
+                  ? sourceEndpoint.x
+                  : x;
+              const startY =
+                sourceEndpoint.kind === "node" || hierarchyMode === "isa"
+                  ? sourceEndpoint.y
+                  : y;
+              connectDragRef.current = {
+                active: true,
+                moved: false,
+                sourceKind: sourceEndpoint.kind,
+                sourceLabel: sourceEndpoint.label,
+                startX,
+                startY,
+                curX: x,
+                curY: y,
+                target: sourceEndpoint,
+              };
+              setCursorStyle("crosshair");
+              return;
+            }
           }
+
+          const nh = hitNode(x, y);
+          const sh = !nh ? hitSuper(x, y) : null;
 
           if (nh) {
             nodeDragRef.current = {
@@ -2009,13 +2052,22 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           const { x, y } = getCanvasCoords(e);
 
           if (editable && connectDragRef.current.active) {
-            const { sourceLabel, targetLabel } = connectDragRef.current;
-            connectDragRef.current.active = false;
-            connectDragRef.current.sourceLabel = null;
-            connectDragRef.current.targetLabel = null;
+            const cd = connectDragRef.current;
+            const { sourceLabel, sourceKind } = cd;
+            const wasMoved =
+              cd.moved ||
+              Math.hypot(x - cd.startX, y - cd.startY) >= CONNECT_DRAG_THRESHOLD_PX;
+            const resolvedTarget = hitConnectEndpoint(x, y) || cd.target;
+            cd.active = false;
+            cd.moved = false;
+            cd.sourceKind = null;
+            cd.sourceLabel = null;
+            cd.target = null;
             setCursorStyle(editorTool === "connect" ? "crosshair" : "default");
-            if (sourceLabel && targetLabel) {
-              onConnectNodes?.(sourceLabel, targetLabel);
+            if (shouldCommitConnection(sourceLabel, resolvedTarget?.label ?? null, wasMoved)) {
+              onConnectNodes?.(sourceLabel!, resolvedTarget!.label);
+            } else if (!wasMoved && sourceLabel && sourceKind) {
+              onSelect({ kind: sourceKind, label: sourceLabel });
             }
             return;
           }
@@ -2064,7 +2116,12 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               onSelect({ kind: "supertype", label: sh.label });
             } else {
               const rh = hitRel(x, y);
-              onSelect(rh ? { kind: "rel", key: rh.key } : null);
+              if (rh) {
+                onSelect({ kind: "rel", key: rh.key });
+              } else {
+                const sc = hitSuperContainer(x, y);
+                onSelect(sc ? { kind: "supertype", label: sc.label } : null);
+              }
             }
           }
           setCursorStyle(hitNode(x, y) ? "grab" : "default");
@@ -2076,7 +2133,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           superDragRef.current.label = null;
           superDragRef.current.moved = false;
           connectDragRef.current.active = false;
+          connectDragRef.current.moved = false;
+          connectDragRef.current.sourceKind = null;
           connectDragRef.current.sourceLabel = null;
+          connectDragRef.current.target = null;
           superDropTargetRef.current = null;
           orbitDragRef.current.active = false;
           hoveredNodeRef.current = null;
@@ -2242,7 +2302,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
                 className={editorTool === "connect" ? "active" : ""}
                 style={{ padding: "2px 8px", fontSize: 10.5 }}
                 onClick={() => setEditorTool("connect")}
-                title="Drag from one node type to another (or onto itself for a self-loop) to draw a relationship"
+                title="Drag between any node types or supertypes (or drag on the same type for a self-loop) to draw a relationship"
               >
                 Connect
               </button>

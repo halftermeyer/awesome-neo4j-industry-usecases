@@ -481,7 +481,15 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
 
   const handleConnectNodes = useCallback(
     (sourceLabel: string, targetLabel: string) => {
-      let createdKey = "";
+      const preview = addRelationship(
+        activeSchema,
+        sourceLabel,
+        targetLabel,
+        "RELATES_TO",
+        undefined,
+        activeTitle
+      );
+      let createdKey = preview.createdKey;
       commitVisualChange((cur) => {
         const res = addRelationship(cur.schema, sourceLabel, targetLabel, "RELATES_TO", undefined, cur.title);
         createdKey = res.createdKey;
@@ -489,7 +497,7 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
       });
       if (createdKey) setSelection({ kind: "rel", key: createdKey });
     },
-    [commitVisualChange]
+    [activeSchema, activeTitle, commitVisualChange]
   );
 
   const handleSetSupertype = useCallback(
