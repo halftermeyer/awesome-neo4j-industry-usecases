@@ -255,6 +255,49 @@ function dot3(a: Vec3, b: Vec3): number {
   assert(approx(dist3(p, c.center), 75), "Degenerate ray projection must still land on boundary radius");
 }
 
+// 9. Nested supertype-in-supertype Venn containers: anchor cleanly on both inner & outer perimeters
+{
+  const outer = { center: { x: 0, y: 0, z: 0 }, radius: 160 };
+  const innerOffset = { center: { x: 30, y: 10, z: 0 }, radius: 72 };
+  const innerToOuter = resolveSchemaEdgeEndpoints(
+    { kind: "supertype", container: innerOffset },
+    { kind: "supertype", container: outer },
+    { is2D: true, pairIndex: 0, pairTotal: 1 }
+  );
+  assert(
+    innerToOuter.startOnBoundary && innerToOuter.endOnBoundary && innerToOuter.isInternalToSupertype,
+    "Nested inner->outer supertype edge must anchor on both boundaries and set isInternalToSupertype"
+  );
+  assert(
+    approx(dist3(innerToOuter.start, innerOffset.center), innerOffset.radius),
+    "Nested inner->outer start must lie on inner container perimeter"
+  );
+  assert(
+    approx(dist3(innerToOuter.end, outer.center), outer.radius),
+    "Nested inner->outer end must lie on outer container perimeter"
+  );
+  assert(
+    dist3(innerToOuter.start, innerToOuter.end) > 40,
+    "Nested inner->outer edge must span the annular gap cleanly instead of collapsing"
+  );
+
+  // Concentric nested containers (identical centers): fallback to east rim
+  const innerConcentric = { center: { x: 0, y: 0, z: 0 }, radius: 72 };
+  const outerToInner = resolveSchemaEdgeEndpoints(
+    { kind: "supertype", container: outer },
+    { kind: "supertype", container: innerConcentric },
+    { is2D: true, pairIndex: 0, pairTotal: 1 }
+  );
+  assert(
+    outerToInner.startOnBoundary && outerToInner.endOnBoundary && outerToInner.isInternalToSupertype,
+    "Concentric outer->inner supertype edge must anchor on both boundaries"
+  );
+  assert(
+    approx(outerToInner.start.x, 160) && approx(outerToInner.end.x, 72),
+    "Concentric outer->inner edge must attach to east rims (160 -> 72)"
+  );
+}
+
 if (errors.length > 0) {
   console.error("schemaEdgeGeometry CI check FAILED:");
   for (const err of errors) console.error(`  ✗ ${err}`);

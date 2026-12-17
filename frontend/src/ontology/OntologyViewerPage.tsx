@@ -16,6 +16,7 @@ import {
   deleteSupertypeProperty,
   isOntologySchemaEmpty,
   makeEditorRelKey,
+  nestSupertype,
   pushEditorHistory,
   redoEditorHistory,
   renameNodeType,
@@ -23,6 +24,7 @@ import {
   renameSupertype,
   setNodeSupertype,
   toggleNodeSupertype,
+  toggleSupertypeParent,
   undoEditorHistory,
   updateNodeProperty,
   updateRelProperty,
@@ -501,11 +503,32 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
     [commitVisualChange]
   );
 
+  const handleNestSupertype = useCallback(
+    (childSuper: string, parentSuper: string) => {
+      commitVisualChange((cur) => ({
+        ...cur,
+        schema: nestSupertype(cur.schema, childSuper, parentSuper, cur.title),
+      }));
+      setSelection({ kind: "supertype", label: childSuper });
+    },
+    [commitVisualChange]
+  );
+
   const handleToggleNodeSupertype = useCallback(
     (childLabel: string, superLabel: string, enabled: boolean) => {
       commitVisualChange((cur) => ({
         ...cur,
         schema: toggleNodeSupertype(cur.schema, childLabel, superLabel, enabled, cur.title),
+      }));
+    },
+    [commitVisualChange]
+  );
+
+  const handleToggleSupertypeParent = useCallback(
+    (childSuper: string, parentSuper: string, enabled: boolean) => {
+      commitVisualChange((cur) => ({
+        ...cur,
+        schema: toggleSupertypeParent(cur.schema, childSuper, parentSuper, enabled, cur.title),
       }));
     },
     [commitVisualChange]
@@ -868,6 +891,7 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
           onAddSupertype={handleAddSupertype}
           onConnectNodes={handleConnectNodes}
           onSetSupertype={handleSetSupertype}
+          onNestSupertype={handleNestSupertype}
           onRenameNode={handleRenameNode}
           onRenameSupertype={handleRenameSupertype}
           onRenameRel={handleRenameRel}
@@ -962,6 +986,7 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
         onRenameRel={handleRenameRel}
         onRequestDelete={setPendingDelete}
         onToggleNodeSupertype={handleToggleNodeSupertype}
+        onToggleSupertypeParent={handleToggleSupertypeParent}
         onAddNodeProp={(nodeLabel) =>
           commitVisualChange((cur) => ({
             ...cur,

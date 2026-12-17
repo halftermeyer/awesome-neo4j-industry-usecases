@@ -14,6 +14,7 @@ import {
   addRelationship,
   addSupertype,
   addSupertypeProperty,
+  computeSupertypeHierarchy,
   createEditorHistory,
   deleteNodeProperty,
   deleteNodeType,
@@ -22,6 +23,7 @@ import {
   deleteSupertype,
   isOntologySchemaEmpty,
   makeEditorRelKey,
+  nestSupertype,
   pushEditorHistory,
   redoEditorHistory,
   renameNodeType,
@@ -29,7 +31,9 @@ import {
   renameSupertype,
   setNodeSupertype,
   toggleNodeSupertype,
+  toggleSupertypeParent,
   undoEditorHistory,
+  unnestSupertype,
   updateNodeProperty,
   updateRelProperty,
   updateRelationship,
@@ -666,8 +670,189 @@ assert(
   "OGS 2.0.0 endpoints with only { node } must resolve via referenced node's labels.identifier"
 );
 
+// 12. Supertype-in-supertype nesting (pure multi-label set inclusion, transitive membership,
+//     empty supertypes, cycle prevention, unnesting, rename/delete, and OGS 2.0 / JSON / DDL round-trips)
+{
+  const blankRes = parseOntologyInput(
+    ONTOLOGY_EXAMPLES.find((e) => e.id === BLANK_ONTOLOGY_EXAMPLE_ID)!.content
+  );
+  assert(blankRes.ok, "Blank ontology must parse for nesting checks");
+  if (blankRes.ok) {
+    let s = blankRes.schema;
+    // Create 3 supertypes: Animal, Mammal, Pet + concrete nodes Dog, Cat, Bird
+    s = addNodeType(s, "Dog", [], "Animals").schema;
+    s = addNodeType(s, "Cat", [], "Animals").schema;
+    s = addNodeType(s, "Bird", [], "Animals").schema;
+    s = addSupertype(s, "Animal", ["Bird"], "Animals").schema;
+    s = addSupertype(s, "Mammal", ["Cat"], "Animals").schema;
+    s = addSupertype(s, "Pet", ["Dog"], "Animals").schema;
+    s = addSupertypeProperty(s, "Animal", { name: "species", cypherType: "STRING", required: true }, "Animals");
+
+    // Nest Pet inside Mammal, then nest Mammal inside Animal (transitive 3-level hierarchy)
+    s = nestSupertype(s, "Pet", "Mammal", "Animals");
+    s = nestSupertype(s, "Mammal", "Animal", "Animals");
+
+    const dog = s.nodeTypes.find((n) => n.label === "Dog")!;
+    const cat = s.nodeTypes.find((n) => n.label === "Cat")!;
+    const bird = s.nodeTypes.find((n) => n.label === "Bird")!;
+    assert(
+      dog.parentLabels.includes("Pet") &&
+        dog.parentLabels.includes("Mammal") &&
+        dog.parentLabels.includes("Animal"),
+      "Transitive nesting must propagate :Mammal and :Animal to :Dog parentLabels"
+    );
+    assert(
+      dog.inheritedProperties.some((ip) => ip.name === "species" && ip.fromLabel === "Animal"),
+      "Transitively nested :Dog must inherit shared properties from :Animal"
+    );
+    assert(
+      cat.parentLabels.includes("Mammal") && cat.parentLabels.includes("Animal"),
+      "Nesting :Mammal inside :Animal must propagate :Animal to :Cat"
+    );
+    assert(
+      bird.parentLabels.includes("Animal") && !bird.parentLabels.includes("Mammal"),
+      ":Bird must remain only in :Animal"
+    );
+
+    const h = computeSupertypeHierarchy(s);
+    assert(
+      h.directParents.get("Pet")?.join(",") === "Mammal" &&
+        h.directParents.get("Mammal")?.join(",") === "Animal" &&
+        (h.directParents.get("Animal")?.length ?? -1) === 0,
+      "computeSupertypeHierarchy must compute Hasse-reduced directParents Pet -> Mammal -> Animal"
+    );
+    assert(
+      h.ancestors.get("Pet")?.has("Animal") &&
+        h.descendants.get("Animal")?.has("Pet") &&
+        h.depth.get("Animal") === 0 &&
+        h.depth.get("Mammal") === 1 &&
+        h.depth.get("Pet") === 2,
+      "computeSupertypeHierarchy must compute transitive ancestors, descendants, and depth"
+    );
+
+    // Adding a new node to :Pet must transitively inherit :Mammal and :Animal
+    s = addNodeType(s, "Hamster", [], "Animals").schema;
+    s = setNodeSupertype(s, "Hamster", "Pet", "Animals");
+    const hamster = s.nodeTypes.find((n) => n.label === "Hamster")!;
+    assert(
+      hamster.parentLabels.includes("Pet") &&
+        hamster.parentLabels.includes("Mammal") &&
+        hamster.parentLabels.includes("Animal"),
+      "setNodeSupertype onto nested :Pet must transitively add :Mammal and :Animal"
+    );
+
+    // Cycle prevention: self-nesting and nesting ancestor into descendant must be no-ops
+    const beforeCycle = canonicalSchemaSignature(s, true);
+    s = nestSupertype(s, "Animal", "Animal", "Animals");
+    s = nestSupertype(s, "Animal", "Pet", "Animals");
+    s = nestSupertype(s, "Mammal", "Pet", "Animals");
+    assert(
+      canonicalSchemaSignature(s, true) === beforeCycle,
+      "Cycle prevention must reject self-nesting and ancestor-into-descendant nesting"
+    );
+
+    // Empty supertype nesting before concrete members are added
+    s = addSupertype(s, "EmptyOuter", [], "Animals").schema;
+    s = addSupertype(s, "EmptyInner", [], "Animals").schema;
+    s = nestSupertype(s, "EmptyInner", "EmptyOuter", "Animals");
+    const hEmpty = computeSupertypeHierarchy(s);
+    assert(
+      hEmpty.directParents.get("EmptyInner")?.join(",") === "EmptyOuter",
+      "Empty supertype :EmptyInner must nest cleanly inside :EmptyOuter"
+    );
+
+    // JSON round-trip preserves both populated and empty nested supertypes
+    const nestedJson = generateOntologyGraphSpecFromSchema(s, { title: "Animals" });
+    const reparsedJson = parseOntologyInput(nestedJson);
+    assert(
+      reparsedJson.ok &&
+        canonicalSchemaSignature(reparsedJson.schema, true) === canonicalSchemaSignature(s, true),
+      "Nested supertypes (populated + empty) must round-trip losslessly through Ontology JSON"
+    );
+    if (reparsedJson.ok) {
+      const hJson = computeSupertypeHierarchy(reparsedJson.schema);
+      assert(
+        hJson.directParents.get("Pet")?.join(",") === "Mammal" &&
+          hJson.directParents.get("Mammal")?.join(",") === "Animal" &&
+          hJson.directParents.get("EmptyInner")?.join(",") === "EmptyOuter",
+        "Hierarchy must be preserved after Ontology JSON round-trip"
+      );
+    }
+
+    // Cypher 25 DDL round-trip preserves both populated and empty nested supertypes + idempotency
+    const nestedDdl1 = generateCypherGraphTypeFromSchema(s, { title: "Animals" });
+    const reparsedDdl1 = parseOntologyInput(nestedDdl1);
+    assert(
+      reparsedDdl1.ok && reparsedDdl1.format === "cypher",
+      `Nested supertypes Cypher DDL round-trip parse failed: ${reparsedDdl1.ok ? "" : reparsedDdl1.error}`
+    );
+    if (reparsedDdl1.ok) {
+      const hDdl = computeSupertypeHierarchy(reparsedDdl1.schema);
+      assert(
+        hDdl.directParents.get("Pet")?.join(",") === "Mammal" &&
+          hDdl.directParents.get("Mammal")?.join(",") === "Animal" &&
+          hDdl.directParents.get("EmptyInner")?.join(",") === "EmptyOuter",
+        "Hierarchy must be preserved after Cypher 25 DDL round-trip"
+      );
+      const nestedDdl2 = generateCypherGraphTypeFromSchema(reparsedDdl1.schema, { title: "Animals" });
+      assert(
+        nestedDdl1 === nestedDdl2,
+        "Nested supertypes Cypher 25 DDL generation must be idempotent"
+      );
+    }
+
+    // Rename nested supertype updates parent's childLabels and concrete parentLabels
+    const renamedInner = renameSupertype(s, "EmptyInner", "EmptyLeaf", "Animals");
+    assert(renamedInner.ok, "renameSupertype on nested supertype must succeed");
+    if (renamedInner.ok) {
+      s = renamedInner.schema;
+      const hRenamed = computeSupertypeHierarchy(s);
+      assert(
+        hRenamed.directParents.get("EmptyLeaf")?.join(",") === "EmptyOuter",
+        "Renaming nested supertype must preserve parent-child nesting"
+      );
+    }
+
+    // Unnesting: unnest :Mammal from :Animal (and empty :EmptyLeaf from :EmptyOuter)
+    s = unnestSupertype(s, "Mammal", "Animal", "Animals");
+    s = toggleSupertypeParent(s, "EmptyLeaf", "EmptyOuter", false, "Animals");
+    const hUnnested = computeSupertypeHierarchy(s);
+    assert(
+      (hUnnested.directParents.get("Mammal")?.length ?? -1) === 0 &&
+        hUnnested.directParents.get("Pet")?.join(",") === "Mammal" &&
+        !s.nodeTypes.find((n) => n.label === "Cat")!.parentLabels.includes("Animal") &&
+        !s.nodeTypes.find((n) => n.label === "Dog")!.parentLabels.includes("Animal") &&
+        (hUnnested.directParents.get("EmptyLeaf")?.length ?? -1) === 0,
+      "unnestSupertype must detach :Animal from :Mammal and its transitive concrete members, and unnest empty supertypes"
+    );
+  }
+
+  // OGS 2.0.0 pure multi-label set inclusion via labels.implied (without explicit labelHierarchy)
+  const ogs2NestedRes = parseOntologyInput(
+    JSON.stringify({
+      schema: "https://neo4j.com/docs/ontology-graph-spec/2.0.0/schema.json",
+      name: "OGS2 Nested Set Inclusion",
+      nodes: {
+        dog: { labels: { identifier: "Dog", implied: ["Mammal", "Animal"] } },
+        cat: { labels: { identifier: "Cat", implied: ["Mammal", "Animal"] } },
+        bird: { labels: { identifier: "Bird", implied: ["Animal"] } },
+      },
+      relationships: {},
+    })
+  );
+  assert(ogs2NestedRes.ok, "OGS 2.0.0 nested labels.implied sample must parse");
+  if (ogs2NestedRes.ok) {
+    const hOgs = computeSupertypeHierarchy(ogs2NestedRes.schema);
+    assert(
+      hOgs.directParents.get("Mammal")?.join(",") === "Animal" &&
+        (hOgs.directParents.get("Animal")?.length ?? -1) === 0,
+      "OGS 2.0.0 pure set inclusion (members(Mammal) ⊂ members(Animal)) must detect Mammal inside Animal"
+    );
+  }
+}
+
 console.log(
-  `ontologyParser CI check: ${ONTOLOGY_EXAMPLES.length} examples + OGS 2.0.0 fixture + round-trip (JSON & DDL) + visual editor ops + syntax/error/hash-route cases`
+  `ontologyParser CI check: ${ONTOLOGY_EXAMPLES.length} examples + OGS 2.0.0 fixture + supertype nesting + round-trip (JSON & DDL) + visual editor ops + syntax/error/hash-route cases`
 );
 if (errors.length > 0) {
   for (const e of errors) console.error(`  ✗ ${e}`);

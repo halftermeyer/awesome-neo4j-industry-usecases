@@ -92,6 +92,204 @@ function buildEditorSummary(
   return `${prefix}${nodeTypes.length} node types (${lblPreview}${extraLbl})${hierarchyNote} and ${relTypes.length} relationships (${relPreview || "none"}).`;
 }
 
+export interface SupertypeHierarchy {
+  /** All ancestor supertypes (direct + transitive) for each supertype label. */
+  ancestors: Map<string, Set<string>>;
+  /** All descendant supertypes (direct + transitive) for each supertype label. */
+  descendants: Map<string, Set<string>>;
+  /** Direct (Hasse-reduced) parent supertype labels for each supertype label. */
+  directParents: Map<string, string[]>;
+  /** Direct (Hasse-reduced) child supertype labels for each supertype label. */
+  directChildren: Map<string, string[]>;
+  /** Primary parent supertype for single-parent Venn tree rendering, or null for roots. */
+  primaryParent: Map<string, string | null>;
+  /** Direct child supertypes grouped by primaryParent (forms a forest rooted at `roots`). */
+  treeChildren: Map<string, string[]>;
+  /** Top-level supertypes (no parent supertype). */
+  roots: string[];
+  /** Nesting depth (0 for roots, 1 for direct child of root, etc.). */
+  depth: Map<string, number>;
+}
+
+function isSubsetOf(sub: ReadonlySet<string>, sup: ReadonlySet<string>): boolean {
+  for (const item of sub) {
+    if (!sup.has(item)) return false;
+  }
+  return true;
+}
+
+/**
+ * Compute the supertype containment hierarchy from pure multi-label set inclusion
+ * (`members(B) ⊂ members(A)`) plus explicit supertype-in-supertype references in
+ * `supertypes[].childLabels` (used for empty or co-extensive nested supertypes).
+ */
+export function computeSupertypeHierarchy(
+  schema: Pick<ExtractedGraphSchema, "nodeTypes" | "supertypes">
+): SupertypeHierarchy {
+  const superLabels = schema.supertypes.map((s) => s.label);
+  const superSet = new Set(superLabels);
+
+  const concreteMembers = new Map<string, Set<string>>();
+  for (const lbl of superLabels) concreteMembers.set(lbl, new Set());
+  for (const nt of schema.nodeTypes) {
+    if (superSet.has(nt.label)) continue;
+    for (const p of nt.parentLabels) {
+      concreteMembers.get(p)?.add(nt.label);
+    }
+  }
+
+  const explicitParents = new Map<string, Set<string>>();
+  for (const lbl of superLabels) explicitParents.set(lbl, new Set());
+  for (const st of schema.supertypes) {
+    for (const child of st.childLabels) {
+      if (child !== st.label && superSet.has(child)) {
+        explicitParents.get(child)?.add(st.label);
+      }
+    }
+  }
+  // Concrete supertypes (present in both nodeTypes and supertypes) may also carry parentLabels
+  for (const nt of schema.nodeTypes) {
+    if (!superSet.has(nt.label)) continue;
+    for (const p of nt.parentLabels) {
+      if (p !== nt.label && superSet.has(p)) {
+        explicitParents.get(nt.label)?.add(p);
+      }
+    }
+  }
+
+  // Raw containment edges: child -> parent
+  const rawParents = new Map<string, Set<string>>();
+  for (const child of superLabels) {
+    const parents = new Set<string>();
+    const childMembers = concreteMembers.get(child)!;
+    const explicitForChild = explicitParents.get(child)!;
+
+    for (const parent of superLabels) {
+      if (parent === child) continue;
+      const parentMembers = concreteMembers.get(parent)!;
+
+      // 1. Strict non-empty subset inclusion: members(child) ⊂ members(parent)
+      if (
+        childMembers.size > 0 &&
+        parentMembers.size > childMembers.size &&
+        isSubsetOf(childMembers, parentMembers)
+      ) {
+        parents.add(parent);
+        continue;
+      }
+
+      // 2. Explicit nesting in parent.childLabels (supports empty & co-extensive supertypes)
+      if (
+        explicitForChild.has(parent) &&
+        !explicitParents.get(parent)?.has(child) &&
+        (childMembers.size === 0 || isSubsetOf(childMembers, parentMembers))
+      ) {
+        parents.add(parent);
+      }
+    }
+    rawParents.set(child, parents);
+  }
+
+  // Cycle-safe transitive closure -> ancestors
+  const ancestors = new Map<string, Set<string>>();
+  for (const child of superLabels) {
+    const visited = new Set<string>();
+    const stack = Array.from(rawParents.get(child) || []);
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (cur === child || visited.has(cur)) continue;
+      visited.add(cur);
+      for (const next of rawParents.get(cur) || []) {
+        if (next !== child && !visited.has(next)) stack.push(next);
+      }
+    }
+    ancestors.set(child, visited);
+  }
+
+  // Break any mutual-reachability cycles deterministically
+  for (const a of superLabels) {
+    for (const b of Array.from(ancestors.get(a) || [])) {
+      if (ancestors.get(b)?.has(a)) {
+        ancestors.get(a)!.delete(b);
+        ancestors.get(b)!.delete(a);
+      }
+    }
+  }
+
+  const descendants = new Map<string, Set<string>>();
+  for (const lbl of superLabels) descendants.set(lbl, new Set());
+  for (const [child, ancSet] of ancestors.entries()) {
+    for (const anc of ancSet) {
+      descendants.get(anc)?.add(child);
+    }
+  }
+
+  // Transitive reduction (Hasse diagram) -> directParents & directChildren
+  const directParents = new Map<string, string[]>();
+  const directChildren = new Map<string, string[]>();
+  for (const lbl of superLabels) {
+    directParents.set(lbl, []);
+    directChildren.set(lbl, []);
+  }
+
+  for (const child of superLabels) {
+    const ancSet = ancestors.get(child)!;
+    const direct = superLabels.filter((cand) => {
+      if (!ancSet.has(cand)) return false;
+      for (const mid of ancSet) {
+        if (mid !== cand && ancestors.get(mid)?.has(cand)) return false;
+      }
+      return true;
+    });
+    directParents.set(child, direct);
+    for (const p of direct) {
+      directChildren.get(p)!.push(child);
+    }
+  }
+
+  // Build single-parent Venn tree (pick first direct parent deterministically)
+  const primaryParent = new Map<string, string | null>();
+  const treeChildren = new Map<string, string[]>();
+  const roots: string[] = [];
+  for (const lbl of superLabels) treeChildren.set(lbl, []);
+
+  for (const lbl of superLabels) {
+    const dp = directParents.get(lbl)!;
+    if (dp.length === 0) {
+      primaryParent.set(lbl, null);
+      roots.push(lbl);
+    } else {
+      primaryParent.set(lbl, dp[0]);
+      treeChildren.get(dp[0])!.push(lbl);
+    }
+  }
+
+  const depth = new Map<string, number>();
+  const computeDepth = (lbl: string, trail: Set<string>): number => {
+    const cached = depth.get(lbl);
+    if (cached !== undefined) return cached;
+    if (trail.has(lbl)) return 0;
+    trail.add(lbl);
+    const dp = directParents.get(lbl) || [];
+    const d = dp.length === 0 ? 0 : 1 + Math.max(...dp.map((p) => computeDepth(p, trail)));
+    trail.delete(lbl);
+    depth.set(lbl, d);
+    return d;
+  };
+  for (const lbl of superLabels) computeDepth(lbl, new Set());
+
+  return {
+    ancestors,
+    descendants,
+    directParents,
+    directChildren,
+    primaryParent,
+    treeChildren,
+    roots,
+    depth,
+  };
+}
+
 /**
  * Normalize an `ExtractedGraphSchema` so nodeTypes.parentLabels, supertypes.childLabels,
  * inheritedProperties, and supertype-declared relationships stay 100% consistent.
@@ -114,6 +312,9 @@ export function normalizeEditorSchema(
   }));
 
   const nodeLabelSet = new Set(nodeTypes.map((n) => n.label));
+  const rawSuperChildLabels = new Map<string, string[]>(
+    schema.supertypes.map((st) => [st.label, [...st.childLabels]])
+  );
 
   const supertypes: LabelSupertype[] = schema.supertypes.map((st) => ({
     ...st,
@@ -142,6 +343,29 @@ export function normalizeEditorSchema(
       }
       if (!st.childLabels.includes(nt.label)) {
         st.childLabels.push(nt.label);
+      }
+    }
+  }
+
+  // Preserve valid explicit supertype-in-supertype childLabels (cycle-free and consistent with concrete set inclusion)
+  const concreteMembersBySuper = new Map<string, Set<string>>();
+  for (const st of supertypes) concreteMembersBySuper.set(st.label, new Set());
+  for (const nt of nodeTypes) {
+    if (superMap.has(nt.label)) continue;
+    for (const p of nt.parentLabels) {
+      concreteMembersBySuper.get(p)?.add(nt.label);
+    }
+  }
+  for (const st of supertypes) {
+    const rawChildren = rawSuperChildLabels.get(st.label) || [];
+    const parentMembers = concreteMembersBySuper.get(st.label)!;
+    for (const child of rawChildren) {
+      if (child === st.label || !superMap.has(child)) continue;
+      const childMembers = concreteMembersBySuper.get(child)!;
+      if (childMembers.size === 0 || isSubsetOf(childMembers, parentMembers)) {
+        if (!st.childLabels.includes(child)) {
+          st.childLabels.push(child);
+        }
       }
     }
   }
@@ -213,6 +437,24 @@ export function normalizeEditorSchema(
   };
 }
 
+function expandParentSupertypes(
+  schema: Pick<ExtractedGraphSchema, "nodeTypes" | "supertypes">,
+  parents: string[],
+  selfLabel: string
+): string[] {
+  if (parents.length === 0) return [];
+  const hierarchy = computeSupertypeHierarchy(schema);
+  const out = new Set<string>();
+  for (const p of parents) {
+    if (!p || p === selfLabel) continue;
+    out.add(p);
+    for (const anc of hierarchy.ancestors.get(p) || []) {
+      if (anc !== selfLabel) out.add(anc);
+    }
+  }
+  return Array.from(out);
+}
+
 /** Add a concrete node type. Supports multi-label `&` or `:` syntax (e.g. `Plant&Actor`). */
 export function addNodeType(
   schema: ExtractedGraphSchema,
@@ -228,8 +470,10 @@ export function addNodeType(
   const parsedLabels = rawLabel ? parseLabelExpression(rawLabel) : [];
   const basePrimary = parsedLabels[0] || "Entity";
   const createdLabel = uniqueLabel(basePrimary, existing);
-  const parentLabels = Array.from(
-    new Set([...parsedLabels.slice(1), ...extraParents].filter((p) => p && p !== createdLabel))
+  const parentLabels = expandParentSupertypes(
+    schema,
+    [...parsedLabels.slice(1), ...extraParents],
+    createdLabel
   );
 
   const nextNode: DerivedNodeType = {
@@ -273,7 +517,7 @@ export function renameNodeType(
 
   const hasMultiLabel = labels.length > 1;
   const newParents = hasMultiLabel
-    ? Array.from(new Set(labels.slice(1).filter((p) => p !== newPrimary)))
+    ? expandParentSupertypes(schema, labels.slice(1), newPrimary)
     : target.parentLabels.filter((p) => p !== newPrimary);
 
   if (
@@ -445,9 +689,11 @@ export function renameSupertype(
     return { ok: false, error: `Type :${newLabel} already exists.` };
   }
 
-  const nextSupers = schema.supertypes.map((s) =>
-    s.label === oldLabel ? { ...s, label: newLabel } : s
-  );
+  const nextSupers = schema.supertypes.map((s) => ({
+    ...s,
+    label: s.label === oldLabel ? newLabel : s.label,
+    childLabels: s.childLabels.map((c) => (c === oldLabel ? newLabel : c)),
+  }));
   const nextNodes = schema.nodeTypes.map((nt) => ({
     ...nt,
     parentLabels: nt.parentLabels.map((p) => (p === oldLabel ? newLabel : p)),
@@ -487,7 +733,12 @@ export function deleteSupertype(
   superLabel: string,
   title?: string
 ): ExtractedGraphSchema {
-  const nextSupers = schema.supertypes.filter((s) => s.label !== superLabel);
+  const nextSupers = schema.supertypes
+    .filter((s) => s.label !== superLabel)
+    .map((s) => ({
+      ...s,
+      childLabels: s.childLabels.filter((c) => c !== superLabel),
+    }));
   const nextNodes = schema.nodeTypes.map((nt) => ({
     ...nt,
     parentLabels: nt.parentLabels.filter((p) => p !== superLabel),
@@ -502,8 +753,157 @@ export function deleteSupertype(
 }
 
 /**
+ * Nest supertype `childSuper` inside supertype `parentSuper` (`childSuper IS_A parentSuper`)
+ * using pure multi-label set inclusion:
+ * - Adds `parentSuper` (and all ancestors of `parentSuper`) to `parentLabels` of every concrete
+ *   member of `childSuper` (recursively across nested descendant supertypes).
+ * - Adds `childSuper` to `parentSuper.childLabels` so empty or co-extensive supertypes also nest.
+ * - Creates `parentSuper` as a new abstract supertype if it does not exist yet (and is not a concrete node).
+ * - Prevents cycles (`childSuper === parentSuper`, or nesting into one of its own descendants).
+ */
+export function nestSupertype(
+  schema: ExtractedGraphSchema,
+  childSuper: string,
+  parentSuper: string,
+  title?: string
+): ExtractedGraphSchema {
+  const cleanChild = sanitizeIdentifier(childSuper);
+  const cleanParent = sanitizeIdentifier(parentSuper);
+  if (!cleanChild || !cleanParent || cleanChild === cleanParent) return schema;
+
+  const childExists = schema.supertypes.some((s) => s.label === cleanChild);
+  if (!childExists) return schema;
+
+  const superSet = new Set(schema.supertypes.map((s) => s.label));
+  // Do not silently clobber a non-supertype concrete node when nesting supertypes
+  if (!superSet.has(cleanParent) && schema.nodeTypes.some((n) => n.label === cleanParent)) {
+    return schema;
+  }
+
+  const hierarchy = computeSupertypeHierarchy(schema);
+  // Cycle prevention: cannot nest childSuper inside one of its own descendants
+  if (hierarchy.descendants.get(cleanChild)?.has(cleanParent)) {
+    return schema;
+  }
+
+  const parentAncestors = new Set<string>([
+    cleanParent,
+    ...(hierarchy.ancestors.get(cleanParent) || []),
+  ]);
+  const affectedSupers = new Set<string>([
+    cleanChild,
+    ...(hierarchy.descendants.get(cleanChild) || []),
+  ]);
+
+  const nextNodes = schema.nodeTypes.map((nt) => {
+    const belongsToChild =
+      nt.label === cleanChild ||
+      affectedSupers.has(nt.label) ||
+      nt.parentLabels.some((p) => affectedSupers.has(p));
+    if (!belongsToChild) return nt;
+    const toAdd = Array.from(parentAncestors).filter(
+      (anc) => anc !== nt.label && !nt.parentLabels.includes(anc)
+    );
+    if (toAdd.length === 0) return nt;
+    return { ...nt, parentLabels: [...nt.parentLabels, ...toAdd] };
+  });
+
+  let nextSupers: LabelSupertype[];
+  if (superSet.has(cleanParent)) {
+    nextSupers = schema.supertypes.map((s) =>
+      s.label === cleanParent && !s.childLabels.includes(cleanChild)
+        ? { ...s, childLabels: [...s.childLabels, cleanChild] }
+        : s
+    );
+  } else {
+    const createdParent: LabelSupertype = {
+      label: cleanParent,
+      abstract: true,
+      description: `Abstract supertype :${cleanParent}.`,
+      color: pickNextSuperColor(schema.supertypes),
+      sharedProperties: [],
+      childLabels: [cleanChild],
+      usedInDemo: true,
+    };
+    nextSupers = [...schema.supertypes, createdParent];
+  }
+
+  return normalizeEditorSchema(
+    { ...schema, nodeTypes: nextNodes, supertypes: nextSupers },
+    title
+  );
+}
+
+/**
+ * Unnest supertype `childSuper` from `parentSuper`:
+ * - Removes `childSuper` from `parentSuper.childLabels`.
+ * - Removes `parentSuper` from `parentLabels` of every concrete member of `childSuper`
+ *   (and its nested descendant supertypes) so `members(childSuper) ⊄ members(parentSuper)`.
+ */
+export function unnestSupertype(
+  schema: ExtractedGraphSchema,
+  childSuper: string,
+  parentSuper: string,
+  title?: string
+): ExtractedGraphSchema {
+  const cleanChild = sanitizeIdentifier(childSuper);
+  const cleanParent = sanitizeIdentifier(parentSuper);
+  if (!cleanChild || !cleanParent || cleanChild === cleanParent) return schema;
+  if (
+    !schema.supertypes.some((s) => s.label === cleanChild) ||
+    !schema.supertypes.some((s) => s.label === cleanParent)
+  ) {
+    return schema;
+  }
+
+  const hierarchy = computeSupertypeHierarchy(schema);
+  const affectedSupers = new Set<string>([
+    cleanChild,
+    ...(hierarchy.descendants.get(cleanChild) || []),
+  ]);
+
+  const nextSupers = schema.supertypes.map((s) =>
+    s.label === cleanParent
+      ? { ...s, childLabels: s.childLabels.filter((c) => c !== cleanChild) }
+      : s
+  );
+
+  const nextNodes = schema.nodeTypes.map((nt) => {
+    const belongsToChild =
+      nt.label === cleanChild ||
+      affectedSupers.has(nt.label) ||
+      nt.parentLabels.some((p) => affectedSupers.has(p));
+    if (!belongsToChild || !nt.parentLabels.includes(cleanParent)) return nt;
+    return {
+      ...nt,
+      parentLabels: nt.parentLabels.filter((p) => p !== cleanParent),
+    };
+  });
+
+  return normalizeEditorSchema(
+    { ...schema, nodeTypes: nextNodes, supertypes: nextSupers },
+    title
+  );
+}
+
+/** Toggle nesting of supertype `childSuper` inside `parentSuper`. */
+export function toggleSupertypeParent(
+  schema: ExtractedGraphSchema,
+  childSuper: string,
+  parentSuper: string,
+  enabled: boolean,
+  title?: string
+): ExtractedGraphSchema {
+  return enabled
+    ? nestSupertype(schema, childSuper, parentSuper, title)
+    : unnestSupertype(schema, childSuper, parentSuper, title);
+}
+
+/**
  * Set `childLabel IS_A targetLabel`.
- * - If `targetLabel` is already a supertype: adds `targetLabel` to `childLabel.parentLabels`.
+ * - If `childLabel` is a supertype: delegates to `nestSupertype(schema, childLabel, targetLabel)`.
+ * - If `targetLabel` is already a supertype: adds `targetLabel` (and its ancestor supertypes)
+ *   to `childLabel.parentLabels`.
  * - If `targetLabel` is another concrete node type: promotes `targetLabel` to an abstract supertype
  *   (preserving its properties as sharedProperties and its relationships as supertype-declared rules)
  *   and sets `childLabel` as its subtype.
@@ -516,15 +916,22 @@ export function setNodeSupertype(
 ): ExtractedGraphSchema {
   const cleanTarget = sanitizeIdentifier(targetLabel);
   if (!cleanTarget || childLabel === cleanTarget) return schema;
+  if (schema.supertypes.some((s) => s.label === childLabel)) {
+    return nestSupertype(schema, childLabel, cleanTarget, title);
+  }
   const childNode = schema.nodeTypes.find((n) => n.label === childLabel);
   if (!childNode) return schema;
 
   const existingSuper = schema.supertypes.find((s) => s.label === cleanTarget);
   if (existingSuper) {
-    if (childNode.parentLabels.includes(cleanTarget)) return schema;
+    const hierarchy = computeSupertypeHierarchy(schema);
+    const toAdd = [cleanTarget, ...(hierarchy.ancestors.get(cleanTarget) || [])].filter(
+      (anc) => anc !== childLabel && !childNode.parentLabels.includes(anc)
+    );
+    if (toAdd.length === 0) return schema;
     const nextNodes = schema.nodeTypes.map((nt) =>
       nt.label === childLabel
-        ? { ...nt, parentLabels: [...nt.parentLabels, cleanTarget] }
+        ? { ...nt, parentLabels: [...nt.parentLabels, ...toAdd] }
         : nt
     );
     return normalizeEditorSchema({ ...schema, nodeTypes: nextNodes }, title);
