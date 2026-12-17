@@ -112,7 +112,7 @@ const FLAGSHIP_HIERARCHIES: Record<string, SupertypeTemplate[]> = {
         { name: "durationHrs", cypherType: "FLOAT", required: false },
         { name: "slackHrs", cypherType: "FLOAT", required: false },
       ],
-      match: (l) => ["Operation", "Process", "Job", "KickOff", "Start", "End"].includes(l),
+      match: (l) => ["Operation", "Process", "KickOff", "Start", "End"].includes(l),
     },
     {
       label: "Resource",
@@ -375,7 +375,7 @@ const DATABASE_ONTOLOGIES: Record<string, SupertypeTemplate[]> = {
       color: "#ffd36b",
       description: "Scheduled manufacturing operations and EV routing waypoints.",
       sharedProperties: [{ name: "id", cypherType: "STRING", required: true }],
-      match: (l) => ["Operation", "Process", "Job", "KickOff", "Start", "End", "City", "Geo"].includes(l),
+      match: (l) => ["Operation", "Process", "KickOff", "Start", "End", "City", "Geo"].includes(l),
     },
     {
       label: "Resource",

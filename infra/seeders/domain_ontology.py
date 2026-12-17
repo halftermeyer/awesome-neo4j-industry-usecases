@@ -207,7 +207,6 @@ DATABASE_SUPERTYPES: dict[str, list[tuple[str, set[str]]]] = {
             {
                 "Operation",
                 "Process",
-                "Job",
                 "KickOff",
                 "Start",
                 "End",
@@ -336,7 +335,6 @@ USE_CASE_EXTRA_OVERRIDES: dict[str, dict[str, list[str]]] = {
         "IoTSensor": ["Resource"],
         "Machine": ["Resource"],
         "Process": ["WorkflowStep"],
-        "Job": ["WorkflowStep"],
         "KickOff": ["WorkflowStep"],
         "Start": ["WorkflowStep"],
         "End": ["WorkflowStep"],

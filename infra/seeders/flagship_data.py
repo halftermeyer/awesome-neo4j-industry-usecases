@@ -423,8 +423,8 @@ def build_process_monitoring_cpa() -> dict[str, Any]:
         _node("ord_oem", "Order", "OEM Delivery #ORD-8820 (240 Packs)", {"slaDeadline": "2026-12-20", "penaltyPerDay": "$85,000"}, role="alert", risk=0.82, community=1, centrality=0.79, on_critical_path=True),
         _node("sensor_w4", "IoTSensor", "Thermal Cam W4-IR02", {"tempC": 81.4, "thresholdC": 75.0, "status": "Warning"}, role="alert", risk=0.91, community=1, centrality=0.63),
         _node("proc_prod3", "Process", "Process Prod3 (EV Pack Line)", {"process_id": "Prod3", "status": "Active"}, role="entity", risk=0.58, community=0, centrality=0.76, extra_labels=["WorkflowStep"]),
-        _node("job_weld", "Job", "Job #J-301 Laser Weld Queue", {"status": "InProgress", "duration": 9.0, "completion_progress": 0.25}, role="alert", risk=0.90, community=1, centrality=0.82, extra_labels=["WorkflowStep"]),
-        _node("job_pack", "Job", "Job #J-302 Pack Seal Queue", {"status": "Queued", "duration": 7.0, "completion_progress": 0.0}, role="entity", risk=0.72, community=1, centrality=0.75, extra_labels=["WorkflowStep"]),
+        _node("job_weld", "Job", "Job #J-301 Laser Weld Queue", {"status": "InProgress", "duration": 9.0, "completion_progress": 0.25}, role="alert", risk=0.90, community=1, centrality=0.82),
+        _node("job_pack", "Job", "Job #J-302 Pack Seal Queue", {"status": "Queued", "duration": 7.0, "completion_progress": 0.0}, role="entity", risk=0.72, community=1, centrality=0.75),
     ]
     edges = [
         _edge("e1", "st_start", "st_celltest", "PRECEDES", {"hours": 4.0}, on_critical_path=True, weight=4.0),
