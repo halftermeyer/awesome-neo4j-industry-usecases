@@ -4,6 +4,7 @@ import type {
   DerivedRelType,
   ExtractedGraphSchema,
   LabelSupertype,
+  RelCardinality,
 } from "./schemaArtifacts";
 
 export type OntologyInputFormat = "json" | "cypher";
@@ -112,9 +113,19 @@ function asStringArray(value: unknown): string[] {
   return [];
 }
 
+const VALID_CARDINALITIES = new Set<RelCardinality>(["1:1", "1:N", "N:1", "N:M"]);
+
+function parseCardinality(value: unknown): RelCardinality | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim().toUpperCase();
+  return VALID_CARDINALITIES.has(trimmed as RelCardinality)
+    ? (trimmed as RelCardinality)
+    : undefined;
+}
+
 function normalizeProperty(
   raw: unknown
-): { name: string; cypherType: string; required: boolean } | null {
+): { name: string; cypherType: string; required: boolean; isKey?: boolean } | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
   const name = typeof obj.name === "string" ? obj.name.trim() : "";
@@ -125,10 +136,12 @@ function normalizeProperty(
       : typeof obj.type === "string"
         ? obj.type.trim()
         : "STRING";
+  const isKey = typeof obj.isKey === "boolean" ? obj.isKey : undefined;
   return {
     name,
     cypherType: typeVal || "STRING",
-    required: Boolean(obj.required),
+    required: Boolean(obj.required) || Boolean(isKey),
+    ...(isKey !== undefined ? { isKey } : {}),
   };
 }
 
@@ -379,7 +392,19 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
     const propsRaw = Array.isArray(obj.properties) ? obj.properties : [];
     const properties = propsRaw
       .map(normalizeProperty)
-      .filter((p): p is { name: string; cypherType: string; required: boolean } => Boolean(p));
+      .filter(
+        (p): p is { name: string; cypherType: string; required: boolean; isKey?: boolean } =>
+          Boolean(p)
+      );
+
+    const identifyingProp =
+      typeof obj.identifyingProperty === "string" ? obj.identifyingProperty.trim() : "";
+    if (identifyingProp) {
+      const targetProp = properties.find((p) => p.name === identifyingProp);
+      if (targetProp && targetProp.isKey === undefined) {
+        targetProp.isKey = true;
+      }
+    }
 
     const inheritedRaw = Array.isArray(obj.inheritedProperties) ? obj.inheritedProperties : [];
     const inheritedProperties: DerivedNodeType["inheritedProperties"] = [];
@@ -470,6 +495,7 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
 
     const declaredOnSupertype = Boolean(obj.declaredOnSupertype);
     const appliesToSubtypes = asStringArray(obj.appliesToSubtypes);
+    const cardinality = parseCardinality(obj.cardinality);
 
     relTypes.push({
       type,
@@ -480,6 +506,7 @@ function parseOntologyJson(raw: string): ParsedOntologyResult {
       properties,
       ...(declaredOnSupertype ? { declaredOnSupertype: true } : {}),
       ...(appliesToSubtypes.length > 0 ? { appliesToSubtypes } : {}),
+      ...(cardinality ? { cardinality } : {}),
     });
   }
 
@@ -510,11 +537,15 @@ function stripCypherComments(raw: string): {
   cleaned: string;
   titleHint: string | null;
   superHints: Map<string, string[]>;
+  cardinalityHints: Map<string, RelCardinality>;
 } {
   let titleHint: string | null = null;
   const superHints = new Map<string, string[]>();
+  const cardinalityHints = new Map<string, RelCardinality>();
 
-  for (const line of raw.split(/\r?\n/)) {
+  const lines = raw.split(/\r?\n/);
+  let pendingCardinality: RelCardinality | undefined;
+  for (const line of lines) {
     const titleMatch = line.match(/^\s*\/\/\s*Neo4j Cypher Graph Type\s*[—–-]\s*(.+)$/i);
     if (titleMatch && !titleHint) {
       titleHint = titleMatch[1].trim();
@@ -524,11 +555,38 @@ function stripCypherComments(raw: string): {
     );
     if (superMatch) {
       const stLabel = superMatch[1].trim();
-      const children = superMatch[2]
-        .split(",")
-        .map((c) => c.trim().replace(/^:/, "").replace(/`/g, ""))
-        .filter(Boolean);
-      if (children.length > 0) superHints.set(stLabel, children);
+      const rawChildren = superMatch[2].trim();
+      if (/^\(none\)$/i.test(rawChildren)) {
+        superHints.set(stLabel, []);
+      } else {
+        const children = rawChildren
+          .split(",")
+          .map((c) => c.trim().replace(/^:/, "").replace(/`/g, ""))
+          .filter(Boolean);
+        superHints.set(stLabel, children);
+      }
+    }
+    const cardMatch = line.match(/^\s*\/\/\s*Cardinality:\s*([0-9NM]+:[0-9NM]+)\s*$/i);
+    if (cardMatch) {
+      pendingCardinality = parseCardinality(cardMatch[1]);
+      continue;
+    }
+    if (pendingCardinality && !/^\s*\/\//.test(line) && line.trim()) {
+      const relLineMatch = line.match(
+        /\(\s*(?:[^:)]*)?:\s*([^)=>{}]+?)\s*\)\s*(<-|-)\[\s*(?:[^:\]]*)?:\s*(`[^`]+`|[A-Za-z_][A-Za-z0-9_]*)[\s\S]*?\](->|-)\s*\(\s*(?:[^:)]*)?:\s*([^)=>{}]+?)\s*\)/
+      );
+      if (relLineMatch) {
+        const leftLabels = parseLabelExpression(relLineMatch[1]);
+        const rightLabels = parseLabelExpression(relLineMatch[5]);
+        const relType = cleanIdentifier(relLineMatch[3]);
+        const isReversed = relLineMatch[2] === "<-" && relLineMatch[4] === "-";
+        const src = isReversed ? rightLabels[0] : leftLabels[0];
+        const tgt = isReversed ? leftLabels[0] : rightLabels[0];
+        if (src && tgt && relType) {
+          cardinalityHints.set(`${src}::${relType}::${tgt}`, pendingCardinality);
+        }
+      }
+      pendingCardinality = undefined;
     }
   }
 
@@ -573,7 +631,7 @@ function stripCypherComments(raw: string): {
     i += 1;
   }
 
-  return { cleaned: out, titleHint, superHints };
+  return { cleaned: out, titleHint, superHints, cardinalityHints };
 }
 
 /**
@@ -628,7 +686,7 @@ function cleanIdentifier(token: string): string {
   return token.trim().replace(/^`/, "").replace(/`$/, "").trim();
 }
 
-function parseLabelExpression(expr: string): string[] {
+export function parseLabelExpression(expr: string): string[] {
   const trimmed = expr.trim().replace(/^:/, "").trim();
   if (!trimmed) return [];
   return trimmed
@@ -679,7 +737,7 @@ function parseCypherPropsBlock(
 }
 
 function parseCypherGraphType(raw: string): ParsedOntologyResult {
-  const { cleaned, titleHint, superHints } = stripCypherComments(raw);
+  const { cleaned, titleHint, superHints, cardinalityHints } = stripCypherComments(raw);
   const trimmed = cleaned.trim();
   if (!trimmed) {
     return {
@@ -776,6 +834,7 @@ function parseCypherGraphType(raw: string): ParsedOntologyResult {
           name,
           cypherType,
         }));
+        const cardinality = cardinalityHints.get(key);
         relTypes.push({
           type: relType,
           sourceLabel,
@@ -783,6 +842,7 @@ function parseCypherGraphType(raw: string): ParsedOntologyResult {
           count: 0,
           usedInDemo: true,
           properties: props,
+          ...(cardinality ? { cardinality } : {}),
         });
       }
       continue;
@@ -823,13 +883,22 @@ function parseCypherGraphType(raw: string): ParsedOntologyResult {
         }
       }
 
-      // Mark key / unique properties from REQUIRE (v.prop) IS KEY / IS UNIQUE as required
-      for (const keyMatch of constraintTail.matchAll(
-        /REQUIRE\s*\(\s*[A-Za-z_][A-Za-z0-9_]*\.([A-Za-z_][A-Za-z0-9_]*)\s*\)\s+IS\s+(?:KEY|UNIQUE|NOT\s+NULL)/gi
+      // Mark key / unique properties from REQUIRE (v.prop[, v.prop2]) IS KEY / IS UNIQUE / IS NOT NULL
+      for (const reqMatch of constraintTail.matchAll(
+        /REQUIRE\s*\(([^)]+)\)\s+IS\s+(KEY|UNIQUE|NOT\s+NULL)/gi
       )) {
-        const keyProp = keyMatch[1];
-        const found = nt.properties.find((p) => p.name === keyProp);
-        if (found) found.required = true;
+        const inner = reqMatch[1];
+        const kind = reqMatch[2].toUpperCase();
+        for (const propRef of inner.split(",")) {
+          const pm = propRef.trim().match(/^[A-Za-z_][A-Za-z0-9_]*\.(`[^`]+`|[A-Za-z_][A-Za-z0-9_]*)$/);
+          if (!pm) continue;
+          const keyProp = cleanIdentifier(pm[1]);
+          const found = nt.properties.find((p) => p.name === keyProp);
+          if (found) {
+            found.required = true;
+            if (kind === "KEY") found.isKey = true;
+          }
+        }
       }
       continue;
     }
@@ -842,8 +911,7 @@ function parseCypherGraphType(raw: string): ParsedOntologyResult {
   const superNames = new Set<string>();
   let colorIdx = 0;
   for (const [stLabel, childSet] of inferredSupers.entries()) {
-    // Only materialize as supertype if it has at least 1 child concrete label
-    if (childSet.size === 0) continue;
+    if (childSet.size === 0 && !superHints.has(stLabel)) continue;
     superNames.add(stLabel);
     supertypes.push({
       label: stLabel,

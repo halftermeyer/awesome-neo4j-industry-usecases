@@ -6,12 +6,43 @@
  * Exits 0 on success, 1 on failure.
  */
 
+import {
+  addNodeProperty,
+  addNodeType,
+  addRelProperty,
+  addRelationship,
+  addSupertype,
+  addSupertypeProperty,
+  createEditorHistory,
+  deleteNodeProperty,
+  deleteNodeType,
+  deleteRelProperty,
+  deleteRelationship,
+  deleteSupertype,
+  makeEditorRelKey,
+  pushEditorHistory,
+  redoEditorHistory,
+  renameNodeType,
+  renameRelationship,
+  renameSupertype,
+  setNodeSupertype,
+  toggleNodeSupertype,
+  undoEditorHistory,
+  updateNodeProperty,
+  updateRelProperty,
+  updateRelationship,
+} from "../lib/ontologyEditorModel";
 import { ONTOLOGY_EXAMPLES } from "../lib/ontologyExamples";
 import {
   formatOntologyJson,
   parseHashRoute,
   parseOntologyInput,
 } from "../lib/ontologyParser";
+import {
+  generateCypherGraphTypeFromSchema,
+  generateOntologyGraphSpecFromSchema,
+  type ExtractedGraphSchema,
+} from "../lib/schemaArtifacts";
 
 const errors: string[] = [];
 
@@ -130,7 +161,262 @@ assert(parseHashRoute("#demo/configurable-bom", validIds).view === "stage", "#de
 assert(parseHashRoute("#graph", validIds).view === "atlas", "#graph must route to atlas");
 assert(parseHashRoute("", validIds).view === "atlas", "empty hash must route to atlas");
 
-console.log(`ontologyParser CI check: ${ONTOLOGY_EXAMPLES.length} examples + syntax/error/hash-route cases`);
+// 7. Round-trip every preloaded example:
+//    (a) canvas model -> JSON -> model
+//    (b) DDL -> model -> DDL (and re-parse equivalence + idempotency)
+function canonicalSchemaSignature(schema: ExtractedGraphSchema, includeSharedProps: boolean): string {
+  const nodes = [...schema.nodeTypes]
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .map((n) => ({
+      label: n.label,
+      parents: [...n.parentLabels].sort(),
+      props: [...n.properties]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((p) => `${p.name}:${p.cypherType}:${p.required ? "R" : "O"}:${p.isKey ? "K" : ""}`),
+    }));
+  const supers = [...schema.supertypes]
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .map((s) => ({
+      label: s.label,
+      children: [...s.childLabels].sort(),
+      ...(includeSharedProps
+        ? {
+            shared: [...s.sharedProperties]
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((p) => `${p.name}:${p.cypherType}:${p.required ? "R" : "O"}`),
+          }
+        : {}),
+    }));
+  const rels = [...schema.relTypes]
+    .sort((a, b) => makeEditorRelKey(a).localeCompare(makeEditorRelKey(b)))
+    .map((r) => ({
+      key: makeEditorRelKey(r),
+      super: Boolean(r.declaredOnSupertype),
+      card: r.cardinality || "",
+      props: [...r.properties]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((p) => `${p.name}:${p.cypherType}`),
+    }));
+  return JSON.stringify({ nodes, supers, rels });
+}
+
+for (const ex of ONTOLOGY_EXAMPLES) {
+  const initial = parseOntologyInput(ex.content);
+  if (!initial.ok) continue;
+
+  // (a) canvas model -> JSON -> model
+  const emittedJson = generateOntologyGraphSpecFromSchema(initial.schema, {
+    title: initial.title,
+    description: initial.description,
+  });
+  const reparsedFromJson = parseOntologyInput(emittedJson);
+  assert(
+    reparsedFromJson.ok && reparsedFromJson.format === "json",
+    `Round-trip model->JSON->model failed for "${ex.id}": ${reparsedFromJson.ok ? "" : reparsedFromJson.error}`
+  );
+  if (reparsedFromJson.ok) {
+    const sig1 = canonicalSchemaSignature(initial.schema, true);
+    const sig2 = canonicalSchemaSignature(reparsedFromJson.schema, true);
+    assert(
+      sig1 === sig2,
+      `Round-trip model->JSON->model drifted for "${ex.id}":\n  before: ${sig1}\n  after:  ${sig2}`
+    );
+  }
+
+  // (b) DDL -> model -> DDL -> model
+  const ddlStart =
+    ex.format === "cypher"
+      ? ex.content
+      : generateCypherGraphTypeFromSchema(initial.schema, { title: initial.title });
+  const ddlParsed1 = parseOntologyInput(ddlStart);
+  assert(
+    ddlParsed1.ok && ddlParsed1.format === "cypher",
+    `DDL parse failed for "${ex.id}": ${ddlParsed1.ok ? "" : ddlParsed1.error}`
+  );
+  if (ddlParsed1.ok) {
+    const ddlRegen1 = generateCypherGraphTypeFromSchema(ddlParsed1.schema, {
+      title: ddlParsed1.title,
+    });
+    const ddlParsed2 = parseOntologyInput(ddlRegen1);
+    assert(
+      ddlParsed2.ok && ddlParsed2.format === "cypher",
+      `Round-trip DDL->model->DDL re-parse failed for "${ex.id}": ${ddlParsed2.ok ? "" : ddlParsed2.error}`
+    );
+    if (ddlParsed2.ok) {
+      const ddlSig1 = canonicalSchemaSignature(ddlParsed1.schema, false);
+      const ddlSig2 = canonicalSchemaSignature(ddlParsed2.schema, false);
+      assert(
+        ddlSig1 === ddlSig2,
+        `Round-trip DDL->model->DDL drifted for "${ex.id}":\n  before: ${ddlSig1}\n  after:  ${ddlSig2}`
+      );
+      const ddlRegen2 = generateCypherGraphTypeFromSchema(ddlParsed2.schema, {
+        title: ddlParsed2.title,
+      });
+      assert(
+        ddlRegen1 === ddlRegen2,
+        `Canonical DDL generation is not idempotent for "${ex.id}"`
+      );
+    }
+  }
+}
+
+// 8. Visual editor operations + two-way sync + undo/redo
+const baseMinimal = parseOntologyInput(
+  ONTOLOGY_EXAMPLES.find((e) => e.id === "minimal-json")!.content
+);
+assert(baseMinimal.ok, "minimal-json must parse for editor tests");
+if (baseMinimal.ok) {
+  let s = baseMinimal.schema;
+  let hist = createEditorHistory(s);
+
+  // Add node type
+  const addedNode = addNodeType(s, "Warehouse", [], "Test");
+  s = addedNode.schema;
+  hist = pushEditorHistory(hist, s);
+  assert(addedNode.createdLabel === "Warehouse", "addNodeType should create :Warehouse");
+  assert(
+    s.nodeTypes.some((n) => n.label === "Warehouse" && n.properties.some((p) => p.name === "id" && p.isKey)),
+    "New node type should include default id IS KEY property"
+  );
+
+  // Add property & mark IS KEY (forces required=true)
+  s = addNodeProperty(s, "Warehouse", { name: "code", cypherType: "STRING", required: false });
+  const whBefore = s.nodeTypes.find((n) => n.label === "Warehouse")!;
+  const codeIdx = whBefore.properties.findIndex((p) => p.name === "code");
+  s = updateNodeProperty(s, "Warehouse", codeIdx, { isKey: true });
+  const whAfter = s.nodeTypes.find((n) => n.label === "Warehouse")!;
+  assert(
+    whAfter.properties[codeIdx].isKey === true && whAfter.properties[codeIdx].required === true,
+    "Setting IS KEY on a property must also mark it required (NOT NULL)"
+  );
+
+  // Verify composite REQUIRE (warehouse.id, warehouse.code) IS KEY round-trips through Cypher DDL
+  const ddlWithKey = generateCypherGraphTypeFromSchema(s, { title: "Test" });
+  assert(
+    ddlWithKey.includes("REQUIRE (warehouse.id, warehouse.code) IS KEY"),
+    "Generated Cypher DDL must emit composite REQUIRE (...) IS KEY"
+  );
+  const reparsedKey = parseOntologyInput(ddlWithKey);
+  assert(
+    reparsedKey.ok &&
+      reparsedKey.schema.nodeTypes
+        .find((n) => n.label === "Warehouse")!
+        .properties.filter((p) => p.isKey)
+        .map((p) => p.name)
+        .join(",") === "id,code",
+    "Composite IS KEY must round-trip through Cypher DDL"
+  );
+
+  // Delete property
+  s = deleteNodeProperty(s, "Warehouse", codeIdx);
+  assert(
+    !s.nodeTypes.find((n) => n.label === "Warehouse")!.properties.some((p) => p.name === "code"),
+    "deleteNodeProperty must remove the property"
+  );
+
+  // Draw relationship + cardinality + properties + self-loop toggle
+  const addedRel = addRelationship(s, "Warehouse", "Product", "STORES", { cardinality: "1:N" });
+  s = addedRel.schema;
+  s = addRelProperty(s, addedRel.createdKey, { name: "aisle", cypherType: "INTEGER" });
+  s = updateRelProperty(s, addedRel.createdKey, 0, { name: "binCount", cypherType: "INTEGER" });
+
+  // Verify cardinality & rel property round-trip in BOTH JSON and Cypher DDL
+  const jsonWithCard = generateOntologyGraphSpecFromSchema(s, { title: "Test" });
+  const ddlWithCard = generateCypherGraphTypeFromSchema(s, { title: "Test" });
+  const parsedJsonCard = parseOntologyInput(jsonWithCard);
+  const parsedDdlCard = parseOntologyInput(ddlWithCard);
+  assert(
+    parsedJsonCard.ok &&
+      parsedJsonCard.schema.relTypes.find((r) => r.type === "STORES")?.cardinality === "1:N",
+    "Relationship cardinality must round-trip through Ontology JSON"
+  );
+  assert(
+    parsedDdlCard.ok &&
+      parsedDdlCard.schema.relTypes.find((r) => r.type === "STORES")?.cardinality === "1:N",
+    "Relationship cardinality must round-trip through Cypher DDL"
+  );
+
+  // Toggle self-loop ON and rename relationship
+  const selfUpdated = updateRelationship(s, addedRel.createdKey, { isSelfLoop: true });
+  s = selfUpdated.schema;
+  assert(
+    s.relTypes.some((r) => r.type === "STORES" && r.sourceLabel === "Warehouse" && r.targetLabel === "Warehouse"),
+    "Toggling isSelfLoop=true must set targetLabel === sourceLabel"
+  );
+  const renamedRel = renameRelationship(s, selfUpdated.nextKey, "TRANSFERS_TO");
+  assert(renamedRel.ok, "renameRelationship should succeed");
+  if (renamedRel.ok) {
+    s = renamedRel.schema;
+    s = deleteRelProperty(s, renamedRel.newKey, 0);
+    s = deleteRelationship(s, renamedRel.newKey);
+    assert(!s.relTypes.some((r) => r.type === "TRANSFERS_TO"), "deleteRelationship must remove relationship");
+  }
+
+  // Inline multi-label rename (& and :)
+  const multiRenamed = renameNodeType(s, "Warehouse", "Hub&Actor:LogisticsAsset");
+  assert(multiRenamed.ok, "renameNodeType with & and : multi-label syntax must succeed");
+  if (multiRenamed.ok) {
+    s = multiRenamed.schema;
+    const hub = s.nodeTypes.find((n) => n.label === "Hub");
+    assert(
+      Boolean(hub && hub.parentLabels.includes("Actor") && hub.parentLabels.includes("LogisticsAsset")),
+      "Multi-label inline rename must set primary label and parentLabels"
+    );
+    assert(
+      s.supertypes.some((st) => st.label === "LogisticsAsset"),
+      "Multi-label inline rename must materialize new supertype"
+    );
+  }
+
+  // Supertype operations: add, rename, shared property inheritance, drag node onto node, delete
+  const addedSuper = addSupertype(s, "Tracked", ["Hub"]);
+  s = addedSuper.schema;
+  s = addSupertypeProperty(s, "Tracked", { name: "trackingCode", cypherType: "STRING", required: true });
+  assert(
+    s.nodeTypes.find((n) => n.label === "Hub")!.inheritedProperties.some((ip) => ip.name === "trackingCode"),
+    "Supertype shared properties must propagate to child inheritedProperties"
+  );
+  const renamedSuper = renameSupertype(s, "Tracked", "Traceable");
+  assert(renamedSuper.ok, "renameSupertype must succeed");
+  if (renamedSuper.ok) {
+    s = renamedSuper.schema;
+    assert(
+      s.nodeTypes.find((n) => n.label === "Hub")!.parentLabels.includes("Traceable"),
+      "renameSupertype must update child parentLabels"
+    );
+  }
+  s = toggleNodeSupertype(s, "Hub", "Traceable", false);
+  assert(
+    !s.nodeTypes.find((n) => n.label === "Hub")!.parentLabels.includes("Traceable"),
+    "toggleNodeSupertype(false) must detach supertype"
+  );
+  s = deleteSupertype(s, "Traceable");
+  assert(!s.supertypes.some((st) => st.label === "Traceable"), "deleteSupertype must remove supertype");
+
+  // Drag concrete node onto another concrete node -> promotes target to supertype
+  s = setNodeSupertype(s, "Hub", "Customer");
+  assert(
+    s.supertypes.some((st) => st.label === "Customer" && st.childLabels.includes("Hub")),
+    "setNodeSupertype onto a concrete node must promote target to abstract supertype"
+  );
+
+  // Delete node cascades attached relationships
+  const beforeDel = s;
+  s = deleteNodeType(s, "Hub");
+  assert(!s.nodeTypes.some((n) => n.label === "Hub"), "deleteNodeType must remove node");
+
+  // Undo / Redo
+  hist = pushEditorHistory(hist, beforeDel);
+  hist = pushEditorHistory(hist, s);
+  const undone = undoEditorHistory(hist);
+  assert(undone.present.nodeTypes.some((n) => n.label === "Hub"), "Undo must restore deleted node");
+  const redone = redoEditorHistory(undone);
+  assert(!redone.present.nodeTypes.some((n) => n.label === "Hub"), "Redo must reapply deletion");
+}
+
+console.log(
+  `ontologyParser CI check: ${ONTOLOGY_EXAMPLES.length} examples + round-trip (JSON & DDL) + visual editor ops + syntax/error/hash-route cases`
+);
 if (errors.length > 0) {
   for (const e of errors) console.error(`  ✗ ${e}`);
   process.exit(1);
