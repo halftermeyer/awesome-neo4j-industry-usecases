@@ -20,6 +20,13 @@ import {
   type LabelSupertype,
   type SchemaScope,
 } from "../lib/schemaArtifacts";
+import {
+  computeArrowheadT,
+  computeVennSelfLoopAngle2D,
+  evalPerpendicularArc,
+  resolveSchemaEdgeEndpoints,
+  type SchemaEndpoint,
+} from "../lib/schemaEdgeGeometry";
 import type { UseCaseGraphPayload } from "../types/demo";
 
 export type SchemaSelection =
@@ -1057,6 +1064,42 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       // Lookup supertype 3D spheres by label so supertype-declared relationships (e.g. (:WorkflowStep)-[:PRECEDES]->(:WorkflowStep))
       // anchor cleanly onto the Venn shell rim in Venn mode or onto the abstract star in IS_A mode!
       const superSphereByLabel = new Map(superSpheres.map((sh) => [sh.st.label, sh]));
+      const superClusterCentroid3D: Vec3 =
+        superSpheres.length > 0
+          ? {
+              x: superSpheres.reduce((acc, sh) => acc + sh.center3D.x, 0) / superSpheres.length,
+              y: superSpheres.reduce((acc, sh) => acc + sh.center3D.y, 0) / superSpheres.length,
+              z: is2D
+                ? 0
+                : superSpheres.reduce((acc, sh) => acc + sh.center3D.z, 0) / superSpheres.length,
+            }
+          : { x: 0, y: 0, z: 0 };
+      const effectiveVennRadius = (sh: (typeof superSpheres)[number]): number =>
+        is2D ? Math.max(sh.radius3D, 46 / Math.max(sh.proj.scale, 0.05)) : sh.radius3D;
+
+      const pickCopyClosestToSuper = (
+        copies: Array<{ inst: RenderNodeInstance; pos3D: Vec3; proj: ProjectedPoint }>,
+        superMatch: (typeof superSpheres)[number]
+      ): Vec3 | undefined => {
+        if (copies.length === 0) return undefined;
+        const insideCopy = copies.find((c) => c.inst.supertypeLabel === superMatch.st.label);
+        if (insideCopy) return insideCopy.pos3D;
+        const ref = hierarchyMode === "isa" ? superMatch.isaPos3D : superMatch.center3D;
+        let best = copies[0];
+        let bestD = Infinity;
+        for (const c of copies) {
+          const d = Math.hypot(
+            c.pos3D.x - ref.x,
+            c.pos3D.y - ref.y,
+            is2D ? 0 : c.pos3D.z - ref.z
+          );
+          if (d < bestD) {
+            bestD = d;
+            best = c;
+          }
+        }
+        return best.pos3D;
+      };
 
       // 3. Draw Solid Domain Directed Relationship Filaments + Arrowheads + Labels
       const relHitAnchors: Array<{ key: string; lx: number; ly: number }> = [];
@@ -1066,24 +1109,33 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const superSrc = superSphereByLabel.get(rel.sourceLabel);
         const superTgt = superSphereByLabel.get(rel.targetLabel);
 
-        const resolveSuperEndpoint = (superMatch: typeof superSrc): Vec3 | undefined => {
-          if (!superMatch) return undefined;
-          if (hierarchyMode === "isa") return superMatch.isaPos3D;
-          const c = superMatch.center3D;
-          return {
-            x: c.x,
-            y: c.y - superMatch.radius3D * 0.96,
-            z: c.z,
-          };
-        };
+        let srcEndpoint: SchemaEndpoint | undefined = superSrc
+          ? hierarchyMode === "venn"
+            ? {
+                kind: "supertype",
+                container: {
+                  center: superSrc.center3D,
+                  radius: effectiveVennRadius(superSrc),
+                },
+              }
+            : { kind: "node", pos: superSrc.isaPos3D }
+          : undefined;
+        let tgtEndpoint: SchemaEndpoint | undefined = superTgt
+          ? hierarchyMode === "venn"
+            ? {
+                kind: "supertype",
+                container: {
+                  center: superTgt.center3D,
+                  radius: effectiveVennRadius(superTgt),
+                },
+              }
+            : { kind: "node", pos: superTgt.isaPos3D }
+          : undefined;
 
-        let p3S: Vec3 | undefined = resolveSuperEndpoint(superSrc);
-        let p3T: Vec3 | undefined = resolveSuperEndpoint(superTgt);
-
-        if (!p3S || !p3T) {
+        if (!srcEndpoint || !tgtEndpoint) {
           const srcCopies = copiesByLabel.get(rel.sourceLabel) || [];
           const tgtCopies = copiesByLabel.get(rel.targetLabel) || [];
-          if (!p3S && !p3T && srcCopies.length > 0 && tgtCopies.length > 0) {
+          if (!srcEndpoint && !tgtEndpoint && srcCopies.length > 0 && tgtCopies.length > 0) {
             // Route once between the best pair of copies (preferring copies inside the SAME supertype container!)
             let bestS = srcCopies[0];
             let bestT = tgtCopies[0];
@@ -1106,17 +1158,44 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
                 }
               }
             }
-            p3S = bestS.pos3D;
-            p3T = bestT.pos3D;
+            srcEndpoint = { kind: "node", pos: bestS.pos3D };
+            tgtEndpoint = { kind: "node", pos: bestT.pos3D };
           } else {
-            if (!p3S && srcCopies.length > 0) p3S = srcCopies[0].pos3D;
-            if (!p3T && tgtCopies.length > 0) p3T = tgtCopies[0].pos3D;
+            if (!srcEndpoint && srcCopies.length > 0) {
+              const pos = superTgt ? pickCopyClosestToSuper(srcCopies, superTgt) : srcCopies[0].pos3D;
+              if (pos) srcEndpoint = { kind: "node", pos };
+            }
+            if (!tgtEndpoint && tgtCopies.length > 0) {
+              const pos = superSrc ? pickCopyClosestToSuper(tgtCopies, superSrc) : tgtCopies[0].pos3D;
+              if (pos) tgtEndpoint = { kind: "node", pos };
+            }
           }
         }
 
-        const prS = p3S ? projPt(p3S) : undefined;
-        const prT = p3T ? projPt(p3T) : undefined;
-        if (!p3S || !p3T || !prS?.visible || !prT?.visible) continue;
+        if (!srcEndpoint || !tgtEndpoint) continue;
+
+        const resolvedEdge = isSelfLoop
+          ? null
+          : resolveSchemaEdgeEndpoints(srcEndpoint, tgtEndpoint, {
+              is2D,
+              pairIndex,
+              pairTotal,
+              flipCanonical: rel.sourceLabel > rel.targetLabel,
+            });
+        const p3S: Vec3 = resolvedEdge
+          ? resolvedEdge.start
+          : srcEndpoint.kind === "supertype"
+            ? srcEndpoint.container.center
+            : srcEndpoint.pos;
+        const p3T: Vec3 = resolvedEdge
+          ? resolvedEdge.end
+          : tgtEndpoint.kind === "supertype"
+            ? tgtEndpoint.container.center
+            : tgtEndpoint.pos;
+
+        const prS = projPt(p3S);
+        const prT = projPt(p3T);
+        if (!prS.visible || !prT.visible) continue;
 
         const srcColor = superSrc?.st.color || labelColorMap.get(rel.sourceLabel) || industryColor;
         const tgtColor = superTgt?.st.color || labelColorMap.get(rel.targetLabel) || industryColor;
@@ -1147,7 +1226,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               ? superSrc!.isaPos3D
               : p3S;
           const anchorRadius = isVennSuper
-            ? superSrc!.radius3D
+            ? effectiveVennRadius(superSrc!)
             : isIsaSuper
               ? 18
               : 16;
@@ -1163,12 +1242,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           if (is2D) {
             let baseAngle = -Math.PI / 2;
             if (isVennSuper) {
-              // Angle cleanly to the side away from `:Supertype (abstract)` (top-center on top circles, bottom on lower circles)
-              if (anchorCenter.y > 20) {
-                baseAngle = anchorCenter.x >= 0 ? -Math.PI * 0.12 : -Math.PI * 0.88;
-              } else {
-                baseAngle = -Math.PI * 0.10;
-              }
+              baseAngle = computeVennSelfLoopAngle2D(
+                anchorCenter,
+                superClusterCentroid3D,
+                superSpheres.length
+              );
             } else if (isIsaSuper) {
               // Clear the `:Supertype` + `«abstract»` labels above the star by bowing cleanly to the upper-left/right
               baseAngle = anchorCenter.x <= 0 ? -Math.PI * 0.82 : -Math.PI * 0.18;
@@ -1339,7 +1417,16 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
 
         // Directed curved 3D filament between distinct node labels
-        const archH = pairTotal === 1 ? 24 : 18 + (pairIndex - (pairTotal - 1) / 2) * 44;
+        const edgeLen = Math.hypot(
+          p3T.x - p3S.x,
+          p3T.y - p3S.y,
+          is2D ? 0 : p3T.z - p3S.z
+        );
+        const archNormal = resolvedEdge!.archNormal;
+        const archH =
+          pairTotal === 1
+            ? Math.min(26, Math.max(12, edgeLen * 0.14))
+            : (pairIndex - (pairTotal - 1) / 2) * Math.min(44, Math.max(24, edgeLen * 0.24));
 
         ctx.save();
         if (!isLight) ctx.globalCompositeOperation = "lighter";
@@ -1360,7 +1447,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           ctx.lineWidth = 5.5;
           ctx.beginPath();
           for (let i = 0; i <= 18; i++) {
-            const pp = projPt(eval3DArc(p3S, p3T, archH, i / 18));
+            const pp = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, i / 18));
             if (i === 0) ctx.moveTo(pp.sx, pp.sy);
             else ctx.lineTo(pp.sx, pp.sy);
           }
@@ -1372,7 +1459,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         ctx.lineWidth = isDirectlySelected ? 2.4 : isEdgeHot ? 1.3 : 0.8;
         ctx.beginPath();
         for (let i = 0; i <= 18; i++) {
-          const pp = projPt(eval3DArc(p3S, p3T, archH, i / 18));
+          const pp = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, i / 18));
           if (i === 0) ctx.moveTo(pp.sx, pp.sy);
           else ctx.lineTo(pp.sx, pp.sy);
         }
@@ -1380,7 +1467,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
         if (isEdgeHot && !reducedMotion) {
           const sparkU = (t * 0.42 + pairIndex * 0.31) % 1;
-          const sp = projPt(eval3DArc(p3S, p3T, archH, sparkU));
+          const sp = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, sparkU));
           if (sp.visible) {
             ctx.globalAlpha = isDirectlySelected ? 0.98 : 0.72 * avgFog;
             ctx.fillStyle = "#ffffff";
@@ -1391,8 +1478,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }
         ctx.restore();
 
-        const preArr = projPt(eval3DArc(p3S, p3T, archH, 0.82));
-        const arrTip = projPt(eval3DArc(p3S, p3T, archH, 0.88));
+        const { preT, tipT } = computeArrowheadT(edgeLen, resolvedEdge!.endOnBoundary);
+        const preArr = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, preT));
+        const arrTip = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, tipT));
         if (preArr.visible && arrTip.visible) {
           drawArrowhead(
             ctx,
@@ -1406,7 +1494,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           );
         }
 
-        const midPt = projPt(eval3DArc(p3S, p3T, archH, 0.5));
+        const midPt = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, 0.5));
         if (midPt.visible) {
           relHitAnchors.push({ key, lx: midPt.sx, ly: midPt.sy - 6 });
           ctx.save();
