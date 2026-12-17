@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check:queries": "npx tsx src/checks/officialQueriesCheck.ts",
-    "ci": "tsc --noEmit && npx tsx src/checks/officialQueriesCheck.ts"
+    "check:keyboard": "npx tsx src/checks/keyboardNavCheck.ts",
+    "ci": "tsc --noEmit && npx tsx src/checks/officialQueriesCheck.ts && npx tsx src/checks/keyboardNavCheck.ts"
   },
   "dependencies": {
     "pixi.js": "^8.6.6",
