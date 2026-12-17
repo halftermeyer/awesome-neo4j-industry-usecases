@@ -884,3 +884,11 @@ export function redoEditorHistory<T>(history: EditorHistory<T>): EditorHistory<T
     future: history.future.slice(1),
   };
 }
+
+export function isOntologySchemaEmpty(schema: ExtractedGraphSchema): boolean {
+  return (
+    schema.nodeTypes.length === 0 &&
+    schema.supertypes.length === 0 &&
+    schema.relTypes.length === 0
+  );
+}

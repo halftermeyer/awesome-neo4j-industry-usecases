@@ -829,8 +829,6 @@ export function generateCypherGraphTypeFromSchema(
     }
   }
 
-  lines.push(`ALTER CURRENT GRAPH TYPE SET {`);
-
   const entries: string[] = [];
 
   for (const nt of nodeTypes) {
@@ -895,8 +893,16 @@ export function generateCypherGraphTypeFromSchema(
     );
   }
 
-  lines.push(entries.join(",\n\n"));
-  lines.push("};");
+  if (entries.length === 0) {
+    const rawName = title.replace(/[^A-Za-z0-9_]+/g, "");
+    const graphTypeName = /^[A-Za-z_]/.test(rawName) ? rawName : "BlankOntology";
+    lines.push(`CREATE GRAPH TYPE ${graphTypeName} {`);
+    lines.push("};");
+  } else {
+    lines.push(`ALTER CURRENT GRAPH TYPE SET {`);
+    lines.push(entries.join(",\n\n"));
+    lines.push("};");
+  }
   return lines.join("\n");
 }
 
