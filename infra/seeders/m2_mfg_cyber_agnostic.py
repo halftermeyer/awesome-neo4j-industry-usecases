@@ -102,10 +102,6 @@ def build_ev_route_planning() -> dict[str, Any]:
         "explainabilityPath": ["ev_car1", "ev_c1", "ev_cs1", "ev_c3", "ev_cs2", "ev_c5"],
         "explainabilitySummary": "Battery-constrained shortest-path traversal over Autobahn segments + 350kW fast-chargers routes Munich -> Amsterdam (830 km) in exactly 2 ultra-fast stops (34 min total charge).",
         "telemetry": {"dbHits": 92, "rows": 12, "elapsedMs": 2.4, "sqlJoins": 6, "sqlMs": 2480, "sqlDbHits": 690000},
-        "personas": {
-            "fleet_dispatcher": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible."},
-            "driver_app": {"redactedProperties": {"Car": ["vin"]}, "prunedNodeIds": [], "summary": "Vehicle VIN redacted for consumer navigation view via RBAC."},
-        },
         "whatIf": {
             "title": "Simulate IONITY Hilpoltstein Outage -> Reroute via Nuremberg",
             "description": "Compute live fallback fast-charge itinerary when Stop #1 goes offline (0 DB writes).",
@@ -168,10 +164,6 @@ def build_configurable_bom() -> dict[str, Any]:
         "explainabilityPath": ["bm_prod", "bm_cg1", "bm_asm1", "bm_p1"],
         "explainabilitySummary": "Live 150% -> 100% CBOM variant resolution validates AWD + 108 kWh rules in 2.5ms, flagging a 6-day stock bottleneck on 1200V SiC MOSFET Module #PN-SIC-8841.",
         "telemetry": {"dbHits": 96, "rows": 12, "elapsedMs": 2.5, "sqlJoins": 7, "sqlMs": 3290, "sqlDbHits": 860000},
-        "personas": {
-            "plm_architect": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full unit costs, supplier margins, and 150% variant rules visible."},
-            "tier2_supplier": {"redactedProperties": {"Product": ["unitMarginUsd"], "Assembly": ["unitCostUsd"], "Part": ["unitCostUsd"]}, "prunedNodeIds": ["bm_cg3", "bm_asm3"], "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC."},
-        },
         "whatIf": {
             "title": "Substitute Alternate SiC Wafer Lot for PN-SIC-8841",
             "description": "Check all 100% AWD/800V vehicle builds unblocked by qualifying secondary SiC module (0 DB writes).",
@@ -229,10 +221,6 @@ def build_engineering_traceability() -> dict[str, Any]:
         "explainabilityPath": ["et_cr1", "et_req1", "et_req2", "et_des1", "et_tc1"],
         "explainabilitySummary": "End-to-end V-model traceability links failed HIL fault-injection test TC-HIL-901 (14.8ms > 12ms) backward through Firmware v3.1 and REQ-SW-204 straight to ISO-26262 ASIL-D sign-off CR-402.",
         "telemetry": {"dbHits": 91, "rows": 12, "elapsedMs": 2.2, "sqlJoins": 6, "sqlMs": 2190, "sqlDbHits": 590000},
-        "personas": {
-            "chief_safety_eng": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full OEM contract penalties and ASIL-D HIL audit trail visible."},
-            "tuv_auditor": {"redactedProperties": {"CustomerRequest": ["contractPenaltyUsdK"]}, "prunedNodeIds": [], "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability."},
-        },
         "whatIf": {
             "title": "Patch Firmware v3.1-RC3 Watchdog ISR (-4.1ms Latency)",
             "description": "Verify ASIL-D sign-off chain turns green once TC-HIL-901 drops to 10.7ms (<12ms spec).",
@@ -290,10 +278,6 @@ def build_vulnerability_prioritization() -> dict[str, Any]:
         "explainabilityPath": ["vp_cve1", "vp_lib1", "vp_app1", "vp_id1", "vp_pol1", "vp_cs1"],
         "explainabilitySummary": "5-hop exposure path collapses 1,240 scanner alerts into 3 actionable P0 CVEs by proving CVE-2025-24813 (CISA KEV) reaches the Prod PCI Token Vault via an internet-facing Tomcat API and wildcard KMS IAM policy.",
         "telemetry": {"dbHits": 107, "rows": 12, "elapsedMs": 2.7, "sqlJoins": 7, "sqlMs": 3620, "sqlDbHits": 940000},
-        "personas": {
-            "ciso_secops": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full AWS IAM ARNs and crown-jewel record counts visible."},
-            "app_dev_team": {"redactedProperties": {"Identity": ["arn"], "CloudService": ["recordsM"]}, "prunedNodeIds": ["vp_app2", "vp_id2"], "summary": "IAM ARNs & PCI volume masked; unrelated HR services pruned via ABAC."},
-        },
         "whatIf": {
             "title": "Upgrade Tomcat -> 10.1.35 & Remove Wildcard kms:Decrypt",
             "description": "Simulate severing the P0 blast radius from CVE-2025-24813 to Prod PCI Token Vault (0 DB writes).",
@@ -351,10 +335,6 @@ def build_software_supply_chain_security() -> dict[str, Any]:
         "explainabilityPath": ["sb_cve1", "sb_lib1", "sb_lib2", "sb_lib3", "sb_art1", "sb_ci1"],
         "explainabilitySummary": "5-hop CycloneDX SBOM traversal traces a 3-level transitive Maven CVE (log-codec-core 2.14.1) through enterprise-auth-kit into 48 live production Kubernetes pods — patched via 1 upstream PR.",
         "telemetry": {"dbHits": 101, "rows": 12, "elapsedMs": 2.5, "sqlJoins": 7, "sqlMs": 3410, "sqlDbHits": 910000},
-        "personas": {
-            "appsec_lead": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full cluster internal IPs, OCI digests, and maintainer groups visible."},
-            "external_vendor": {"redactedProperties": {"ComputeInstance": ["internalIp"], "Artifact": ["sha256"]}, "prunedNodeIds": ["sb_repo2"], "summary": "Production cluster IPs & digests masked via Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Bump log-codec-core 2.14.1 -> 2.14.2 in enterprise-auth-kit",
             "description": "Simulate single upstream dependency patch remediating all 64 production pods (0 DB writes).",
@@ -414,10 +394,6 @@ def build_entity_resolution_retail() -> dict[str, Any]:
         "explainabilityPath": ["er_c1", "er_em1", "er_c2", "er_ph1", "er_c3", "er_pp1"],
         "explainabilitySummary": "Weakly Connected Components merges 4 siloed retail banking records (Core, Mortgage, Wealth, Card) via shared email, phone, and passport into 1 Golden Customer ($655.5K combined LTV).",
         "telemetry": {"dbHits": 98, "rows": 12, "elapsedMs": 2.4, "sqlJoins": 6, "sqlMs": 2710, "sqlDbHits": 740000},
-        "personas": {
-            "mdm_steward": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full SSNs and combined $655.5K golden LTV visible."},
-            "call_center_agent": {"redactedProperties": {"Customer": ["ssn", "ltvUsd"]}, "prunedNodeIds": [], "summary": "Customer SSN and wealth LTV masked via Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Promote WCC Cluster #0 to Golden Record (MDM Merge)",
             "description": "Preview collapsing 4 fragmented CRM profiles into 1 Private-Wealth tier customer (0 DB writes).",
@@ -474,10 +450,6 @@ def build_entity_resolution_agnostic() -> dict[str, Any]:
         "explainabilityPath": ["era_e1", "era_a1", "era_a2", "era_a3", "era_e3"],
         "explainabilitySummary": "Spatial point.distance (<25m) + Jaro-Winkler fuzzy matching + WCC unifies 3 noisy vendor records ('Apex Logistics LLC', 'Apex Logistix Inc.', 'APEX LOGISTICS GROUP') with 98.6% precision.",
         "telemetry": {"dbHits": 89, "rows": 12, "elapsedMs": 2.3, "sqlJoins": 5, "sqlMs": 2380, "sqlDbHits": 660000},
-        "personas": {
-            "data_governance_lead": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full vendor EIN tax IDs and spatial coordinates visible."},
-            "procurement_viewer": {"redactedProperties": {"Entity": ["taxId"]}, "prunedNodeIds": [], "summary": "Vendor EIN tax IDs masked by Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Consolidate Duplicate Vendor Records for Spend Rebate",
             "description": "Preview merging 3 Apex Logistics vendor IDs into 1 master supplier record (0 DB writes).",
@@ -535,10 +507,6 @@ def build_it_service_graph() -> dict[str, Any]:
         "explainabilityPath": ["it_dc1", "it_sec1", "it_rk1", "it_srv1", "it_sw1", "it_svc1", "it_cu1"],
         "explainabilitySummary": "6-layer physical-to-customer blast-radius trace connects a PDU thermal fault in Rack #B-14 through Bare-Metal Node & Single-AZ Postgres straight to $29.7M ARR Tier-1 customers in 2.1ms.",
         "telemetry": {"dbHits": 94, "rows": 12, "elapsedMs": 2.1, "sqlJoins": 7, "sqlMs": 3380, "sqlDbHits": 920000},
-        "personas": {
-            "sre_incident_cmd": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full server IPs, SLA penalty rates, and customer ARR visible."},
-            "dc_technician": {"redactedProperties": {"Customer": ["arrUsdM"], "Service": ["penaltyPerMinUsd"]}, "prunedNodeIds": [], "summary": "Customer ARR and financial SLA penalties masked via RBAC."},
-        },
         "whatIf": {
             "title": "Failover PostgreSQL Primary Ledger to Healthy Rack #B-15",
             "description": "Simulate live DR promotion onto standby worker k8s-worker-fr-015 before Rack #B-14 trips (0 DB writes).",

@@ -11,8 +11,7 @@
     "pillars": [
       "V",
       "E",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "betweenness",
@@ -51,24 +50,9 @@
       "joinCount": 5,
       "estimatedSqlMs": 11000,
       "sqlQuery": "-- Betweenness centrality requires all-pairs shortest paths (infeasible in standard SQL)\nSELECT src, dst, COUNT(*) FROM transfers GROUP BY src, dst;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "fincrime_lead",
-        "label": "FinCrime Lead (Full)",
-        "neo4jRole": "fincrime_lead",
-        "summary": "Full victim & mule account IBANs and phone numbers visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fincrime_lead;"
-      },
-      {
-        "id": "branch_teller",
-        "label": "Branch Teller (PII Masked)",
-        "neo4jRole": "branch_teller",
-        "summary": "Customer phone numbers and IBANs masked by Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_teller;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO branch_teller;\nDENY READ {phone} ON GRAPH finserv_tx NODES Customer TO branch_teller;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-mule-account-mitigation",
   "rootId": "mu_a1",
   "nodes": [
     {
@@ -481,25 +465,6 @@
     "sqlJoins": 6,
     "sqlMs": 2890,
     "sqlDbHits": 810000
-  },
-  "personas": {
-    "fincrime_lead": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full victim & mule account IBANs and phone numbers visible."
-    },
-    "branch_teller": {
-      "redactedProperties": {
-        "Account": [
-          "iban"
-        ],
-        "Customer": [
-          "phone"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Customer phone numbers and IBANs masked by Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Freeze Mule Funnel #9904 & Layering Mule #9908",

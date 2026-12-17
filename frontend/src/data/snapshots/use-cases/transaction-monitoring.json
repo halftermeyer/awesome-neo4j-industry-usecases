@@ -49,24 +49,9 @@
       "joinCount": 7,
       "estimatedSqlMs": 9200,
       "sqlQuery": "WITH RECURSIVE flows AS (\n  SELECT src, dst, 1 AS hop FROM transfers\n  UNION ALL\n  SELECT f.src, t.dst, f.hop + 1 FROM flows f JOIN transfers t ON f.dst = t.src WHERE f.hop < 3\n) SELECT * FROM flows JOIN accounts a ON flows.dst = a.id JOIN high_risk_countries h ON a.country = h.code;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "sanctions_director",
-        "label": "Sanctions Director (Full)",
-        "neo4jRole": "sanctions_director",
-        "summary": "Full SWIFT MT103 references and IBANs visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO sanctions_director;"
-      },
-      {
-        "id": "correspondent_analyst",
-        "label": "Correspondent Analyst (Masked)",
-        "neo4jRole": "correspondent_analyst",
-        "summary": "IBAN and SWIFT references masked by Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO correspondent_analyst;\nDENY READ {iban} ON GRAPH finserv_tx NODES Account TO correspondent_analyst;\nDENY READ {swiftRef} ON GRAPH finserv_tx NODES Transaction TO correspondent_analyst;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-transaction-monitoring",
   "rootId": "tm_a1",
   "nodes": [
     {
@@ -461,25 +446,6 @@
     "sqlJoins": 6,
     "sqlMs": 2410,
     "sqlDbHits": 710000
-  },
-  "personas": {
-    "sanctions_director": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full SWIFT MT103 references and IBANs visible."
-    },
-    "correspondent_analyst": {
-      "redactedProperties": {
-        "Account": [
-          "iban"
-        ],
-        "Transaction": [
-          "swiftRef"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "IBAN and SWIFT references masked by Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Enforce Correspondent Hold on Baltic Transit #209",

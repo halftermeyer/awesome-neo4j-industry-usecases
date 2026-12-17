@@ -78,24 +78,9 @@
       "joinCount": 6,
       "estimatedSqlMs": 8900,
       "sqlQuery": "WITH RECURSIVE bom_explode AS (\n  SELECT parent_id, child_id, rule_expr FROM bom_rules WHERE parent_id = 'MB1'\n  UNION ALL SELECT b.parent_id, r.child_id, r.rule_expr FROM bom_explode b JOIN bom_rules r ON b.child_id = r.parent_id\n) SELECT * FROM bom_explode;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "plm_architect",
-        "label": "PLM Architect (Full)",
-        "neo4jRole": "plm_architect",
-        "summary": "Full unit costs, supplier margins, and 150% variant rules visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plm_architect;"
-      },
-      {
-        "id": "tier2_supplier",
-        "label": "Tier-2 Supplier (PBAC Pruned)",
-        "neo4jRole": "tier2_supplier",
-        "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tier2_supplier;\nDENY READ {unitMarginUsd} ON GRAPH manufacturing NODES Product TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Assembly TO tier2_supplier;\nDENY READ {unitCostUsd} ON GRAPH manufacturing NODES Part TO tier2_supplier;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role tier2_supplier"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-configurable-bom",
   "rootId": "bm_prod",
   "nodes": [
     {
@@ -564,31 +549,6 @@
     "sqlJoins": 7,
     "sqlMs": 3290,
     "sqlDbHits": 860000
-  },
-  "personas": {
-    "plm_architect": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full unit costs, supplier margins, and 150% variant rules visible."
-    },
-    "tier2_supplier": {
-      "redactedProperties": {
-        "Product": [
-          "unitMarginUsd"
-        ],
-        "Assembly": [
-          "unitCostUsd"
-        ],
-        "Part": [
-          "unitCostUsd"
-        ]
-      },
-      "prunedNodeIds": [
-        "bm_cg3",
-        "bm_asm3"
-      ],
-      "summary": "OEM margins & unit costs redacted; unrelated RWD variants pruned via PBAC."
-    }
   },
   "whatIf": {
     "title": "Substitute Alternate SiC Wafer Lot for PN-SIC-8841",

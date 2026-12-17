@@ -54,7 +54,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           className="cmd-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Jump to any of 37 use cases, industry, or database (e.g. UBO, RBAC, finserv_tx)..."
+          placeholder="Jump to any of 37 use cases, industry, or database (e.g. UBO, BOM, finserv_tx)..."
           onKeyDown={(e) => {
             if (e.key === "Escape") onClose();
             if (e.key === "Enter" && filtered[0]) {

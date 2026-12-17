@@ -52,22 +52,6 @@
       "estimatedSqlMs": 9600,
       "sqlQuery": "SELECT c.name FROM racks r JOIN servers s ON ... JOIN installs i ON ...\nJOIN software sw ON ... JOIN services sv ON ... JOIN service_deps sd ON ... JOIN customers c ON ...;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "sre_incident_cmd",
-        "label": "SRE Incident Commander (Full)",
-        "neo4jRole": "sre_incident_cmd",
-        "summary": "Full server IPs, SLA penalty rates, and customer ARR visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO sre_incident_cmd;"
-      },
-      {
-        "id": "dc_technician",
-        "label": "DC Technician (ARR Masked)",
-        "neo4jRole": "dc_technician",
-        "summary": "Customer ARR and financial SLA penalties masked via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO dc_technician;\nDENY READ {arrUsdM} ON GRAPH agnostic_ent NODES Customer TO dc_technician;\nDENY READ {penaltyPerMinUsd} ON GRAPH agnostic_ent NODES Service TO dc_technician;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "services_for_customers",
@@ -95,6 +79,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-it-service-graph",
   "rootId": "it_dc1",
   "nodes": [
     {
@@ -486,25 +471,6 @@
     "sqlJoins": 7,
     "sqlMs": 3380,
     "sqlDbHits": 920000
-  },
-  "personas": {
-    "sre_incident_cmd": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full server IPs, SLA penalty rates, and customer ARR visible."
-    },
-    "dc_technician": {
-      "redactedProperties": {
-        "Customer": [
-          "arrUsdM"
-        ],
-        "Service": [
-          "penaltyPerMinUsd"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Customer ARR and financial SLA penalties masked via RBAC."
-    }
   },
   "whatIf": {
     "title": "Failover PostgreSQL Primary Ledger to Healthy Rack #B-15",

@@ -12,8 +12,7 @@
       "V",
       "E",
       "S",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "wcc"
@@ -53,24 +52,9 @@
       "joinCount": 6,
       "estimatedSqlMs": 5200,
       "sqlQuery": "SELECT * FROM customers c1\nJOIN customers c2 ON c1.email = c2.email OR c1.phone = c2.phone\nOR levenshtein(c1.address, c2.address) < 3;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "mdm_steward",
-        "label": "MDM Steward (Full)",
-        "neo4jRole": "mdm_steward",
-        "summary": "Full SSNs and combined $655.5K golden LTV visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO mdm_steward;"
-      },
-      {
-        "id": "call_center_agent",
-        "label": "Call Center Agent (PII Masked)",
-        "neo4jRole": "call_center_agent",
-        "summary": "Customer SSN and wealth LTV masked via Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO call_center_agent;\nDENY READ {ssn, ltvUsd} ON GRAPH agnostic_ent NODES Customer TO call_center_agent;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-entity-resolution-retail",
   "rootId": "er_c1",
   "nodes": [
     {
@@ -479,23 +463,6 @@
     "sqlJoins": 6,
     "sqlMs": 2710,
     "sqlDbHits": 740000
-  },
-  "personas": {
-    "mdm_steward": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full SSNs and combined $655.5K golden LTV visible."
-    },
-    "call_center_agent": {
-      "redactedProperties": {
-        "Customer": [
-          "ssn",
-          "ltvUsd"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Customer SSN and wealth LTV masked via Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Promote WCC Cluster #0 to Golden Record (MDM Merge)",

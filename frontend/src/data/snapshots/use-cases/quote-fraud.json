@@ -49,24 +49,9 @@
       "joinCount": 5,
       "estimatedSqlMs": 3200,
       "sqlQuery": "SELECT q1.id, q2.id FROM quotes q1\nJOIN quotes q2 ON q1.session_id = q2.session_id AND q2.created_at > q1.created_at\nWHERE levenshtein(q1.postcode, q2.postcode) <= 2;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "underwriting_siu",
-        "label": "Underwriting SIU (Full)",
-        "neo4jRole": "underwriting_siu",
-        "summary": "Full applicant IP, garaging ZIP, and quote mutation history visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO underwriting_siu;"
-      },
-      {
-        "id": "sales_agent",
-        "label": "Sales Agent (SIU Pruned)",
-        "neo4jRole": "sales_agent",
-        "summary": "Applicant IP masked and SIU alias replay quotes pruned via PBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO sales_agent;\nDENY READ {applicantIp} ON GRAPH insurance NODES Quote TO sales_agent;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role sales_agent"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-quote-fraud",
   "rootId": "qf_1",
   "nodes": [
     {
@@ -520,25 +505,6 @@
     "sqlJoins": 6,
     "sqlMs": 2350,
     "sqlDbHits": 640000
-  },
-  "personas": {
-    "underwriting_siu": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full applicant IP, garaging ZIP, and quote mutation history visible."
-    },
-    "sales_agent": {
-      "redactedProperties": {
-        "Quote": [
-          "applicantIp"
-        ]
-      },
-      "prunedNodeIds": [
-        "qf_7",
-        "qf_11"
-      ],
-      "summary": "Applicant IP masked and SIU alias replay quotes pruned via PBAC."
-    }
   },
   "whatIf": {
     "title": "Hold Policy Bind & Trigger Automated Underwriting Verification",

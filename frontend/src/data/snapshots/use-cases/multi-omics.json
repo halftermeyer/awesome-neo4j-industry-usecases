@@ -52,22 +52,6 @@
       "estimatedSqlMs": 6100,
       "sqlQuery": "SELECT g.symbol, pw.name, dr.name FROM genes g JOIN proteins pr ON ...\nJOIN pathway_proteins pp ON ... JOIN pathways pw ON ... JOIN drug_disease dd ON ...;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "translational_vp",
-        "label": "Translational VP (Full)",
-        "neo4jRole": "translational_vp",
-        "summary": "Full UK Biobank cohort IDs and plasma proteomics values visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO translational_vp;"
-      },
-      {
-        "id": "external_consortium",
-        "label": "External Consortium (Masked)",
-        "neo4jRole": "external_consortium",
-        "summary": "Cohort identifiers masked via Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_consortium;\nDENY READ {patientCohort} ON GRAPH lifesci_rd NODES Disease TO external_consortium;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "cross_omics_summary",
@@ -101,6 +85,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-multi-omics",
   "rootId": "mo_g1",
   "nodes": [
     {
@@ -545,22 +530,6 @@
     "sqlJoins": 7,
     "sqlMs": 3320,
     "sqlDbHits": 910000
-  },
-  "personas": {
-    "translational_vp": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full UK Biobank cohort IDs and plasma proteomics values visible."
-    },
-    "external_consortium": {
-      "redactedProperties": {
-        "Disease": [
-          "patientCohort"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Cohort identifiers masked via Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Simulate PCSK9 Inhibition (Evolocumab + Statin Synergy)",

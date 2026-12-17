@@ -40,7 +40,7 @@ def assign_atlas_positions(catalog: dict) -> dict:
             "id": "hub_neo4j",
             "kind": "core",
             "title": "Neo4j",
-            "subtitle": f"{len(use_cases)} Industry Use Cases · {len(catalog['databases'])} DBs",
+            "subtitle": f"{len(use_cases)} Industry Use Cases · Disposable Neo4j + AGA",
             "x": 0.0,
             "y": 0.0,
             "color": "#5dd8ff",
@@ -162,8 +162,11 @@ def main() -> int:
 
         enrich_nodes_with_supertypes(uc["database"], uid, graph_payload["nodes"])
 
+        graph_payload.pop("personas", None)
+
         full_snapshot = {
             "useCase": uc,
+            "disposableDatabase": f"uc-{uid}",
             **graph_payload,
         }
         (use_cases_dir / f"{uid}.json").write_text(

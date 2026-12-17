@@ -121,20 +121,6 @@ def build_ubo_company_ownership() -> dict[str, Any]:
         "explainabilityPath": ["co_meridian", "co_helvetia", "co_solaris", "co_apex_shell", "p_viktor", "sanc_ofac"],
         "explainabilitySummary": "Viktor Sokolov holds 31.4% effective ownership of Meridian Trade Bank across 3 split shell chains (Helvetia -> Solaris -> Apex: 15.7%, Helvetia -> Baltic SPV -> Apex: 11.3%, Nordic -> Caspian -> Apex: 4.4%), breaching the 25% EU AMLD6 UBO threshold.",
         "telemetry": {"dbHits": 184, "rows": 14, "elapsedMs": 11.4, "sqlJoins": 7, "sqlMs": 4820, "sqlDbHits": 1940000},
-        "personas": {
-            "compliance_officer": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full UBO compliance view: tax IDs, PEP annotations, and OFAC match visible."},
-            "risk_analyst": {
-                "redactedProperties": {
-                    "p_viktor": ["taxId", "pepNotes"],
-                    "p_elena": ["taxId", "pepNotes"],
-                    "p_marcus": ["taxId", "pepNotes"],
-                    "p_tariq": ["taxId", "pepNotes"],
-                    "p_claire": ["taxId", "pepNotes"],
-                },
-                "prunedNodeIds": [],
-                "summary": "Neo4j RBAC DENY READ {taxId, pepNotes} ON NODES Person — 5 person nodes partially redacted in-engine.",
-            },
-        },
         "whatIf": {
             "title": "Sanction Apex Holdings Ltd (KY)",
             "description": "Simulate immediate OFAC designation of Apex Holdings Ltd and trace downstream contagion across Meridian Trade Bank and Nordic Logistics AB.",
@@ -206,20 +192,6 @@ def build_account_takeover_fraud() -> dict[str, Any]:
         "explainabilityPath": ["acct_9941", "dev_d774", "ip_185", "acct_mule2", "crypto_exit"],
         "explainabilitySummary": "18 seconds after an anomalous login from rooted emulator Device D-774 (Frankfurt TOR exit), $95,400 was split across 2 synthetic mule accounts sharing the exact same emulator and cashed out to crypto mixer 0x7F9c...44aB.",
         "telemetry": {"dbHits": 142, "rows": 18, "elapsedMs": 7.8, "sqlJoins": 6, "sqlMs": 3150, "sqlDbHits": 1120000},
-        "personas": {
-            "aml_investigator": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full AML investigator view: customer PII, phone numbers, and raw TOR IP addresses exposed for SAR filing."},
-            "fraud_tier1": {
-                "redactedProperties": {
-                    "cust_sarah": ["email", "phone", "ssn"],
-                    "cust_david": ["email", "phone", "ssn"],
-                    "cust_mule1": ["email", "phone", "ssn"],
-                    "cust_mule2": ["email", "phone", "ssn"],
-                    "ip_185": ["ipAddress"],
-                },
-                "prunedNodeIds": [],
-                "summary": "Neo4j RBAC DENY READ {email, phone, ssn, ipAddress} — graph topology intact while PII is masked at the Bolt layer.",
-            },
-        },
         "whatIf": {
             "title": "Quarantine Device D-774 & Freeze Connected Mules",
             "description": "Block Device D-774 at the login gateway and measure how many compromised accounts and pending cash-outs are intercepted.",
@@ -288,22 +260,6 @@ def build_claims_fraud() -> dict[str, Any]:
         "explainabilityPath": ["med_vance", "clm_8821", "per_marco", "clm_8904", "law_sterling"],
         "explainabilitySummary": "Three staged-collision claims totaling $112,500 flip driver/passenger roles between Marco Bellini & Diana Cross, reuse salvage vehicle VIN ...881A, and funnel every bodily-injury claim to Dr. Julian Vance and Sterling & Cole LLP.",
         "telemetry": {"dbHits": 168, "rows": 15, "elapsedMs": 9.2, "sqlJoins": 7, "sqlMs": 3890, "sqlDbHits": 1460000},
-        "personas": {
-            "siu_investigator": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "SIU Lead view: ringRiskScore, siuFlag, and SSN markers exposed for fraud referral."},
-            "claims_adjuster": {
-                "redactedProperties": {
-                    "clm_8821": ["siuFlag", "ringRiskScore"],
-                    "clm_8904": ["siuFlag", "ringRiskScore"],
-                    "clm_9012": ["siuFlag", "ringRiskScore"],
-                    "per_marco": ["siuFlag", "ringRiskScore", "ssn"],
-                    "per_diana": ["siuFlag", "ringRiskScore", "ssn"],
-                    "per_kevin": ["siuFlag", "ringRiskScore", "ssn"],
-                    "med_vance": ["siuFlag", "ringRiskScore"],
-                },
-                "prunedNodeIds": [],
-                "summary": "Adjuster RBAC view: confidential SIU flags & SSNs redacted in-engine to prevent tipping off suspects.",
-            },
-        },
         "whatIf": {
             "title": "Flag Dr. Julian Vance & Hold Associated Payouts",
             "description": "Place a Special Investigations hold on Apex Rehab Clinic and calculate total payout leakage prevented across linked claims.",
@@ -368,14 +324,6 @@ def build_unified_quality_graph() -> dict[str, Any]:
         "explainabilityPath": ["comp_772", "dev_409", "rc_oven"],
         "explainabilitySummary": "Two transatlantic FDA Class I particulate complaints converge in 4 hops on Elastomer Stopper Lot EL-904 from HelioMed Polymers, linked directly to an unclosed curing-oven deviation (DEV-409) and overdue CAPA-2026-118.",
         "telemetry": {"dbHits": 154, "rows": 15, "elapsedMs": 8.6, "sqlJoins": 8, "sqlMs": 5410, "sqlDbHits": 2180000},
-        "personas": {
-            "qa_auditor": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full FDA QA Auditor view: complaints, deviations, CAPAs, and full batch genealogy visible."},
-            "supplier_portal": {
-                "redactedProperties": {},
-                "prunedNodeIds": ["comp_772", "comp_779", "dev_409", "capa_118"],
-                "summary": "Supplier Portal PBAC view: DENY MATCH on Complaint, Deviation, and CAPA nodes prunes 4 confidential QA records completely.",
-            },
-        },
         "whatIf": {
             "title": "Isolate Stopper Lot EL-904 & Scope Recall",
             "description": "Compute exact forward blast radius of Elastomer Stopper Lot EL-904 so only affected lots (041 & 042) are recalled while clean Lot 039 stays on market.",
@@ -441,18 +389,6 @@ def build_patient_journey() -> dict[str, Any]:
         "explainabilityPath": ["pat_01", "enc_1", "dx_t2d", "enc_4", "dx_ckd"],
         "explainabilitySummary": "Comorbidity cohort traversal connects Patient #P-4082's Type 2 Diabetes encounter through shared-condition cohort encounters (Patient #P-4119) directly to CKD Stage 3a — surfacing high-risk progression for early SGLT2i intervention.",
         "telemetry": {"dbHits": 129, "rows": 14, "elapsedMs": 7.1, "sqlJoins": 6, "sqlMs": 2940, "sqlDbHits": 980000},
-        "personas": {
-            "clinician_phi": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Attending Clinician view: full PHI (name, MRN, DOB, address) available for point-of-care decisions."},
-            "researcher_deid": {
-                "redactedProperties": {
-                    "pat_01": ["fullName", "mrn", "dob", "address"],
-                    "pat_02": ["fullName", "mrn", "dob", "address"],
-                    "pat_03": ["fullName", "mrn", "dob", "address"],
-                },
-                "prunedNodeIds": [],
-                "summary": "HIPAA De-Identified Researcher view: DENY READ {fullName, mrn, dob, address} strips all 4 PHI identifiers while preserving full clinical trajectory.",
-            },
-        },
         "whatIf": {
             "title": "Trigger Early SGLT2i Escalation at Day 30",
             "description": "Simulate moving Empagliflozin initiation from Day 94 to Day 30 across the high-risk T2D cohort.",
@@ -517,14 +453,6 @@ def build_process_monitoring_cpa() -> dict[str, Any]:
         "explainabilityPath": ["st_start", "st_celltest", "st_module", "st_bms", "st_pack", "st_eol", "ord_oem"],
         "explainabilitySummary": "DAG Longest Path identifies a zero-slack 36.0h Critical Path running straight through OP-030 Module Laser Welding (currently flagging an 81.4C thermal warning), while Aluminum Tray Milling has 4.5h of spare float.",
         "telemetry": {"dbHits": 112, "rows": 13, "elapsedMs": 6.4, "sqlJoins": 6, "sqlMs": 2610, "sqlDbHits": 890000},
-        "personas": {
-            "plant_director": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Plant Director view: full SLA penalty ($85k/day), OEE, and live IoT telemetry."},
-            "line_supervisor": {
-                "redactedProperties": {"ord_oem": ["penaltyPerDay"]},
-                "prunedNodeIds": [],
-                "summary": "Line Supervisor view: commercial SLA penalties redacted while critical-path slack and IoT warnings stay live.",
-            },
-        },
         "whatIf": {
             "title": "Simulate +6h Delay on OP-030 Laser Welding (Rollback-Safe)",
             "description": "Compute real-time Critical Path slip via parameterized Cypher (zero DB writes) when Robot Cell W4 requires an emergency lens swap.",
@@ -581,14 +509,6 @@ def build_attack_path_analysis() -> dict[str, Any]:
         "explainabilityPath": ["ep_internet", "ci_api", "id_svc", "pol_wildcard", "id_admin", "cs_vault"],
         "explainabilitySummary": "A single 6-hop toxic combination chains Public Ingress -> pod-payments-api-03 (CVE-2025-44102) -> IMDSv1 role hijack -> wildcard sts:AssumeRole -> Tier-0 Card Vault KMS decrypt.",
         "telemetry": {"dbHits": 136, "rows": 13, "elapsedMs": 6.9, "sqlJoins": 6, "sqlMs": 3420, "sqlDbHits": 1240000},
-        "personas": {
-            "ciso_full": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "CISO Full Estate view: all compute instances across team-alpha, team-beta, and team-gamma visible."},
-            "app_owner_abac": {
-                "redactedProperties": {},
-                "prunedNodeIds": ["ci_analytics", "ci_hr"],
-                "summary": "Neo4j 2026.06+ Native ABAC User Tags (`n.ownerTeam IN abac.native.user_tags()` = ['team-alpha']): 2 compute instances from team-beta & team-gamma pruned automatically!",
-            },
-        },
         "whatIf": {
             "title": "Patch CVE-2025-44102 & Enforce IMDSv2",
             "description": "Eliminate the chokepoint vulnerability on pod-payments-api-03 and recompute internet-to-Crown-Jewel reachability.",
@@ -645,17 +565,6 @@ def build_effective_access_analysis() -> dict[str, Any]:
         "explainabilityPath": ["id_alex", "grp_dev", "grp_platform", "grp_legacy", "role_sre", "ent_write", "res_erp"],
         "explainabilitySummary": "External contractor Alex Rivera inherits SOX-violating WRITE access to SAP Finance & Payroll DB through 3 levels of forgotten Entra/AD group nesting (G-VENDOR-DEV -> G-PLATFORM-READ -> orphaned G-LEGACY-OPS).",
         "telemetry": {"dbHits": 118, "rows": 13, "elapsedMs": 5.9, "sqlJoins": 7, "sqlMs": 4120, "sqlDbHits": 1620000},
-        "personas": {
-            "iam_auditor": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full IAM Auditor view: confidential SOX resources, clearance levels, and emails visible."},
-            "contractor_restricted": {
-                "redactedProperties": {
-                    "id_alex": ["clearanceLevel", "employeeEmail"],
-                    "id_priya": ["clearanceLevel", "employeeEmail"],
-                },
-                "prunedNodeIds": ["res_erp", "res_ma"],
-                "summary": "PBAC Sub-Graph view (`FOR (r:Resource) WHERE r.classification = 'public'`): 2 confidential SOX resources completely pruned + identity metadata redacted.",
-            },
-        },
         "whatIf": {
             "title": "Break Toxic Nesting on G-LEGACY-OPS",
             "description": "Remove the unreviewed NESTED_IN edge between G-PLATFORM-READ and G-LEGACY-OPS while keeping Priya Sharma's direct SRE access intact.",
@@ -782,9 +691,6 @@ def build_preview_graph(uc: dict[str, Any]) -> dict[str, Any]:
             "sqlJoins": sql_joins,
             "sqlMs": sql_ms,
             "sqlDbHits": sql_ms * 340,
-        },
-        "personas": {
-            "default_reader": {"redactedProperties": {}, "prunedNodeIds": [], "summary": f"Read-only demo role on `{uc['database']}` (0 DB writes)."}
         },
         "whatIf": {
             "title": f"Isolate High-Risk Signal ({labels[11 % len(labels)]} #11)",

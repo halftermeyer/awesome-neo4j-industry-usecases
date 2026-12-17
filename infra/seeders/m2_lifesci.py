@@ -109,10 +109,6 @@ def build_pipeline_intelligence() -> dict[str, Any]:
         "explainabilityPath": ["pi_co1", "pi_d1", "pi_pr1", "pi_d2", "pi_co2"],
         "explainabilitySummary": "4-hop target-overlap traversal reveals 2 rival Phase III assets (APX-910 & VRD-118) converging on EGFR 6 months ahead of Helios BioPharma's HLX-402 readout.",
         "telemetry": {"dbHits": 124, "rows": 14, "elapsedMs": 3.4, "sqlJoins": 7, "sqlMs": 3180, "sqlDbHits": 870000},
-        "personas": {
-            "bd_strategy_vp": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full M&A deal budgets and rival Phase III target overlap visible."},
-            "external_partner": {"redactedProperties": {"Company": ["dealBudgetUsdM"]}, "prunedNodeIds": ["pi_d3", "pi_ct3"], "summary": "Internal M&A budgets redacted and confidential ADC watch-list pruned via PBAC."},
-        },
         "whatIf": {
             "title": "Pivot HLX-402 to Co-Target EGFR + MET Resistance Cohort",
             "description": "Evaluate differentiating HLX-402 away from crowded Phase III EGFR monotherapy (0 DB writes).",
@@ -174,10 +170,6 @@ def build_publication_intelligence() -> dict[str, Any]:
         "explainabilityPath": ["pub_1", "snp_r47h", "pub_2", "dis_ad"],
         "explainabilitySummary": "Citation PageRank over PubMed + variant co-mentions surfaces the TREM2 R47H (rs75932628) microglial activation signal 18 months ahead of Phase II trial registries.",
         "telemetry": {"dbHits": 119, "rows": 13, "elapsedMs": 3.1, "sqlJoins": 6, "sqlMs": 2640, "sqlDbHits": 750000},
-        "personas": {
-            "medical_affairs": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full KOL contact details and internal scientific ratings visible."},
-            "external_agency": {"redactedProperties": {"Author": ["email"], "Publication": ["internalRating"]}, "prunedNodeIds": [], "summary": "KOL emails and internal advisory ratings masked via RBAC."},
-        },
         "whatIf": {
             "title": "Engage Top 2 Citation-Hub KOLs for Advisory Board",
             "description": "Simulate prioritizing Dr. Zhou (Broad) & Prof. Lindqvist (Karolinska) for TREM2 biomarker trial design.",
@@ -240,10 +232,6 @@ def build_patent_intelligence() -> dict[str, Any]:
         "explainabilityPath": ["pat_1", "cl_1", "cl_2", "cl_3", "tgt_1"],
         "explainabilitySummary": "Multi-tier HAS_SUBCLAIM traversal resolves 5 claim dependency levels in US-11,842,910-B2, pinpointing the exact cleavable linker subclaim blocking HER2-low ADC freedom-to-operate.",
         "telemetry": {"dbHits": 114, "rows": 13, "elapsedMs": 2.9, "sqlJoins": 7, "sqlMs": 3040, "sqlDbHits": 820000},
-        "personas": {
-            "ip_counsel": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full attorney-client FTO notes and claim trees visible."},
-            "rd_scientist": {"redactedProperties": {"Patent": ["legalCounselNote"]}, "prunedNodeIds": [], "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Design Around Claim 4 Cleavable Linker Chemistry",
             "description": "Assess clearing FTO blocker by substituting non-cleavable linker outside Claim 4 -> Claim 12 subtree.",
@@ -303,10 +291,6 @@ def build_single_omics() -> dict[str, Any]:
         "explainabilityPath": ["so_proj", "so_exp1", "so_samp1", "so_cmp1", "so_g1", "so_p1", "so_p2"],
         "explainabilitySummary": "6-hop RNA-Seq to STRING PPI traversal narrows 400 differentially expressed genes down to 6 druggable MAPK cascade hubs anchored by KRas -> RAF1 (STRING score 0.99).",
         "telemetry": {"dbHits": 131, "rows": 13, "elapsedMs": 3.6, "sqlJoins": 8, "sqlMs": 3940, "sqlDbHits": 1090000},
-        "personas": {
-            "bioinformatics_lead": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full donor biopsy codes and project budgets visible."},
-            "academic_collaborator": {"redactedProperties": {"Sample": ["donorCode"], "Project": ["budgetUsdK"]}, "prunedNodeIds": [], "summary": "Donor identifiers and internal budgets redacted via RBAC."},
-        },
         "whatIf": {
             "title": "Inhibit KRas-RAF1 Interaction Hub (Sotorasib + Pan-RAF)",
             "description": "Evaluate downstream MAPK cascade silencing from dual KRas/RAF1 hub inhibition (0 DB writes).",
@@ -368,10 +352,6 @@ def build_multi_omics() -> dict[str, Any]:
         "explainabilityPath": ["mo_g1", "mo_p1", "mo_p2", "mo_pw1", "mo_dis1"],
         "explainabilitySummary": "4-layer mechanistic chain connects Genomics (PCSK9) -> Proteomics (PCSK9-LDLR degradation) -> Metabolomics (LDL Clearance) -> Phenotype (Hypercholesterolemia), validated by Evolocumab.",
         "telemetry": {"dbHits": 108, "rows": 12, "elapsedMs": 2.9, "sqlJoins": 7, "sqlMs": 3320, "sqlDbHits": 910000},
-        "personas": {
-            "translational_vp": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full UK Biobank cohort IDs and plasma proteomics values visible."},
-            "external_consortium": {"redactedProperties": {"Disease": ["patientCohort"]}, "prunedNodeIds": [], "summary": "Cohort identifiers masked via Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Simulate PCSK9 Inhibition (Evolocumab + Statin Synergy)",
             "description": "Trace hepatocyte LDL receptor recovery across Reactome LDL Clearance pathway (0 DB writes).",
@@ -438,10 +418,6 @@ def build_drug_safety() -> dict[str, Any]:
         "explainabilityPath": ["ds_d1", "ds_case1", "ds_d2", "ds_case2", "ds_med1"],
         "explainabilitySummary": "Co-prescription graph traversal detects a 3.4x Proportional Reporting Ratio (PRR) spike for Rhabdomyolysis hospitalization when Simvastatin is co-administered with CYP3A4 inhibitor Clarithromycin.",
         "telemetry": {"dbHits": 115, "rows": 12, "elapsedMs": 3.0, "sqlJoins": 6, "sqlMs": 2760, "sqlDbHits": 780000},
-        "personas": {
-            "pharmacovigilance_md": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full FAERS reporter identifiers and patient demographics visible."},
-            "regulatory_viewer": {"redactedProperties": {"Case": ["reporterId", "patientAge"]}, "prunedNodeIds": [], "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC."},
-        },
         "whatIf": {
             "title": "Issue Contraindication Label Update for Simvastatin + Clarithromycin",
             "description": "Quantify serious hospitalization cases preventable by automated e-prescribing DDI block (0 DB writes).",
@@ -499,10 +475,6 @@ def build_chemicals_of_concern() -> dict[str, Any]:
         "explainabilityPath": ["cc_ch1", "cc_m1", "cc_m4", "cc_p1", "cc_s1"],
         "explainabilitySummary": "4-tier chemical-to-product explosion resolves PFOS aliases through sub-tier gasket compounds into $105.7M of EU-regulated medical devices made at Cork in 2.1ms.",
         "telemetry": {"dbHits": 94, "rows": 12, "elapsedMs": 2.1, "sqlJoins": 7, "sqlMs": 3650, "sqlDbHits": 980000},
-        "personas": {
-            "ehs_compliance_vp": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full supplier codes and EU revenue exposure visible."},
-            "supplier_auditor": {"redactedProperties": {"Product": ["euRevenueUsdM"], "Material": ["supplierCode"]}, "prunedNodeIds": [], "summary": "Commercial revenue and rival supplier codes masked via RBAC."},
-        },
         "whatIf": {
             "title": "Substitute PFAS-Free Elastomer in Gasket Compound #SUP-8841",
             "description": "Verify REACH Annex XVII compliance across Infusion Pump Series-9 & Dialysis Cartridge Pro (0 DB writes).",
@@ -560,10 +532,6 @@ def build_deviation_root_cause() -> dict[str, Any]:
         "explainabilityPath": ["dv_1", "dv_eq1", "dv_rc1", "dv_capa1"],
         "explainabilitySummary": "Cross-site deviation graph links 3 seemingly unrelated sterile-fill deviations across Cork, Basel, and Singapore to 1 shared Bosch FXS-5100 v4.2 valve-drift root cause, unified under CAPA-2026-088.",
         "telemetry": {"dbHits": 103, "rows": 12, "elapsedMs": 2.6, "sqlJoins": 5, "sqlMs": 2240, "sqlDbHits": 620000},
-        "personas": {
-            "global_qa_vp": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full cross-plant QA leads and CAPA savings visible."},
-            "fda_inspector": {"redactedProperties": {"Deviation": ["qaLead"], "CAPA": ["costSavingsUsdK"]}, "prunedNodeIds": [], "summary": "Internal cost metrics and individual QA names redacted via RBAC."},
-        },
         "whatIf": {
             "title": "Deploy CAPA-2026-088 Firmware Rollback Across All 3 Plants",
             "description": "Simulate closing all 3 cross-site deviations and releasing 141,000 quarantined vials (0 DB writes).",
@@ -622,10 +590,6 @@ def build_recall_traceability() -> dict[str, Any]:
         "explainabilityPath": ["rc_sup1", "rc_mat1", "rc_b1", "rc_d1"],
         "explainabilitySummary": "Forward lot-genealogy traversal isolates tainted API Lot #API-8812 to exactly 1 finished batch (#LOT-401, 18,000 vials at McKesson NE), sparing 94% of clean inventory (282,000 vials).",
         "telemetry": {"dbHits": 98, "rows": 12, "elapsedMs": 2.4, "sqlJoins": 6, "sqlMs": 2880, "sqlDbHits": 790000},
-        "personas": {
-            "recall_director": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full supplier contract values and DEA distributor licenses visible."},
-            "distributor_portal": {"redactedProperties": {"Supplier": ["contractValueUsdM"], "Distributor": ["deaLicense"]}, "prunedNodeIds": ["rc_d2", "rc_d3"], "summary": "Rival distributors pruned and contract financials redacted via PBAC."},
-        },
         "whatIf": {
             "title": "Execute Surgical Recall on #LOT-401 Only (vs Blanket Recall)",
             "description": "Compare targeted lot-level recall at McKesson NE against blanket CardioStat 20mg recall (0 DB writes).",

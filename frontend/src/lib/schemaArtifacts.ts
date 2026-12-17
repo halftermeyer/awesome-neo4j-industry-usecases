@@ -21,7 +21,6 @@ export interface DerivedNodeType {
     name: string;
     cypherType: string;
     required: boolean;
-    rbacProtected: boolean;
   }>;
   inheritedProperties: Array<{
     name: string;
@@ -590,7 +589,6 @@ export function extractGraphSchema(
       count: number;
       propTypes: Map<string, string>;
       propFreq: Map<string, number>;
-      redacted: Set<string>;
       hasAlert: boolean;
     }
   >();
@@ -600,7 +598,6 @@ export function extractGraphSchema(
       count: 0,
       propTypes: new Map<string, string>(),
       propFreq: new Map<string, number>(),
-      redacted: new Set<string>(),
       hasAlert: false,
     };
     agg.count += 1;
@@ -609,7 +606,6 @@ export function extractGraphSchema(
       if (!agg.propTypes.has(k)) agg.propTypes.set(k, inferCypherType(v));
       agg.propFreq.set(k, (agg.propFreq.get(k) || 0) + 1);
     }
-    for (const rk of n.redactedFields || []) agg.redacted.add(rk);
     labelAgg.set(n.label, agg);
   }
 
@@ -621,7 +617,6 @@ export function extractGraphSchema(
         count: 0,
         propTypes,
         propFreq,
-        redacted: new Set(),
         hasAlert: false,
       });
     }
@@ -650,8 +645,8 @@ export function extractGraphSchema(
     }
 
     const props: DerivedNodeType["properties"] = [
-      { name: "id", cypherType: "STRING", required: true, rbacProtected: false },
-      { name: "title", cypherType: "STRING", required: true, rbacProtected: false },
+      { name: "id", cypherType: "STRING", required: true },
+      { name: "title", cypherType: "STRING", required: true },
     ];
     for (const [name, cypherType] of agg.propTypes.entries()) {
       if (name === "id" || name === "title") continue;
@@ -660,7 +655,6 @@ export function extractGraphSchema(
         name,
         cypherType,
         required: agg.count > 0 && freq === agg.count,
-        rbacProtected: agg.redacted.has(name),
       });
     }
 
@@ -903,7 +897,6 @@ export function generateOntologyGraphSpec(
         name: p.name,
         type: p.cypherType,
         required: p.required,
-        ...(p.rbacProtected ? { securityPolicy: "RBAC DENY READ for restricted personas" } : {}),
       })),
       inheritedProperties: nt.inheritedProperties.map((ip) => ({
         name: ip.name,

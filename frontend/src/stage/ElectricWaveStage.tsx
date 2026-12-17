@@ -461,7 +461,6 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         const prT = projMap.get(tgt.id);
         if (!p3S || !p3T || !prS?.visible || !prT?.visible) continue;
 
-        const prunedEdge = Boolean(src.prunedByRbac || tgt.prunedByRbac);
         const pathEntry = explainEdgeStepMap.get(`${src.id}->${tgt.id}`);
         const isExplainEdge =
           Boolean(pathEntry) ||
@@ -507,20 +506,6 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         const isSpotlight = !focusId || (litSet.has(src.id) && litSet.has(tgt.id));
         const avgFog = (prS.fog + prT.fog) * 0.5;
         const archH = isExplainEdge ? 22 : 12;
-
-        if (prunedEdge) {
-          ctx.save();
-          ctx.strokeStyle = "rgba(255, 77, 94, 0.32)";
-          ctx.setLineDash([4, 6]);
-          ctx.lineWidth = 1.0;
-          ctx.beginPath();
-          const mid = project3D(eval3DArc(from3, to3, 10, 0.5), cam, cx, cy);
-          ctx.moveTo(prS.sx, prS.sy);
-          ctx.quadraticCurveTo(mid.sx, mid.sy, prT.sx, prT.sy);
-          ctx.stroke();
-          ctx.restore();
-          continue;
-        }
 
         // Base hair-thin additive filament
         ctx.save();
@@ -683,32 +668,12 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         const isDragged = nodeDragRef.current.active && nodeDragRef.current.nodeId === n.id;
         const isSpotlight = !focusId || litSet.has(n.id);
         const isWhatIfHit = whatIfActive && whatIfSet.has(n.id);
-        const isPruned = Boolean(n.prunedByRbac);
-        const hasRedacted = Boolean(n.redactedFields && n.redactedFields.length > 0);
 
         // Unified :Label color from shared buildLabelColorMap (exact match with GraphModelView!)
         const labelColor = labelColorMap.get(n.label) || industryColor;
         const nodeColor = gdsActive
           ? COMMUNITY_PALETTE[n.community % COMMUNITY_PALETTE.length]
           : labelColor;
-
-        // Pruned by Neo4j PBAC / ABAC -> compact 3D red dashed wireframe cage
-        if (isPruned) {
-          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 13, 0.4, t * 0.5, "#ff4d5e", 0.72 * proj.fog, 1.3, true);
-          draw3DOrbitalRing(ctx, cam, cx, cy, p3, 13, -0.9, -t * 0.4, "#ff4d5e", 0.52 * proj.fog, 1.1, true);
-          ctx.save();
-          ctx.globalAlpha = 0.85 * proj.fog;
-          ctx.font = '700 8.5px "Fira Code", monospace';
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = "#ff4d5e";
-          ctx.fillText("PRUNED", proj.sx, proj.sy);
-          ctx.font = '500 9.5px "Public Sans", sans-serif';
-          ctx.fillStyle = isLight ? "#991b1b" : "rgba(255, 165, 175, 0.82)";
-          ctx.fillText(`:${n.label}`, proj.sx, proj.sy + radius + 9);
-          ctx.restore();
-          continue;
-        }
 
         // Explicit visibility rule:
         //  - In Aha! mode: reached path nodes turn ON full alpha = 1.0 (unreached / off-path dim softly to 0.22)
@@ -815,24 +780,6 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
             proj.sx,
             proj.sy - radius - 4
           );
-          ctx.restore();
-        }
-
-        // RBAC Redacted Shield Indicator
-        if (hasRedacted) {
-          const bx = proj.sx + radius * 0.85;
-          const by = proj.sy - radius * 0.85;
-          ctx.save();
-          ctx.globalAlpha = Math.max(0.45, nodeAlpha);
-          ctx.fillStyle = "#ffa24d";
-          ctx.beginPath();
-          ctx.arc(bx, by, Math.max(4.5, 5.5 * proj.scale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.font = '800 7.5px "Fira Code", monospace';
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = "#081024";
-          ctx.fillText("R", bx, by + 0.5);
           ctx.restore();
         }
 
@@ -1021,7 +968,7 @@ export const ElectricWaveStage: React.FC<ElectricWaveStageProps> = ({
         }}
         onDoubleClick={(e) => {
           const hit = hitNode(e.clientX, e.clientY);
-          if (hit && !hit.node.prunedByRbac) {
+          if (hit) {
             onRerootNode(hit.node.id);
           }
         }}

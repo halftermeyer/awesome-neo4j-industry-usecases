@@ -12,8 +12,7 @@
       "V",
       "E",
       "S",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "betweenness",
@@ -52,22 +51,6 @@
       "paramKey": "excludedNodeId",
       "paramValue": "SRV-BASTION-01"
     },
-    "rbacPersonas": [
-      {
-        "id": "admin",
-        "label": "CISO (Full Enterprise Estate)",
-        "neo4jRole": "ciso_full",
-        "summary": "Complete visibility across all cloud accounts, endpoints, choke points, and P0 crown-jewel datastores.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO ciso_full;"
-      },
-      {
-        "id": "team_alpha",
-        "label": "Team-Alpha Owner (ABAC Tag)",
-        "neo4jRole": "app_owner_abac",
-        "summary": "Neo4j 2026.10 Native User Tag ABAC (`ownerTeam IN abac.native.user_tags()`) scopes visibility strictly to Team-Alpha assets.",
-        "privilegeCypher": "CREATE USER demo_team_alpha SET TAGS ['team-alpha'];\nGRANT READ {*} ON GRAPH cybersecurity FOR (n:ComputeInstance) WHERE n.ownerTeam IN abac.native.user_tags() TO app_owner_abac;\n"
-      }
-    ],
     "narrative": {
       "tagline": "Think in paths to sever lateral movement at a single choke point.",
       "hook": "An attacker lands on an unpatched public API gateway\u2014watch them pivot laterally through 5 hops straight into your P0 Customer Payment Lake.",
@@ -85,6 +68,7 @@
       "sqlQuery": "WITH RECURSIVE lateral AS (\n  SELECT src, dst, 1 AS hop FROM net_reach WHERE src IN (SELECT id FROM public_endpoints)\n  UNION ALL SELECT l.src, n.dst, l.hop + 1 FROM lateral l JOIN net_reach n ON l.dst = n.src WHERE l.hop < 6\n) SELECT * FROM lateral JOIN iam_grants g ON ... WHERE g.service_tier = 'P0';\n"
     }
   },
+  "disposableDatabase": "uc-attack-path-analysis",
   "rootId": "ep_internet",
   "nodes": [
     {
@@ -502,21 +486,6 @@
     "sqlJoins": 6,
     "sqlMs": 3420,
     "sqlDbHits": 1240000
-  },
-  "personas": {
-    "ciso_full": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "CISO Full Estate view: all compute instances across team-alpha, team-beta, and team-gamma visible."
-    },
-    "app_owner_abac": {
-      "redactedProperties": {},
-      "prunedNodeIds": [
-        "ci_analytics",
-        "ci_hr"
-      ],
-      "summary": "Neo4j 2026.06+ Native ABAC User Tags (`n.ownerTeam IN abac.native.user_tags()` = ['team-alpha']): 2 compute instances from team-beta & team-gamma pruned automatically!"
-    }
   },
   "whatIf": {
     "title": "Patch CVE-2025-44102 & Enforce IMDSv2",

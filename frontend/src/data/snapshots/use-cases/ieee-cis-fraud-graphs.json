@@ -11,8 +11,7 @@
     "pillars": [
       "V",
       "E",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "fastRP",
@@ -57,24 +56,9 @@
       "joinCount": 6,
       "estimatedSqlMs": 7800,
       "sqlQuery": "SELECT t.*, COUNT(DISTINCT c.id) OVER (PARTITION BY t.device_id) FROM transactions t\nJOIN cards c ON t.card_id = c.id JOIN devices d ON t.device_id = d.id;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "ml_fraud_lead",
-        "label": "ML Fraud Lead (Full)",
-        "neo4jRole": "ml_fraud_lead",
-        "summary": "Full card BIN/hash metadata and FastRP graph features visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ml_fraud_lead;"
-      },
-      {
-        "id": "model_auditor",
-        "label": "Model Auditor (PCI Masked)",
-        "neo4jRole": "model_auditor",
-        "summary": "Card hashes and email domains masked via Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO model_auditor;\nDENY READ {panHash} ON GRAPH finserv_tx NODES Card TO model_auditor;\nDENY READ {domain} ON GRAPH finserv_tx NODES Email TO model_auditor;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-ieee-cis-fraud-graphs",
   "rootId": "ie_tx1",
   "nodes": [
     {
@@ -476,25 +460,6 @@
     "sqlJoins": 7,
     "sqlMs": 3480,
     "sqlDbHits": 960000
-  },
-  "personas": {
-    "ml_fraud_lead": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full card BIN/hash metadata and FastRP graph features visible."
-    },
-    "model_auditor": {
-      "redactedProperties": {
-        "Card": [
-          "panHash"
-        ],
-        "Email": [
-          "domain"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Card hashes and email domains masked via Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Blacklist Android Emulator #E-492 & Disposable Email",

@@ -11,8 +11,7 @@
     "pillars": [
       "V",
       "E",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "pageRank"
@@ -54,22 +53,6 @@
       "estimatedSqlMs": 3600,
       "sqlQuery": "SELECT a.name, p.title FROM authors a JOIN pub_authors pa ON a.id = pa.author_id\nJOIN publications p ON p.id = pa.pub_id JOIN pub_mentions pm ON pm.pub_id = p.id;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "medical_affairs",
-        "label": "Medical Affairs (Full)",
-        "neo4jRole": "medical_affairs",
-        "summary": "Full KOL contact details and internal scientific ratings visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO medical_affairs;"
-      },
-      {
-        "id": "external_agency",
-        "label": "External Agency (Redacted)",
-        "neo4jRole": "external_agency",
-        "summary": "KOL emails and internal advisory ratings masked via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO external_agency;\nDENY READ {email} ON GRAPH lifesci_rd NODES Author TO external_agency;\nDENY READ {internalRating} ON GRAPH lifesci_rd NODES Publication TO external_agency;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "publication_landscape",
@@ -103,6 +86,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-publication-intelligence",
   "rootId": "pub_1",
   "nodes": [
     {
@@ -555,25 +539,6 @@
     "sqlJoins": 6,
     "sqlMs": 2640,
     "sqlDbHits": 750000
-  },
-  "personas": {
-    "medical_affairs": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full KOL contact details and internal scientific ratings visible."
-    },
-    "external_agency": {
-      "redactedProperties": {
-        "Author": [
-          "email"
-        ],
-        "Publication": [
-          "internalRating"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "KOL emails and internal advisory ratings masked via RBAC."
-    }
   },
   "whatIf": {
     "title": "Engage Top 2 Citation-Hub KOLs for Advisory Board",

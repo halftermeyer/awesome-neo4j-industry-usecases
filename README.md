@@ -2,74 +2,48 @@
 
 **[Live Site](https://halftermeyer.github.io/awesome-neo4j-industry-usecases/)** — browse all 37 use cases interactively, no backend required.
 
-An executive-grade, multi-user interactive showcase covering all **37 Neo4j Industry Use Cases** across **6 industry verticals**, powered by **Neo4j Aura Business Critical (Multi-DB)**, **Aura Graph Analytics (Serverless GDS Sessions)**, and native **RBAC / PBAC / ABAC** security.
+An interactive showcase covering all **37 Neo4j Industry Use Cases** across **6 industry verticals**, powered by:
 
-Inspired by `halftermeyer/AoC-2026`'s nocturnal electric-wave stagecraft and Neo4j's `#graph` ↔ `#list` sitemap navigator, Milestone 1 delivers the complete **37-node Interactive Graph Atlas** plus **8 cross-industry Flagship Demos** (with interactive preview graphs for the remaining 29 catalog entries) and runs seamlessly in both **Live Aura Mode** and **Zero-Dependency Offline Snapshot Mode**.
+- **Disposable Per-Use-Case Neo4j Databases (Relate / Local Neo4j Enterprise):** Each use case gets its own isolated database (`uc-<use-case-id>`) running pure Cypher 25 with no APOC plugin and no RBAC/PBAC/ABAC layer, so official read and write queries (such as Configurable BOM `5.1 Get Variant`) execute for real and reset or drop cleanly per run.
+- **Aura Graph Analytics (AGA) Standalone Serverless GDS Sessions:** Aura is used solely for serverless GDS compute via the Python `graphdatascience` client as a pass-through. Local/Relate disposable databases run GDS projections directly via `GraphDataScience`, while AGA serverless sessions receive the graph over Arrow/DataFrame upload (`gds.graph.construct`) and execute built-in GDS algorithms only (custom Java Pregel JARs are not supported on AGA serverless).
+- **Zero-Dependency Offline Snapshot Mode:** All 37 use cases run seamlessly with zero credentials or running database.
 
 ---
 
-## Key Capabilities (Milestone 1)
+## Key Capabilities
 
-- **37-Node Interactive Graph Atlas (`#graph` ↔ `#list` + `⌘K` Command Palette):** Deterministic 6-constellation layout across Financial Services, Cybersecurity, Life Sciences & Healthcare, Manufacturing, Insurance, and Industry-Agnostic use cases with Pillar filtering (`Value`, `Explainability`, `RBAC/Gov`, `Multi-Hop`, `Serverless GDS`).
+- **37-Node Interactive Graph Atlas (`#graph` ↔ `#list` + `⌘K` Command Palette):** Deterministic 6-constellation layout across Financial Services, Cybersecurity, Life Sciences & Healthcare, Manufacturing, Insurance, and Industry-Agnostic use cases with Pillar filtering (`Value`, `Explainability`, `Multi-Hop`, `Serverless GDS`).
 - **60fps Electric Wave Traversal Stage:** Hop-by-hop plasma waves radiating from the root entity (double-click any node to dynamically re-root BFS traversal), **Story Playback vs. Lightning Speed** toggle (`S`), **X-Ray mode** (`X`), Explainability Path Ribbon, and interactive Node Inspector.
-- **8 Cross-Industry Live Flagship Demos:**
-  1. `ubo-company-ownership` — Company Ownership & UBO (`finserv_corp`)
-  2. `account-takeover-fraud` — Account Takeover (ATO) Fraud (`finserv_tx`)
-  3. `claims-fraud` — Staged-Accident Claims Fraud (`insurance`)
-  4. `unified-quality-graph` — Unified GMP Quality Graph (`lifesci_cq`)
-  5. `patient-journey` — Longitudinal Patient Journey (`lifesci_cq`)
-  6. `process-monitoring-cpa` — Shop-Floor Critical Path Analysis (`manufacturing`)
-  7. `attack-path-analysis` — Lateral-Movement Attack Path Analysis (`cybersecurity`)
-  8. `effective-access-analysis` — IAM Effective Access Analysis (`agnostic_ent`)
-- **Live Neo4j RBAC / PBAC / ABAC Persona Switcher:** Instant visual redaction & sub-graph pruning diff (`DENY READ` on PII/PHI/SIU fields, `DENY MATCH` on QA complaints, `FOR (r:Resource) WHERE r.classification = 'public'`, and Neo4j 2026.06+ native user tags `abac.native.user_tags()`).
-- **Multi-User Concurrency & Zero-Write Safety:**
-  - Read-only RBAC roles + `RoutingControl.READ` Bolt pools.
-  - Interactive What-If simulations execute inside strict ACID `tx.rollback()` isolation (`0` persisted writes).
-  - Single shared pooled **Aura Graph Analytics** serverless session (`asyncio.Lock`, `.stream()`-only, singleflight request coalescing, short-TTL caching, SSE progress fan-out, and one-click Teardown).
+- **Verbatim Official Cypher Queries:** Official Neo4j Industry Use Case queries from Antora documentation are preserved verbatim across all 28 documented use cases.
+- **Disposable Per-Use-Case Database Lifecycle:**
+  - `POST /api/use-cases/{id}/execute` — execute Cypher (read or write) on `uc-<id>` with optional `resetBefore` / `dropAfter`.
+  - `POST /api/use-cases/{id}/reset` — `CREATE OR REPLACE DATABASE \`uc-<id>\` WAIT` + pure-Cypher seed.
+  - `DELETE /api/use-cases/{id}/database` — `DROP DATABASE \`uc-<id>\` IF EXISTS WAIT`.
+- **Python `graphdatascience` Pass-Through (Local GDS & AGA Serverless):**
+  - Disposable local/Relate DB: `GraphDataScience` projects (`gds.graph.project`), streams built-in algorithms, and drops the projection.
+  - Standalone AGA serverless session: `GdsSessions` + Arrow/DataFrame upload via `gds.graph.construct(name, nodes_df, rels_df)` with singleflight coalescing, short-TTL caching, SSE progress fan-out, and one-click Teardown.
 - **Nocturnal Stage + Boardroom Light Theme:** One-click projector-ready light mode toggle and full presenter keyboard navigation (`←`/`→`, `Space`, `R`, `S`, `X`, `G`/`Esc`, `⌘K`).
 
 ---
 
 ## Environment Variables
 
-Copy `.env.example` to `.env` (never commit real credentials). When these variables are unset, the backend and frontend automatically run in **Offline Snapshot Mode** with all 37 use cases fully interactive. When set, the app automatically switches to **Live AuraDB + Aura Graph Analytics Mode**.
+Copy `.env.example` to `.env` (never commit real credentials). When these variables are unset, the backend and frontend automatically run in **Offline Snapshot Mode** with all 37 use cases fully interactive.
 
-| Variable | Required for Live Mode | Default | Description |
+| Variable | Required for | Default | Description |
 | --- | --- | --- | --- |
-| `NEO4J_URI` | Yes | *(unset → offline)* | Neo4j Aura Business Critical connection URI (`neo4j+s://...`) |
-| `NEO4J_USERNAME` | Yes | *(unset → offline)* | Database username |
-| `NEO4J_PASSWORD` | Yes | *(unset → offline)* | Database password |
-| `AURA_API_CLIENT_ID` | For live AGA / Multi-DB API | *(unset)* | Neo4j Aura API OAuth client ID |
-| `AURA_API_CLIENT_SECRET` | For live AGA / Multi-DB API | *(unset)* | Neo4j Aura API OAuth client secret |
-| `AURA_INSTANCEID` | For live AGA / Multi-DB API | *(unset)* | Aura Business Critical instance ID (no underscore before `ID`) |
-| `AURA_INSTANCENAME` | Optional metadata | *(unset)* | Aura Business Critical instance name |
-| `AGA_SESSION_MEMORY` | Optional | `m_4GB` | Aura Graph Analytics serverless session memory tier (`m_2GB`, `m_4GB`, `m_8GB`, etc.) |
+| `NEO4J_URI` | Live disposable DBs | *(unset → offline)* | Local Relate / Neo4j Enterprise Bolt URI (`bolt://localhost:7687`) |
+| `NEO4J_USERNAME` | Live disposable DBs | *(unset → offline)* | Local Neo4j username |
+| `NEO4J_PASSWORD` | Live disposable DBs | *(unset → offline)* | Local Neo4j password |
+| `DISPOSABLE_DB_PREFIX` | Optional | `uc-` | Prefix for per-use-case disposable database names (`uc-<id>`) |
+| `DISPOSABLE_DB_AUTO_DROP` | Optional | `false` | Automatically drop disposable DB after `/execute` |
+| `AURA_API_CLIENT_ID` | AGA serverless GDS | *(unset)* | Neo4j Aura API OAuth client ID (AGA only) |
+| `AURA_API_CLIENT_SECRET` | AGA serverless GDS | *(unset)* | Neo4j Aura API OAuth client secret (AGA only) |
+| `AURA_TENANT_ID` | Optional (AGA) | *(unset)* | Optional Aura tenant/project ID for standalone AGA sessions |
+| `AGA_CLOUD_LOCATION` | Optional (AGA) | *(unset)* | Optional cloud location for standalone AGA (e.g. `gcp:europe-west1`) |
+| `AGA_SESSION_MEMORY` | Optional (AGA) | `m_4GB` | Aura Graph Analytics serverless session memory tier (`m_2GB`, `m_4GB`, `m_8GB`, etc.) |
 
 Additional optional runtime guardrails (all have sensible defaults in `.env.example`): `DEMO_MODE` (`auto` | `live` | `offline`), `AGA_POOL_SESSION_NAME`, `AGA_TTL_MINUTES` (`30`), `AGA_CACHE_TTL_SECONDS` (`120`), `MAX_CONCURRENT_AGA_JOBS` (`3`).
-
----
-
-## 9 Canonical Domain Databases (Aura Business Critical Multi-DB)
-
-Database names are used directly as-is with no prefix:
-
-| Database | Scope |
-| --- | --- |
-| `catalog` | 37-node Atlas Meta-Graph & curated tour playlists |
-| `finserv_tx` | Retail banking transactions, ATO, synthetic ID, fraud rings, mules |
-| `finserv_corp` | Investment banking, UBO ownership, mutual funds, portfolio contagion |
-| `insurance` | Claims fraud rings & sequential quote-manipulation fraud |
-| `lifesci_rd` | Competitive intelligence & single/multi-omics R&D |
-| `lifesci_cq` | Clinical patient journey, drug safety (FAERS), GMP unified quality graph |
-| `manufacturing` | EV route planning, configurable BOM, engineering traceability, process CPA |
-| `cybersecurity` | Unified Security Knowledge Graph (VPEM, attack path analysis, SBOM) |
-| `agnostic_ent` | Entity resolution, IT service blast radius, IAM effective access analysis |
-
-### Recommended Aura Business Critical Sizing
-
-- **Presenter / Small Team (1–10 concurrent users):** **8 GB RAM** Aura Business Critical instance + 1 shared `m_2GB` or `m_4GB` Aura Graph Analytics session.
-- **Workshops & Public Multi-User Events (50–100+ concurrent users):** **16 GB RAM** Aura Business Critical instance + 1 shared `m_4GB` AGA session with singleflight coalescing (`MAX_CONCURRENT_AGA_JOBS=3`).
-- **Mass-Audience Keynotes (500+ QR viewers):** Serve the static offline snapshot build (`cd frontend && npm run build`) from any CDN/static host for zero Aura load.
 
 ---
 
@@ -91,41 +65,34 @@ npm run dev
 
 Open `http://localhost:5173`.
 
-### 2. Run with Docker Compose
+### 2. Manage Disposable Per-Use-Case Databases (Relate / Local Neo4j Enterprise)
+
+Every CLI command defaults to `--dry-run`; pass `--apply` once your local `.env` variables are exported:
 
 ```bash
-cp .env.example .env   # optionally fill in Aura credentials
-docker compose up --build
-```
+# List disposable database names for all 37 use cases
+python3 infra/relate/manage_disposable_dbs.py list
 
-### 3. Provision & Seed Live Aura Business Critical (Dry-Run by Default)
+# Reset (CREATE OR REPLACE DATABASE + pure-Cypher seed) one use case
+python3 infra/relate/manage_disposable_dbs.py reset --use-case configurable-bom --apply
 
-Every provisioning script defaults to `--dry-run`; pass `--apply` once your `.env` secrets are exported:
+# Drop a disposable database after a run
+python3 infra/relate/manage_disposable_dbs.py drop --use-case configurable-bom --apply
 
-```bash
-# 1. Provision the 9 domain databases via Aura API v2beta1
-python3 infra/aura/provision_multidb.py          # dry-run
-python3 infra/aura/provision_multidb.py --apply  # live apply
-
-# 2. Apply read-only RBAC / PBAC / ABAC roles & demo users on `system` DB
-python3 infra/security/apply_rbac.py             # dry-run
-python3 infra/security/apply_rbac.py --apply     # live apply
-
-# 3. Idempotently seed `catalog` + 8 flagship demos
-python3 infra/seeders/seed_aura.py               # dry-run
-python3 infra/seeders/seed_aura.py --apply       # live apply
-
-# 4. Regenerate offline JSON snapshots (if catalog/data changed)
+# Regenerate offline JSON snapshots (if catalog/data changed)
 python3 infra/seeders/generate_snapshots.py
 ```
 
-### 4. Build Static Offline Bundle
+### 3. Run Tests & CI Checks
 
 ```bash
+# Backend pytest suite
+pytest backend/tests/test_api.py
+
+# Frontend TypeScript + official query CI checks
 cd frontend
-npm run typecheck
+npm run ci
 npm run build
-# Deploy frontend/dist/ to any static host — all 37 use cases work with zero backend.
 ```
 
 ---
@@ -134,8 +101,8 @@ npm run build
 
 | Key | Action |
 | --- | --- |
-| `⌘K` / `Ctrl+K` | Open Command Palette (fuzzy search across 37 use cases, 9 DBs, 5 playlists) |
-| `→` / `←` | Next / Previous stop in active Guided Tour playlist |
+| `⌘K` / `Ctrl+K` | Open Command Palette (fuzzy search across 37 use cases & playlists) |
+| `→` / `←` | Step slide beats (or `Shift+→` / `Shift+←` for next/previous use case) |
 | `Space` | Play / Pause Guided Tour auto-advance timer ring |
 | `R` | Replay Electric Wave traversal from active root node |
 | `S` | Toggle **Story Playback** vs. **Lightning Speed** wave velocity |

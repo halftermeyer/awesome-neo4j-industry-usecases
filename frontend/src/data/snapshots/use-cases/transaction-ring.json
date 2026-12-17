@@ -46,22 +46,6 @@
       "estimatedSqlMs": 28000,
       "sqlQuery": "SELECT t1.src FROM tx t1\nJOIN tx t2 ON t1.dst = t2.src JOIN tx t3 ON t2.dst = t3.src\nJOIN tx t4 ON t3.dst = t4.src JOIN tx t5 ON t4.dst = t5.src\nJOIN tx t6 ON t5.dst = t6.src AND t6.dst = t1.src;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "aml_officer",
-        "label": "AML Officer (Full)",
-        "neo4jRole": "aml_officer",
-        "summary": "Full IBAN and beneficial account owner visibility.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO aml_officer;"
-      },
-      {
-        "id": "ops_reviewer",
-        "label": "Ops Reviewer (IBAN Masked)",
-        "neo4jRole": "ops_reviewer",
-        "summary": "Customer IBANs and owner names masked by Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO ops_reviewer;\nDENY READ {iban, owner} ON GRAPH finserv_tx NODES Account TO ops_reviewer;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "simple_ring_v59",
@@ -95,6 +79,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-transaction-ring",
   "rootId": "acc_r1",
   "nodes": [
     {
@@ -496,23 +481,6 @@
     "sqlJoins": 8,
     "sqlMs": 5420,
     "sqlDbHits": 1480000
-  },
-  "personas": {
-    "aml_officer": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full IBAN and beneficial account owner visibility."
-    },
-    "ops_reviewer": {
-      "redactedProperties": {
-        "Account": [
-          "iban",
-          "owner"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Customer IBANs and owner names masked by Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Intercept Cycle at Layer 2 (Acct #7703)",

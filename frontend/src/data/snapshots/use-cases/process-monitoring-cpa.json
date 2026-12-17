@@ -11,8 +11,7 @@
     "pillars": [
       "V",
       "E",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "dagLongestPath"
@@ -99,24 +98,9 @@
       "joinCount": 8,
       "estimatedSqlMs": 12400,
       "sqlQuery": "WITH RECURSIVE dag_paths AS (\n  SELECT job_id, duration, duration AS total_dur FROM jobs WHERE is_start = true\n  UNION ALL SELECT e.to_job, j.duration, d.total_dur + j.duration\n  FROM dag_paths d JOIN job_deps e ON d.job_id = e.from_job JOIN jobs j ON j.id = e.to_job\n) SELECT * FROM dag_paths ORDER BY total_dur DESC LIMIT 1;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "plant_director",
-        "label": "Plant Director (Full)",
-        "neo4jRole": "plant_director",
-        "summary": "Plant Director view: full SLA penalty ($85k/day), OEE, and live IoT telemetry.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO plant_director;"
-      },
-      {
-        "id": "line_supervisor",
-        "label": "Line Supervisor (SLA Redacted)",
-        "neo4jRole": "line_supervisor",
-        "summary": "Line Supervisor view: commercial SLA penalties redacted while critical-path slack and IoT warnings stay live.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO line_supervisor;\nDENY READ {penaltyPerDay} ON GRAPH manufacturing NODES ord_oem TO line_supervisor;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-process-monitoring-cpa",
   "rootId": "st_start",
   "nodes": [
     {
@@ -686,22 +670,6 @@
     "sqlJoins": 6,
     "sqlMs": 2610,
     "sqlDbHits": 890000
-  },
-  "personas": {
-    "plant_director": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Plant Director view: full SLA penalty ($85k/day), OEE, and live IoT telemetry."
-    },
-    "line_supervisor": {
-      "redactedProperties": {
-        "ord_oem": [
-          "penaltyPerDay"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Line Supervisor view: commercial SLA penalties redacted while critical-path slack and IoT warnings stay live."
-    }
   },
   "whatIf": {
     "title": "Simulate +6h Delay on OP-030 Laser Welding (Rollback-Safe)",

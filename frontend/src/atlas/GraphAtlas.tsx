@@ -22,7 +22,6 @@ const PILLARS: Array<{ code: PillarCode | "ALL"; label: string }> = [
   { code: "ALL", label: "All 37" },
   { code: "V", label: "Value" },
   { code: "E", label: "Explainability" },
-  { code: "G", label: "RBAC / Gov" },
   { code: "M", label: "Multi-Hop" },
   { code: "A", label: "Serverless GDS" },
 ];

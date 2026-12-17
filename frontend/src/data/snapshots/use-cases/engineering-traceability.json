@@ -48,22 +48,6 @@
       "estimatedSqlMs": 7400,
       "sqlQuery": "WITH RECURSIVE req_chain AS (...) SELECT * FROM customer_requests cr\nJOIN req_chain rc ON ... JOIN designs d ON ... JOIN test_cases tc ON ...;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "chief_safety_eng",
-        "label": "Chief Safety Eng (Full)",
-        "neo4jRole": "chief_safety_eng",
-        "summary": "Full OEM contract penalties and ASIL-D HIL audit trail visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO chief_safety_eng;"
-      },
-      {
-        "id": "tuv_auditor",
-        "label": "T\u00dcV Auditor (Commercial Masked)",
-        "neo4jRole": "tuv_auditor",
-        "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO tuv_auditor;\nDENY READ {contractPenaltyUsdK} ON GRAPH manufacturing NODES CustomerRequest TO tuv_auditor;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "customer_request_lookup",
@@ -97,6 +81,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-engineering-traceability",
   "rootId": "et_cr1",
   "nodes": [
     {
@@ -491,22 +476,6 @@
     "sqlJoins": 6,
     "sqlMs": 2190,
     "sqlDbHits": 590000
-  },
-  "personas": {
-    "chief_safety_eng": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full OEM contract penalties and ASIL-D HIL audit trail visible."
-    },
-    "tuv_auditor": {
-      "redactedProperties": {
-        "CustomerRequest": [
-          "contractPenaltyUsdK"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Commercial contract penalties redacted while preserving 100% ISO-26262 traceability."
-    }
   },
   "whatIf": {
     "title": "Patch Firmware v3.1-RC3 Watchdog ISR (-4.1ms Latency)",

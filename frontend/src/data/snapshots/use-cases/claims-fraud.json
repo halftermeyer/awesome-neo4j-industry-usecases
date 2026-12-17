@@ -11,8 +11,7 @@
     "pillars": [
       "V",
       "E",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "louvain",
@@ -51,22 +50,6 @@
       "USES_PHONE",
       "WITNESS_IN"
     ],
-    "rbacPersonas": [
-      {
-        "id": "admin",
-        "label": "SIU Lead Investigator",
-        "neo4jRole": "siu_investigator",
-        "summary": "Sees full collusive ring including SIU fraud scores, medical provider flags, and claimant details.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO siu_investigator;"
-      },
-      {
-        "id": "adjuster",
-        "label": "Claims Adjuster (SIU Hidden)",
-        "neo4jRole": "claims_adjuster",
-        "summary": "Neo4j DENY READ masks confidential SIU investigation flags and ringRiskScore properties.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH insurance ELEMENTS * TO claims_adjuster;\nDENY READ {siuFlag, ringRiskScore, ssn} ON GRAPH insurance NODES Claimant, Claim, MedicalProfessional TO claims_adjuster;\n"
-      }
-    ],
     "narrative": {
       "tagline": "Uncover staged-accident rings hiding behind legitimate-looking claims.",
       "hook": "Seven separate auto injury claims pass automated rules\u2014until you see they rotate the same 3 vehicles, 1 chiropractic clinic, and 1 collision shop.",
@@ -104,6 +87,7 @@
       "sqlQuery": "SELECT cl1.id, m.id, COUNT(DISTINCT c.id) FROM claimants cl1\nJOIN claims c ON c.claimant_id = cl1.id\nJOIN claim_vehicles cv ON cv.claim_id = c.id\nJOIN vehicles v ON v.id = cv.vehicle_id\nJOIN treatments tr ON tr.claimant_id = cl1.id\nJOIN medical_pros m ON m.id = tr.provider_id\nGROUP BY cl1.id, m.id HAVING COUNT(DISTINCT c.id) > 2;\n"
     }
   },
+  "disposableDatabase": "uc-claims-fraud",
   "rootId": "clm_8821",
   "nodes": [
     {
@@ -657,50 +641,6 @@
     "sqlJoins": 7,
     "sqlMs": 3890,
     "sqlDbHits": 1460000
-  },
-  "personas": {
-    "siu_investigator": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "SIU Lead view: ringRiskScore, siuFlag, and SSN markers exposed for fraud referral."
-    },
-    "claims_adjuster": {
-      "redactedProperties": {
-        "clm_8821": [
-          "siuFlag",
-          "ringRiskScore"
-        ],
-        "clm_8904": [
-          "siuFlag",
-          "ringRiskScore"
-        ],
-        "clm_9012": [
-          "siuFlag",
-          "ringRiskScore"
-        ],
-        "per_marco": [
-          "siuFlag",
-          "ringRiskScore",
-          "ssn"
-        ],
-        "per_diana": [
-          "siuFlag",
-          "ringRiskScore",
-          "ssn"
-        ],
-        "per_kevin": [
-          "siuFlag",
-          "ringRiskScore",
-          "ssn"
-        ],
-        "med_vance": [
-          "siuFlag",
-          "ringRiskScore"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Adjuster RBAC view: confidential SIU flags & SSNs redacted in-engine to prevent tipping off suspects."
-    }
   },
   "whatIf": {
     "title": "Flag Dr. Julian Vance & Hold Associated Payouts",
