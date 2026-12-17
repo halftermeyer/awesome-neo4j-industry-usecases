@@ -160,6 +160,8 @@ export interface TelemetryData {
   sqlMs: number;
   sqlDbHits: number;
   liveVerified?: boolean;
+  executionMode?: "live" | "offline" | "precomputed";
+  precomputedReason?: string;
 }
 
 export interface UseCaseGraphPayload {

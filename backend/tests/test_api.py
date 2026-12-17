@@ -558,6 +558,63 @@ def test_no_antora_ucs_hide_generated_cypher(client: TestClient) -> None:
         assert narr.get("businessTakeaway"), f"{uid} missing narrative businessTakeaway"
 
 
+def test_transaction_ring_and_ubo_are_pure_cypher25_no_apoc(client: TestClient) -> None:
+    """Verify transaction-ring (coll.distinct) and ubo-company-ownership (QPP TRAIL) use pure Cypher 25 with zero APOC."""
+    tr = client.get("/api/use-cases/transaction-ring").json()["useCase"]
+    assert "CYPHER 25" in tr["cypherQuery"]
+    assert "coll.distinct(" in tr["cypherQuery"]
+    assert contains_apoc(tr["cypherQuery"]) is False
+    for q in tr["officialQueries"]:
+        assert contains_apoc(q["cypher"]) is False, f"transaction-ring/{q['id']} still contains APOC"
+        if q["id"] in ("ring_with_dates", "ring_with_amounts", "ring_full_pattern"):
+            assert "CYPHER 25" in q["cypher"]
+            assert "coll.distinct(" in q["cypher"]
+
+    ubo = client.get("/api/use-cases/ubo-company-ownership").json()["useCase"]
+    assert "CYPHER 25" in ubo["cypherQuery"]
+    assert "-[:OWNS]-+" in ubo["cypherQuery"]
+    assert contains_apoc(ubo["cypherQuery"]) is False
+    for q in ubo["officialQueries"]:
+        assert contains_apoc(q["cypher"]) is False, f"ubo-company-ownership/{q['id']} still contains APOC"
+
+    # quote-fraud and entity-resolution-agnostic remain untouched and serve precomputed results
+    for uid in ("quote-fraud", "entity-resolution-agnostic"):
+        uc_resp = client.get(f"/api/use-cases/{uid}")
+        assert uc_resp.status_code == 200
+        uc_payload = uc_resp.json()
+        assert uc_payload["source"] == "precomputed-snapshot"
+        assert uc_payload["telemetry"]["executionMode"] == "precomputed"
+        apoc_queries = [
+            q for q in (uc_payload["useCase"].get("officialQueries") or [])
+            if "apoc.text.levenshteinSimilarity" in q["cypher"]
+        ]
+        assert len(apoc_queries) >= 1, f"{uid} should preserve verbatim apoc.text official query"
+        exec_resp = client.post(
+            f"/api/use-cases/{uid}/execute",
+            json={"cypher": apoc_queries[0]["cypher"]},
+        )
+        assert exec_resp.status_code == 200
+        exec_body = exec_resp.json()
+        assert exec_body["executed"] is True
+        assert exec_body["precomputed"] is True
+        assert exec_body["mode"] == "precomputed-snapshot"
+        assert exec_body["rowCount"] > 0
+        assert "unsupportedPlugin" not in exec_body
+
+
+def test_frontend_code_panel_never_exposes_python_gds() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    for rel in [
+        "frontend/src/lib/scenarioQueries.ts",
+        "frontend/src/hud/CodeTelemetryPanel.tsx",
+        "frontend/src/lib/api.ts",
+    ]:
+        text = (repo_root / rel).read_text(encoding="utf-8")
+        assert "graphdatascience" not in text, f"Python client reference leaked into {rel}"
+        assert "nodes_df" not in text, f"Python DataFrame leaked into {rel}"
+        assert "gds.graph.construct" not in text, f"Python gds.graph.construct leaked into {rel}"
+
+
 def test_graph_model_self_loop_consistency(client: TestClient) -> None:
     catalog = client.get("/api/catalog").json()
 

@@ -538,7 +538,7 @@ class AgaSessionManager:
                     "scores": scores,
                     "mode": mode,
                     "transport": transport,
-                    "writeMode": "stream-only (Python graphdatascience pass-through)",
+                    "writeMode": "stream-only",
                     "elapsedMs": elapsed_ms,
                     "cacheHit": False,
                     "coalesced": False,
@@ -568,7 +568,7 @@ class AgaSessionManager:
             "message": (
                 f"Acquiring AGA serverless session ({self.settings.aga_session_memory})"
                 if self.settings.aga_configured
-                else "Preparing Python graphdatascience client pass-through"
+                else "Preparing GDS graph projection"
             ),
         }
         await asyncio.sleep(0.05)
@@ -576,9 +576,9 @@ class AgaSessionManager:
             "stage": "project",
             "progress": 50,
             "message": (
-                "Uploading Arrow DataFrames via gds.graph.construct()"
+                "Streaming graph projection to Aura Graph Analytics"
                 if self.settings.aga_configured
-                else "Projecting disposable database graph via graphdatascience"
+                else "Projecting disposable database graph"
             ),
         }
         result = await self.run_algorithm(use_case_id, algorithm, target=target)

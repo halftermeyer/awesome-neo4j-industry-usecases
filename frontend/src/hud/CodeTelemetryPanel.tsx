@@ -198,7 +198,9 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
       {/* Live PROFILE vs RDBMS Telemetry Comparison */}
       <div className="telemetry-grid">
         <div className="telemetry-box neo4j">
-          <div className="telemetry-label">Neo4j PROFILE</div>
+          <div className="telemetry-label">
+            {telemetry.executionMode === "precomputed" ? "Neo4j PROFILE (Precomputed)" : "Neo4j PROFILE"}
+          </div>
           <div className="telemetry-val" style={{ color: "var(--accent-emerald)" }}>
             {telemetry.elapsedMs} ms
           </div>

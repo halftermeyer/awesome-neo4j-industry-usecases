@@ -40,6 +40,8 @@ export async function fetchCatalog(): Promise<CatalogPayload> {
   };
 }
 
+const PRECOMPUTED_APOC_UCS = new Set(["entity-resolution-agnostic", "quote-fraud"]);
+
 export async function fetchUseCaseGraph(id: string): Promise<UseCaseGraphPayload> {
   try {
     const resp = await fetch(`/api/use-cases/${encodeURIComponent(id)}`, {
@@ -56,7 +58,17 @@ export async function fetchUseCaseGraph(id: string): Promise<UseCaseGraphPayload
     throw new Error(`Use case snapshot not found: ${id}`);
   }
   const clone: UseCaseGraphPayload = JSON.parse(JSON.stringify(local));
-  clone.source = "static-offline-bundle";
+  if (PRECOMPUTED_APOC_UCS.has(id)) {
+    clone.source = "precomputed-snapshot";
+    clone.telemetry = {
+      ...clone.telemetry,
+      executionMode: "precomputed",
+      precomputedReason:
+        "Official query uses apoc.text.levenshteinSimilarity; served from precomputed snapshot.",
+    };
+  } else {
+    clone.source = "static-offline-bundle";
+  }
   clone.disposableDatabase = clone.disposableDatabase || `uc-${id}`;
   return clone;
 }
@@ -151,7 +163,7 @@ export async function runAgaStream(
     })),
     mode: "offline-precomputed",
     transport: "offline-snapshot",
-    writeMode: "stream-only (Python graphdatascience pass-through)",
+    writeMode: "stream-only",
     elapsedMs: 6.2,
     cacheHit: false,
     coalesced: false,

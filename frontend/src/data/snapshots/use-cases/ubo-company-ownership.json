@@ -44,7 +44,7 @@
       "kpiValue": "41.2%",
       "kpiLabel": "Hidden Effective Control"
     },
-    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Finding entire Corporate Group\nMATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path\n",
+    "cypherQuery": "CYPHER 25\n// Adapted to pure Cypher 25 (replaces apoc.path.expandConfig with QPP TRAIL semantics)\n// Finding entire Corporate Group via undirected :OWNS traversal\nMATCH path = (e:Company {company_number: \"00521970\"})-[:OWNS]-+(member)\nRETURN DISTINCT path\n",
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 14500,
@@ -59,9 +59,9 @@
       },
       {
         "id": "ultimate_beneficial_owner",
-        "label": "Ultimate Beneficial Owner",
+        "label": "Ultimate Beneficial Owner (Cypher 25)",
         "writeMode": "read_only",
-        "cypher": "MATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path"
+        "cypher": "CYPHER 25\n// Adapted to pure Cypher 25 (replaces apoc.path.expandConfig with QPP TRAIL semantics)\n// Finding entire Corporate Group via undirected :OWNS traversal\nMATCH path = (e:Company {company_number: \"00521970\"})-[:OWNS]-+(member)\nRETURN DISTINCT path"
       }
     ]
   },

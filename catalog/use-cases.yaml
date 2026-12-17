@@ -894,12 +894,13 @@ useCases:
       SQL self-JOINs.
     kpiValue: 4 accounts
     kpiLabel: QPP Ring in 3.1 ms
-  cypherQuery: "// Neo4j Compatability: v5.9+\n// Identify transaction ring where dates are in chronological order\nMATCH\
-    \ path=(a:Account)-[:PERFORMS]->(first_tx)\n    // Relationship validation\n    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n\
-    \        // Ensures the dates are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that\
-    \ there is less than a 20% difference from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount\
-    \ / tx_j.amount <= 1.00\n    )*\n    (last_tx)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people\
-    \ involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n// Return all paths\nRETURN path\n"
+  cypherQuery: "CYPHER 25\n// Adapted to pure Cypher 25 (replaces apoc.coll.toSet with coll.distinct)\n// Identify transaction\
+    \ ring where dates are in chronological order\nMATCH path = (a:Account)-[:PERFORMS]->(first_tx)\n    // Relationship validation\n\
+    \    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n        // Ensures the dates are in chronological order\n    \
+    \    WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference from the last `Transaction`\
+    \ amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx)-[:BENEFITS_TO]->(a)\n\
+    // Ensure unique accounts involved in the chain using Cypher 25 coll.distinct()\nWHERE size(coll.distinct([a] + a_i))\
+    \ = size([a] + a_i)\nRETURN path\n"
   sqlContrast:
     joinCount: 12
     estimatedSqlMs: 28000
@@ -924,38 +925,33 @@ useCases:
 
       RETURN path'
   - id: ring_with_dates
-    label: Ring with Date Ordering
+    label: Ring with Date Ordering (Cypher 25)
     writeMode: read_only
-    cypher: '// Neo4j Compatability: v5.9+
+    cypher: 'CYPHER 25
+
+      // Adapted to pure Cypher 25 (replaces apoc.coll.toSet with coll.distinct)
 
       // Identify transaction ring with no duplicate accounts
 
-      MATCH path=(a:Account)((a_i)-[:PERFORMS]->(tx)-[:BENEFITS_TO]->(a_j)){3,6}(a)
+      MATCH path = (a:Account)((a_i)-[:PERFORMS]->(tx)-[:BENEFITS_TO]->(a_j)){3,6}(a)
 
-      // Here we ensure that one path has unique people involved in the chain
-
-      WHERE size(apoc.coll.toSet(a_i)) = size(a_i)
-
-      // Return all paths
+      WHERE size(coll.distinct(a_i)) = size(a_i)
 
       RETURN path'
   - id: ring_with_amounts
-    label: Ring with Amount Constraints
+    label: Ring with Amount Constraints (Cypher 25)
     writeMode: read_only
-    cypher: "// Neo4j Compatability: v5.9+\n// Identify transaction ring where dates are in chronological order​\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx)\n\
-      \    // Relationship validation\n    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n        // Ensures the dates\
-      \ are in chronological order\n        WHERE tx_i.date < tx_j.date\n    )*\n    (last_tx)-[:BENEFITS_TO]->(a)\n// Here\
-      \ we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i)) = size([a]+a_i)\n\
-      // Return all paths\nRETURN path"
+    cypher: "CYPHER 25\n// Adapted to pure Cypher 25 (replaces apoc.coll.toSet with coll.distinct)\n// Identify transaction\
+      \ ring where dates are in chronological order\nMATCH path = (a:Account)-[:PERFORMS]->(first_tx)\n    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n\
+      \        WHERE tx_i.date < tx_j.date\n    )*\n    (last_tx)-[:BENEFITS_TO]->(a)\nWHERE size(coll.distinct([a] + a_i))\
+      \ = size([a] + a_i)\nRETURN path"
   - id: ring_full_pattern
-    label: Full Ring Detection Pattern
+    label: Full Ring Detection Pattern (Cypher 25)
     writeMode: read_only
-    cypher: "// Neo4j Compatability: v5.9+\n// Identify transaction ring where dates are in chronological order​\nMATCH path=(a:Account)-[:PERFORMS]->(first_tx)\n\
-      \    // Relationship validation\n    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n        // Ensures the dates\
-      \ are in chronological order\n        WHERE tx_i.date < tx_j.date\n        // Checks that there is less than a 20% difference\
-      \ from the last `Transaction` amount to the next\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n  \
-      \  (last_tx)-[:BENEFITS_TO]->(a)\n// Here we ensure that one path has unique people involved in the chain\nWHERE size(apoc.coll.toSet([a]+a_i))\
-      \ = size([a]+a_i)\n// Return all paths\nRETURN path"
+    cypher: "CYPHER 25\n// Adapted to pure Cypher 25 (replaces apoc.coll.toSet with coll.distinct)\n// Identify transaction\
+      \ ring with chronological dates and <20% amount variance\nMATCH path = (a:Account)-[:PERFORMS]->(first_tx)\n    ((tx_i)-[:BENEFITS_TO]->(a_i)-[:PERFORMS]->(tx_j)\n\
+      \        WHERE tx_i.date < tx_j.date\n        AND 0.80 <= tx_i.amount / tx_j.amount <= 1.00\n    )*\n    (last_tx)-[:BENEFITS_TO]->(a)\n\
+      WHERE size(coll.distinct([a] + a_i)) = size([a] + a_i)\nRETURN path"
   - id: ring_qpp_path
     label: Ring QPP Path Match
     writeMode: read_only
@@ -1179,9 +1175,17 @@ useCases:
       recursive queries time out.
     kpiValue: 41.2%
     kpiLabel: Hidden Effective Control
-  cypherQuery: "// Official Neo4j Industry Use Case Query — Finding entire Corporate Group\nMATCH (e:Company {company_number:\
-    \ \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n\
-    \  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path\n"
+  cypherQuery: 'CYPHER 25
+
+    // Adapted to pure Cypher 25 (replaces apoc.path.expandConfig with QPP TRAIL semantics)
+
+    // Finding entire Corporate Group via undirected :OWNS traversal
+
+    MATCH path = (e:Company {company_number: "00521970"})-[:OWNS]-+(member)
+
+    RETURN DISTINCT path
+
+    '
   sqlContrast:
     joinCount: 6
     estimatedSqlMs: 14500
@@ -1200,11 +1204,17 @@ useCases:
 
       RETURN p'
   - id: ultimate_beneficial_owner
-    label: Ultimate Beneficial Owner
+    label: Ultimate Beneficial Owner (Cypher 25)
     writeMode: read_only
-    cypher: "MATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"\
-      OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD\
-      \ path\nRETURN DISTINCT path"
+    cypher: 'CYPHER 25
+
+      // Adapted to pure Cypher 25 (replaces apoc.path.expandConfig with QPP TRAIL semantics)
+
+      // Finding entire Corporate Group via undirected :OWNS traversal
+
+      MATCH path = (e:Company {company_number: "00521970"})-[:OWNS]-+(member)
+
+      RETURN DISTINCT path'
 - id: mule-account-mitigation
   number: 13
   title: Mule Account Mitigation
