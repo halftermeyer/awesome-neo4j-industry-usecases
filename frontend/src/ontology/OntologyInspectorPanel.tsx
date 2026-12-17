@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   CYPHER_PROPERTY_TYPES,
   REL_CARDINALITIES,
+  computeSupertypeHierarchy,
   makeEditorRelKey,
 } from "../lib/ontologyEditorModel";
 import type {
@@ -29,6 +30,7 @@ interface OntologyInspectorPanelProps {
   onRenameRel: (relKey: string, newType: string) => { ok: boolean; error?: string };
   onRequestDelete: (target: NonNullable<SchemaSelection>) => void;
   onToggleNodeSupertype: (childLabel: string, superLabel: string, enabled: boolean) => void;
+  onToggleSupertypeParent: (childSuper: string, parentSuper: string, enabled: boolean) => void;
   onAddNodeProp: (nodeLabel: string) => void;
   onUpdateNodeProp: (
     nodeLabel: string,
@@ -79,6 +81,7 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
   onRenameRel,
   onRequestDelete,
   onToggleNodeSupertype,
+  onToggleSupertypeParent,
   onAddNodeProp,
   onUpdateNodeProp,
   onDeleteNodeProp,
@@ -134,6 +137,7 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
     selection?.kind,
   ]);
 
+  const superHierarchy = computeSupertypeHierarchy(schema);
   const superLabelSet = new Set(schema.supertypes.map((s) => s.label));
   const allEndpoints = [
     ...schema.nodeTypes
@@ -764,6 +768,109 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
             />
           </label>
 
+          {/* Parent Supertypes (IS_A) */}
+          {(() => {
+            const directParents = new Set(
+              superHierarchy.directParents.get(selectedSuper.label) || []
+            );
+            const allAncestors =
+              superHierarchy.ancestors.get(selectedSuper.label) || new Set<string>();
+            const ownDescendants =
+              superHierarchy.descendants.get(selectedSuper.label) || new Set<string>();
+            const candidates = schema.supertypes.filter(
+              (st) => st.label !== selectedSuper.label && !ownDescendants.has(st.label)
+            );
+            return (
+              <div className="ontology-subblock">
+                <div className="ontology-subblock-title">Parent Supertypes (IS_A)</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                  {candidates.length === 0 ? (
+                    <span style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+                      No other eligible supertypes. Add a parent below or drag this supertype onto another.
+                    </span>
+                  ) : (
+                    candidates.map((st) => {
+                      const isDirect = directParents.has(st.label);
+                      const isTransitive = !isDirect && allAncestors.has(st.label);
+                      return (
+                        <button
+                          key={st.label}
+                          type="button"
+                          disabled={isTransitive}
+                          title={
+                            isTransitive
+                              ? `Inherited transitively via parent supertype`
+                              : isDirect
+                                ? `Unnest :${selectedSuper.label} from :${st.label}`
+                                : `Nest :${selectedSuper.label} inside :${st.label}`
+                          }
+                          onClick={() =>
+                            onToggleSupertypeParent(selectedSuper.label, st.label, !isDirect)
+                          }
+                          style={{
+                            fontFamily: "var(--font-mono)",
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            padding: "2px 8px",
+                            borderRadius: 999,
+                            border: isTransitive
+                              ? `1px dashed ${st.color}`
+                              : `1px solid ${isDirect ? st.color : "var(--panel-border)"}`,
+                            background: isDirect
+                              ? `${st.color}24`
+                              : isTransitive
+                                ? `${st.color}12`
+                                : "transparent",
+                            color: isDirect || isTransitive ? st.color : "var(--text-secondary)",
+                            opacity: isTransitive ? 0.78 : 1,
+                            cursor: isTransitive ? "default" : "pointer",
+                          }}
+                        >
+                          {isDirect ? "✓ " : isTransitive ? "↑ " : "+ "}:{st.label}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                <div style={{ display: "flex", gap: 5, marginTop: 6 }}>
+                  <input
+                    className="ontology-input"
+                    aria-label="New parent supertype name"
+                    value={newSuperDraft}
+                    onChange={(e) => setNewSuperDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && newSuperDraft.trim()) {
+                        onToggleSupertypeParent(
+                          selectedSuper.label,
+                          newSuperDraft.trim(),
+                          true
+                        );
+                        setNewSuperDraft("");
+                      }
+                    }}
+                    placeholder="New parent supertype..."
+                  />
+                  <button
+                    className="icon-btn"
+                    style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+                    disabled={!newSuperDraft.trim()}
+                    onClick={() => {
+                      if (!newSuperDraft.trim()) return;
+                      onToggleSupertypeParent(
+                        selectedSuper.label,
+                        newSuperDraft.trim(),
+                        true
+                      );
+                      setNewSuperDraft("");
+                    }}
+                  >
+                    + IS_A
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="ontology-subblock">
             <div className="ontology-subblock-title">
               Member Subtypes ({selectedSuper.childLabels.length})
@@ -993,7 +1100,7 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
             <div>• Double-click empty canvas: add node type</div>
             <div>• Double-click node / rel / super: rename inline</div>
             <div>• Connect mode (or Shift+Drag): draw relationship</div>
-            <div>• Drag node onto node / supertype: set IS_A</div>
+            <div>• Drag node / supertype onto supertype: set IS_A</div>
           </div>
         </div>
       )}

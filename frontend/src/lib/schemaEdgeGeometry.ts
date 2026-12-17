@@ -175,6 +175,48 @@ export function resolveSchemaEdgeEndpoints(
   if (source.kind === "supertype" && target.kind === "supertype") {
     const rS = source.container.radius;
     const rT = target.container.radius;
+    // Nested supertype containers (one strictly inside the other): anchor on both facing rims
+    // along the outward ray from the outer container's center through the inner container's center.
+    const nestedSourceInTarget = dist + rS < rT - 2;
+    const nestedTargetInSource = dist + rT < rS - 2;
+    if (nestedSourceInTarget || nestedTargetInSource) {
+      const outDir = nestedSourceInTarget
+        ? dist > EPS
+          ? negateVec3(uST)
+          : { x: 1, y: 0, z: 0 }
+        : dist > EPS
+          ? uST
+          : { x: 1, y: 0, z: 0 };
+      const nestedArchNormal = computePerpendicularNormal(
+        flipCanonical ? negateVec3(outDir) : outDir,
+        is2D
+      );
+      const start = boundaryPointInDirection(
+        source.container,
+        outDir,
+        nestedArchNormal,
+        fanTan,
+        rS,
+        is2D
+      );
+      const end = boundaryPointInDirection(
+        target.container,
+        outDir,
+        nestedArchNormal,
+        fanTan,
+        rT,
+        is2D
+      );
+      return {
+        start,
+        end,
+        startOnBoundary: true,
+        endOnBoundary: true,
+        archNormal: nestedArchNormal,
+        isInternalToSupertype: true,
+      };
+    }
+
     const overlapping = dist <= rS + rT + 6;
     const effRS = overlapping ? Math.min(rS, Math.max(0, (dist - 8) * 0.5)) : rS;
     const effRT = overlapping ? Math.min(rT, Math.max(0, (dist - 8) * 0.5)) : rT;

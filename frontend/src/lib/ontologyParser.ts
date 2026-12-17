@@ -278,13 +278,35 @@ function finalizeSchema(
     }
   }
 
-  // Ensure every node listed in supertype.childLabels has that supertype in parentLabels
+  // Ensure every node listed in supertype.childLabels has that supertype in parentLabels,
+  // and propagate transitive membership when a supertype references a nested child supertype.
   const nodeMap = new Map(nodeTypes.map((n) => [n.label, n]));
-  for (const st of supertypes) {
-    for (const child of st.childLabels) {
-      const nt = nodeMap.get(child);
-      if (nt && !nt.parentLabels.includes(st.label)) {
-        nt.parentLabels.push(st.label);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const st of supertypes) {
+      for (const child of [...st.childLabels]) {
+        const nt = nodeMap.get(child);
+        if (nt && !nt.parentLabels.includes(st.label)) {
+          nt.parentLabels.push(st.label);
+          changed = true;
+        }
+        const childSuper = superMap.get(child);
+        if (childSuper && childSuper.label !== st.label) {
+          for (const grandChild of childSuper.childLabels) {
+            const gnt = nodeMap.get(grandChild);
+            if (gnt) {
+              if (!gnt.parentLabels.includes(st.label)) {
+                gnt.parentLabels.push(st.label);
+                changed = true;
+              }
+              if (!st.childLabels.includes(gnt.label)) {
+                st.childLabels.push(gnt.label);
+                changed = true;
+              }
+            }
+          }
+        }
       }
     }
   }
