@@ -1,0 +1,934 @@
+import React, { useEffect, useState } from "react";
+import {
+  CYPHER_PROPERTY_TYPES,
+  REL_CARDINALITIES,
+  makeEditorRelKey,
+} from "../lib/ontologyEditorModel";
+import type {
+  DerivedNodeType,
+  DerivedRelType,
+  ExtractedGraphSchema,
+  LabelSupertype,
+  RelCardinality,
+} from "../lib/schemaArtifacts";
+import type { SchemaSelection } from "../stage/GraphModelStage";
+
+interface OntologyInspectorPanelProps {
+  schema: ExtractedGraphSchema;
+  title: string;
+  selection: SchemaSelection;
+  labelColorMap: Map<string, string>;
+  accentColor: string;
+  onSelect: (selection: SchemaSelection) => void;
+  onChangeTitle: (nextTitle: string) => void;
+  onAddNode: () => void;
+  onAddSupertype: () => void;
+  onAddRel: (sourceLabel: string, targetLabel: string) => void;
+  onRenameNode: (oldLabel: string, newExpr: string) => { ok: boolean; error?: string };
+  onRenameSupertype: (oldLabel: string, newLabel: string) => { ok: boolean; error?: string };
+  onRenameRel: (relKey: string, newType: string) => { ok: boolean; error?: string };
+  onRequestDelete: (target: NonNullable<SchemaSelection>) => void;
+  onToggleNodeSupertype: (childLabel: string, superLabel: string, enabled: boolean) => void;
+  onAddNodeProp: (nodeLabel: string) => void;
+  onUpdateNodeProp: (
+    nodeLabel: string,
+    propIndex: number,
+    patch: Partial<{ name: string; cypherType: string; required: boolean; isKey: boolean }>
+  ) => void;
+  onDeleteNodeProp: (nodeLabel: string, propIndex: number) => void;
+  onUpdateSupertypeDescription: (superLabel: string, description: string) => void;
+  onAddSupertypeProp: (superLabel: string) => void;
+  onUpdateSupertypeProp: (
+    superLabel: string,
+    propIndex: number,
+    patch: Partial<{ name: string; cypherType: string; required: boolean }>
+  ) => void;
+  onDeleteSupertypeProp: (superLabel: string, propIndex: number) => void;
+  onUpdateRel: (
+    relKey: string,
+    patch: Partial<{
+      type: string;
+      sourceLabel: string;
+      targetLabel: string;
+      cardinality: RelCardinality | undefined;
+      isSelfLoop: boolean;
+    }>
+  ) => void;
+  onAddRelProp: (relKey: string) => void;
+  onUpdateRelProp: (
+    relKey: string,
+    propIndex: number,
+    patch: Partial<{ name: string; cypherType: string }>
+  ) => void;
+  onDeleteRelProp: (relKey: string, propIndex: number) => void;
+}
+
+export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
+  schema,
+  title,
+  selection,
+  labelColorMap,
+  accentColor,
+  onSelect,
+  onChangeTitle,
+  onAddNode,
+  onAddSupertype,
+  onAddRel,
+  onRenameNode,
+  onRenameSupertype,
+  onRenameRel,
+  onRequestDelete,
+  onToggleNodeSupertype,
+  onAddNodeProp,
+  onUpdateNodeProp,
+  onDeleteNodeProp,
+  onUpdateSupertypeDescription,
+  onAddSupertypeProp,
+  onUpdateSupertypeProp,
+  onDeleteSupertypeProp,
+  onUpdateRel,
+  onAddRelProp,
+  onUpdateRelProp,
+  onDeleteRelProp,
+}) => {
+  const selectedNode: DerivedNodeType | null =
+    selection?.kind === "node"
+      ? schema.nodeTypes.find((n) => n.label === selection.label) || null
+      : null;
+
+  const selectedRel: DerivedRelType | null =
+    selection?.kind === "rel"
+      ? schema.relTypes.find((r) => makeEditorRelKey(r) === selection.key) || null
+      : null;
+
+  const selectedSuper: LabelSupertype | null =
+    selection?.kind === "supertype"
+      ? schema.supertypes.find((s) => s.label === selection.label) || null
+      : null;
+
+  const [renameDraft, setRenameDraft] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [newSuperDraft, setNewSuperDraft] = useState("");
+
+  useEffect(() => {
+    setRenameError(null);
+    setNewSuperDraft("");
+    if (selectedNode) {
+      setRenameDraft(
+        selectedNode.parentLabels.length > 0
+          ? `${selectedNode.label}&${selectedNode.parentLabels.join("&")}`
+          : selectedNode.label
+      );
+    } else if (selectedSuper) {
+      setRenameDraft(selectedSuper.label);
+    } else if (selectedRel) {
+      setRenameDraft(selectedRel.type);
+    } else {
+      setRenameDraft("");
+    }
+  }, [
+    selectedNode?.label,
+    selectedNode?.parentLabels.join("&"),
+    selectedSuper?.label,
+    selectedRel?.type,
+    selection?.kind,
+  ]);
+
+  const allEndpoints = [
+    ...schema.nodeTypes.map((n) => ({ label: n.label, isSuper: false })),
+    ...schema.supertypes.map((s) => ({ label: s.label, isSuper: true })),
+  ];
+
+  const commitRename = () => {
+    const trimmed = renameDraft.trim();
+    if (!trimmed) return;
+    if (selectedNode) {
+      const res = onRenameNode(selectedNode.label, trimmed);
+      setRenameError(res.ok ? null : res.error || "Invalid label");
+    } else if (selectedSuper) {
+      const res = onRenameSupertype(selectedSuper.label, trimmed);
+      setRenameError(res.ok ? null : res.error || "Invalid supertype");
+    } else if (selectedRel) {
+      const res = onRenameRel(makeEditorRelKey(selectedRel), trimmed);
+      setRenameError(res.ok ? null : res.error || "Invalid relationship type");
+    }
+  };
+
+  return (
+    <aside className="hud-panel ontology-inspector-pane" aria-label="Schema inspector">
+      {selectedNode && (
+        <div className="ontology-inspector-section">
+          <div className="ontology-inspector-header">
+            <span
+              className="ontology-inspector-title"
+              style={{ color: labelColorMap.get(selectedNode.label) || accentColor }}
+            >
+              Node Type (:{selectedNode.label})
+            </span>
+            <div style={{ display: "flex", gap: 4 }}>
+              <button
+                className="icon-btn danger"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() => onRequestDelete({ kind: "node", label: selectedNode.label })}
+                title="Delete node type"
+              >
+                Delete
+              </button>
+              <button
+                className="icon-btn"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() => onSelect(null)}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <label className="ontology-field-label">
+            <span>Label (supports multi-label &amp; or :)</span>
+            <div style={{ display: "flex", gap: 5 }}>
+              <input
+                className="ontology-input"
+                aria-label="Node type label"
+                value={renameDraft}
+                onChange={(e) => {
+                  setRenameDraft(e.target.value);
+                  if (renameError) setRenameError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitRename();
+                }}
+                onBlur={commitRename}
+                placeholder="Label or Label&Supertype"
+              />
+            </div>
+            {renameError && <span className="ontology-field-error">{renameError}</span>}
+          </label>
+
+          {/* Supertypes / IS_A */}
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-title">Supertypes (IS_A)</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              {schema.supertypes.length === 0 ? (
+                <span style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+                  No supertypes yet. Add one below or drag this node onto another node.
+                </span>
+              ) : (
+                schema.supertypes.map((st) => {
+                  const active = selectedNode.parentLabels.includes(st.label);
+                  return (
+                    <button
+                      key={st.label}
+                      type="button"
+                      onClick={() =>
+                        onToggleNodeSupertype(selectedNode.label, st.label, !active)
+                      }
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontSize: 10.5,
+                        fontWeight: 600,
+                        padding: "2px 8px",
+                        borderRadius: 999,
+                        border: `1px solid ${active ? st.color : "var(--panel-border)"}`,
+                        background: active ? `${st.color}24` : "transparent",
+                        color: active ? st.color : "var(--text-secondary)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {active ? "✓ " : "+ "}:{st.label}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            <div style={{ display: "flex", gap: 5, marginTop: 6 }}>
+              <input
+                className="ontology-input"
+                aria-label="New supertype name"
+                value={newSuperDraft}
+                onChange={(e) => setNewSuperDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && newSuperDraft.trim()) {
+                    onToggleNodeSupertype(selectedNode.label, newSuperDraft.trim(), true);
+                    setNewSuperDraft("");
+                  }
+                }}
+                placeholder="New supertype name..."
+              />
+              <button
+                className="icon-btn"
+                style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+                disabled={!newSuperDraft.trim()}
+                onClick={() => {
+                  if (!newSuperDraft.trim()) return;
+                  onToggleNodeSupertype(selectedNode.label, newSuperDraft.trim(), true);
+                  setNewSuperDraft("");
+                }}
+              >
+                + IS_A
+              </button>
+            </div>
+          </div>
+
+          {/* Own Properties & Keys */}
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-header">
+              <span className="ontology-subblock-title">
+                Properties &amp; Keys ({selectedNode.properties.length})
+              </span>
+              <button
+                className="icon-btn"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() => onAddNodeProp(selectedNode.label)}
+              >
+                + Property
+              </button>
+            </div>
+
+            {selectedNode.properties.length === 0 ? (
+              <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>No properties declared.</div>
+            ) : (
+              <div className="ontology-prop-list">
+                {selectedNode.properties.map((p, idx) => (
+                  <div key={idx} className="ontology-prop-row">
+                    <div className="ontology-prop-top">
+                      <input
+                        className="ontology-input ontology-input-sm"
+                        aria-label={`Property ${idx + 1} name`}
+                        value={p.name}
+                        onChange={(e) =>
+                          onUpdateNodeProp(selectedNode.label, idx, { name: e.target.value })
+                        }
+                        placeholder="name"
+                      />
+                      <select
+                        className="ontology-input ontology-input-sm"
+                        aria-label={`Property ${idx + 1} type`}
+                        value={
+                          CYPHER_PROPERTY_TYPES.includes(
+                            p.cypherType as (typeof CYPHER_PROPERTY_TYPES)[number]
+                          )
+                            ? p.cypherType
+                            : "STRING"
+                        }
+                        onChange={(e) =>
+                          onUpdateNodeProp(selectedNode.label, idx, {
+                            cypherType: e.target.value,
+                          })
+                        }
+                      >
+                        {CYPHER_PROPERTY_TYPES.map((t) => (
+                          <option key={t} value={t} style={{ background: "#081024", color: "#eef4ff" }}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        className="icon-btn danger"
+                        style={{ padding: "2px 6px", fontSize: 10, boxShadow: "none" }}
+                        onClick={() => onDeleteNodeProp(selectedNode.label, idx)}
+                        title="Remove property"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div className="ontology-prop-flags">
+                      <label className="ontology-check">
+                        <input
+                          type="checkbox"
+                          checked={p.required}
+                          disabled={Boolean(p.isKey)}
+                          onChange={(e) =>
+                            onUpdateNodeProp(selectedNode.label, idx, {
+                              required: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>NOT NULL</span>
+                      </label>
+                      <label className="ontology-check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(p.isKey)}
+                          onChange={(e) =>
+                            onUpdateNodeProp(selectedNode.label, idx, {
+                              isKey: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>IS KEY</span>
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Inherited Properties */}
+          {selectedNode.inheritedProperties.length > 0 && (
+            <div className="ontology-subblock">
+              <div className="ontology-subblock-title">
+                Inherited Properties ({selectedNode.inheritedProperties.length})
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 10.5 }}>
+                {selectedNode.inheritedProperties.map((ip) => (
+                  <div
+                    key={`${ip.fromLabel}-${ip.name}`}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  >
+                    <span>
+                      {ip.name}{" "}
+                      <button
+                        type="button"
+                        onClick={() => onSelect({ kind: "supertype", label: ip.fromLabel })}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          color: "var(--accent-cyan)",
+                          cursor: "pointer",
+                          fontFamily: "inherit",
+                          fontSize: 10,
+                          padding: 0,
+                        }}
+                      >
+                        ← :{ip.fromLabel}
+                      </button>
+                    </span>
+                    <span style={{ color: "var(--text-muted)" }}>
+                      {ip.cypherType}
+                      {ip.required ? " !" : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Quick Relationship Creation */}
+          <div className="ontology-subblock">
+            <button
+              className="icon-btn"
+              style={{ width: "100%", padding: "5px 10px", fontSize: 11, boxShadow: "none" }}
+              onClick={() => {
+                const other =
+                  schema.nodeTypes.find((n) => n.label !== selectedNode.label)?.label ||
+                  selectedNode.label;
+                onAddRel(selectedNode.label, other);
+              }}
+            >
+              + Add Relationship from :{selectedNode.label}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {selectedRel && (
+        <div className="ontology-inspector-section">
+          <div className="ontology-inspector-header">
+            <span className="ontology-inspector-title" style={{ color: "var(--accent-gold)" }}>
+              Relationship [:{selectedRel.type}]
+            </span>
+            <div style={{ display: "flex", gap: 4 }}>
+              <button
+                className="icon-btn danger"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() =>
+                  onRequestDelete({ kind: "rel", key: makeEditorRelKey(selectedRel) })
+                }
+              >
+                Delete
+              </button>
+              <button
+                className="icon-btn"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() => onSelect(null)}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <label className="ontology-field-label">
+            <span>Relationship Type</span>
+            <input
+              className="ontology-input"
+              aria-label="Relationship type name"
+              value={renameDraft}
+              onChange={(e) => {
+                setRenameDraft(e.target.value);
+                if (renameError) setRenameError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitRename();
+              }}
+              onBlur={commitRename}
+              placeholder="RELATES_TO"
+            />
+            {renameError && <span className="ontology-field-error">{renameError}</span>}
+          </label>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+            <label className="ontology-field-label">
+              <span>Source</span>
+              <select
+                className="ontology-input"
+                aria-label="Relationship source"
+                value={selectedRel.sourceLabel}
+                onChange={(e) =>
+                  onUpdateRel(makeEditorRelKey(selectedRel), { sourceLabel: e.target.value })
+                }
+              >
+                {allEndpoints.map((ep) => (
+                  <option
+                    key={ep.label}
+                    value={ep.label}
+                    style={{ background: "#081024", color: "#eef4ff" }}
+                  >
+                    :{ep.label}
+                    {ep.isSuper ? " (super)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="ontology-field-label">
+              <span>Target</span>
+              <select
+                className="ontology-input"
+                aria-label="Relationship target"
+                value={selectedRel.targetLabel}
+                onChange={(e) =>
+                  onUpdateRel(makeEditorRelKey(selectedRel), { targetLabel: e.target.value })
+                }
+              >
+                {allEndpoints.map((ep) => (
+                  <option
+                    key={ep.label}
+                    value={ep.label}
+                    style={{ background: "#081024", color: "#eef4ff" }}
+                  >
+                    :{ep.label}
+                    {ep.isSuper ? " (super)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <label className="ontology-field-label" style={{ flex: 1 }}>
+              <span>Cardinality</span>
+              <select
+                className="ontology-input"
+                aria-label="Relationship cardinality"
+                value={selectedRel.cardinality || ""}
+                onChange={(e) =>
+                  onUpdateRel(makeEditorRelKey(selectedRel), {
+                    cardinality: (e.target.value || undefined) as RelCardinality | undefined,
+                  })
+                }
+              >
+                <option value="" style={{ background: "#081024", color: "#eef4ff" }}>
+                  Unspecified
+                </option>
+                {REL_CARDINALITIES.map((c) => (
+                  <option key={c} value={c} style={{ background: "#081024", color: "#eef4ff" }}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="ontology-check" style={{ marginTop: 14 }}>
+              <input
+                type="checkbox"
+                checked={selectedRel.sourceLabel === selectedRel.targetLabel}
+                onChange={(e) =>
+                  onUpdateRel(makeEditorRelKey(selectedRel), { isSelfLoop: e.target.checked })
+                }
+              />
+              <span>Self-loop</span>
+            </label>
+          </div>
+
+          {selectedRel.declaredOnSupertype && selectedRel.appliesToSubtypes?.length ? (
+            <div
+              style={{
+                padding: "6px 8px",
+                borderRadius: 7,
+                background: "rgba(255, 211, 107, 0.1)",
+                border: "1px solid rgba(255, 211, 107, 0.28)",
+                fontSize: 10.5,
+                lineHeight: 1.4,
+              }}
+            >
+              Declared on supertype — applies to{" "}
+              {selectedRel.appliesToSubtypes.map((s) => `:${s}`).join(", ")}.
+            </div>
+          ) : null}
+
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-header">
+              <span className="ontology-subblock-title">
+                Relationship Properties ({selectedRel.properties.length})
+              </span>
+              <button
+                className="icon-btn"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() => onAddRelProp(makeEditorRelKey(selectedRel))}
+              >
+                + Property
+              </button>
+            </div>
+
+            {selectedRel.properties.length === 0 ? (
+              <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>No properties declared.</div>
+            ) : (
+              <div className="ontology-prop-list">
+                {selectedRel.properties.map((p, idx) => (
+                  <div key={idx} className="ontology-prop-top">
+                    <input
+                      className="ontology-input ontology-input-sm"
+                      aria-label={`Rel property ${idx + 1} name`}
+                      value={p.name}
+                      onChange={(e) =>
+                        onUpdateRelProp(makeEditorRelKey(selectedRel), idx, {
+                          name: e.target.value,
+                        })
+                      }
+                      placeholder="name"
+                    />
+                    <select
+                      className="ontology-input ontology-input-sm"
+                      aria-label={`Rel property ${idx + 1} type`}
+                      value={
+                        CYPHER_PROPERTY_TYPES.includes(
+                          p.cypherType as (typeof CYPHER_PROPERTY_TYPES)[number]
+                        )
+                          ? p.cypherType
+                          : "STRING"
+                      }
+                      onChange={(e) =>
+                        onUpdateRelProp(makeEditorRelKey(selectedRel), idx, {
+                          cypherType: e.target.value,
+                        })
+                      }
+                    >
+                      {CYPHER_PROPERTY_TYPES.map((t) => (
+                        <option key={t} value={t} style={{ background: "#081024", color: "#eef4ff" }}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      className="icon-btn danger"
+                      style={{ padding: "2px 6px", fontSize: 10, boxShadow: "none" }}
+                      onClick={() => onDeleteRelProp(makeEditorRelKey(selectedRel), idx)}
+                      title="Remove property"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {selectedSuper && (
+        <div className="ontology-inspector-section">
+          <div className="ontology-inspector-header">
+            <span className="ontology-inspector-title" style={{ color: selectedSuper.color }}>
+              Supertype :{selectedSuper.label}
+            </span>
+            <div style={{ display: "flex", gap: 4 }}>
+              <button
+                className="icon-btn danger"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() =>
+                  onRequestDelete({ kind: "supertype", label: selectedSuper.label })
+                }
+              >
+                Delete
+              </button>
+              <button
+                className="icon-btn"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() => onSelect(null)}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <label className="ontology-field-label">
+            <span>Supertype Label</span>
+            <input
+              className="ontology-input"
+              aria-label="Supertype label"
+              value={renameDraft}
+              onChange={(e) => {
+                setRenameDraft(e.target.value);
+                if (renameError) setRenameError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitRename();
+              }}
+              onBlur={commitRename}
+            />
+            {renameError && <span className="ontology-field-error">{renameError}</span>}
+          </label>
+
+          <label className="ontology-field-label">
+            <span>Description</span>
+            <input
+              className="ontology-input"
+              aria-label="Supertype description"
+              value={selectedSuper.description}
+              onChange={(e) =>
+                onUpdateSupertypeDescription(selectedSuper.label, e.target.value)
+              }
+            />
+          </label>
+
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-title">
+              Member Subtypes ({selectedSuper.childLabels.length})
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              {schema.nodeTypes.map((nt) => {
+                const isMember = selectedSuper.childLabels.includes(nt.label);
+                return (
+                  <button
+                    key={nt.label}
+                    type="button"
+                    onClick={() =>
+                      onToggleNodeSupertype(nt.label, selectedSuper.label, !isMember)
+                    }
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                      border: `1px solid ${isMember ? selectedSuper.color : "var(--panel-border)"}`,
+                      background: isMember ? `${selectedSuper.color}24` : "transparent",
+                      color: isMember ? selectedSuper.color : "var(--text-secondary)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {isMember ? "✓ " : "+ "}:{nt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-header">
+              <span className="ontology-subblock-title">
+                Shared Properties ({selectedSuper.sharedProperties.length})
+              </span>
+              <button
+                className="icon-btn"
+                style={{ padding: "2px 7px", fontSize: 10, boxShadow: "none" }}
+                onClick={() => onAddSupertypeProp(selectedSuper.label)}
+              >
+                + Shared Prop
+              </button>
+            </div>
+            {selectedSuper.sharedProperties.length === 0 ? (
+              <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+                No shared properties declared.
+              </div>
+            ) : (
+              <div className="ontology-prop-list">
+                {selectedSuper.sharedProperties.map((p, idx) => (
+                  <div key={idx} className="ontology-prop-row">
+                    <div className="ontology-prop-top">
+                      <input
+                        className="ontology-input ontology-input-sm"
+                        aria-label={`Shared property ${idx + 1} name`}
+                        value={p.name}
+                        onChange={(e) =>
+                          onUpdateSupertypeProp(selectedSuper.label, idx, {
+                            name: e.target.value,
+                          })
+                        }
+                      />
+                      <select
+                        className="ontology-input ontology-input-sm"
+                        aria-label={`Shared property ${idx + 1} type`}
+                        value={
+                          CYPHER_PROPERTY_TYPES.includes(
+                            p.cypherType as (typeof CYPHER_PROPERTY_TYPES)[number]
+                          )
+                            ? p.cypherType
+                            : "STRING"
+                        }
+                        onChange={(e) =>
+                          onUpdateSupertypeProp(selectedSuper.label, idx, {
+                            cypherType: e.target.value,
+                          })
+                        }
+                      >
+                        {CYPHER_PROPERTY_TYPES.map((t) => (
+                          <option key={t} value={t} style={{ background: "#081024", color: "#eef4ff" }}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        className="icon-btn danger"
+                        style={{ padding: "2px 6px", fontSize: 10, boxShadow: "none" }}
+                        onClick={() => onDeleteSupertypeProp(selectedSuper.label, idx)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div className="ontology-prop-flags">
+                      <label className="ontology-check">
+                        <input
+                          type="checkbox"
+                          checked={p.required}
+                          onChange={(e) =>
+                            onUpdateSupertypeProp(selectedSuper.label, idx, {
+                              required: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>NOT NULL</span>
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!selectedNode && !selectedRel && !selectedSuper && (
+        <div className="ontology-inspector-section">
+          <div className="ontology-inspector-header">
+            <span className="ontology-inspector-title">Schema Inspector</span>
+          </div>
+
+          <label className="ontology-field-label">
+            <span>Ontology Title</span>
+            <input
+              className="ontology-input"
+              aria-label="Ontology title"
+              value={title}
+              onChange={(e) => onChangeTitle(e.target.value)}
+            />
+          </label>
+
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <button
+              className="icon-btn"
+              style={{ flex: 1, padding: "4px 8px", fontSize: 11, boxShadow: "none" }}
+              onClick={onAddNode}
+            >
+              + Node Type
+            </button>
+            <button
+              className="icon-btn"
+              style={{ flex: 1, padding: "4px 8px", fontSize: 11, boxShadow: "none" }}
+              onClick={onAddSupertype}
+            >
+              + Supertype
+            </button>
+          </div>
+
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-title">
+              Supertypes ({schema.supertypes.length})
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+              {schema.supertypes.length === 0 ? (
+                <span style={{ fontSize: 10.5, color: "var(--text-muted)" }}>None</span>
+              ) : (
+                schema.supertypes.map((st) => (
+                  <button
+                    key={st.label}
+                    className="ontology-chip"
+                    style={{ borderColor: st.color, color: st.color }}
+                    onClick={() => onSelect({ kind: "supertype", label: st.label })}
+                  >
+                    :{st.label} ({st.childLabels.length})
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-title">
+              Node Types ({schema.nodeTypes.length})
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+              {schema.nodeTypes.map((nt) => {
+                const c = labelColorMap.get(nt.label) || accentColor;
+                return (
+                  <button
+                    key={nt.label}
+                    className="ontology-chip"
+                    style={{ borderColor: `${c}88`, color: c }}
+                    onClick={() => onSelect({ kind: "node", label: nt.label })}
+                  >
+                    :{nt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-title">
+              Relationships ({schema.relTypes.length})
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {schema.relTypes.length === 0 ? (
+                <span style={{ fontSize: 10.5, color: "var(--text-muted)" }}>None</span>
+              ) : (
+                schema.relTypes.map((rt) => {
+                  const key = makeEditorRelKey(rt);
+                  return (
+                    <button
+                      key={key}
+                      className="ontology-rel-item"
+                      onClick={() => onSelect({ kind: "rel", key })}
+                    >
+                      <span>
+                        (:{rt.sourceLabel})-[:{rt.type}]-&gt;(:{rt.targetLabel})
+                      </span>
+                      {rt.cardinality && (
+                        <span style={{ color: "var(--accent-gold)" }}>[{rt.cardinality}]</span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className="ontology-hints">
+            <div><strong>Canvas shortcuts:</strong></div>
+            <div>• Double-click empty canvas: add node type</div>
+            <div>• Double-click node / rel / super: rename inline</div>
+            <div>• Connect mode (or Shift+Drag): draw relationship</div>
+            <div>• Drag node onto node / supertype: set IS_A</div>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+};

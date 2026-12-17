@@ -29,6 +29,7 @@ export type SchemaSelection =
   | null;
 
 type HierarchyMode = "venn" | "isa";
+export type CanvasEditorTool = "select" | "connect";
 
 interface GraphModelStageProps {
   graph?: UseCaseGraphPayload;
@@ -44,6 +45,16 @@ interface GraphModelStageProps {
   selection: SchemaSelection;
   onSelect: (selection: SchemaSelection) => void;
   onBackToInstance?: () => void;
+  /** Enable interactive visual ontology editing on the canvas. */
+  editable?: boolean;
+  onAddNode?: () => string | void;
+  onAddSupertype?: () => string | void;
+  onConnectNodes?: (sourceLabel: string, targetLabel: string) => void;
+  onSetSupertype?: (childLabel: string, targetLabel: string) => void;
+  onRenameNode?: (oldLabel: string, newExpr: string) => { ok: boolean; error?: string } | void;
+  onRenameSupertype?: (oldLabel: string, newLabel: string) => { ok: boolean; error?: string } | void;
+  onRenameRel?: (relKey: string, newType: string) => { ok: boolean; error?: string } | void;
+  onRequestDelete?: (target: NonNullable<SchemaSelection>) => void;
 }
 
 export function makeRelKey(r: Pick<DerivedRelType, "sourceLabel" | "type" | "targetLabel">): string {
@@ -361,6 +372,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   selection,
   onSelect,
   onBackToInstance,
+  editable = false,
+  onAddNode,
+  onAddSupertype,
+  onConnectNodes,
+  onSetSupertype,
+  onRenameNode,
+  onRenameSupertype,
+  onRenameRel,
+  onRequestDelete,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -369,8 +389,19 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     h: typeof window !== "undefined" ? window.innerHeight : 800,
   });
   const [hierarchyMode, setHierarchyMode] = useState<HierarchyMode>("venn");
+  const [editorTool, setEditorTool] = useState<CanvasEditorTool>("select");
   const [autoOrbit, setAutoOrbit] = useState(true);
-  const [cursorStyle, setCursorStyle] = useState<"default" | "grab" | "grabbing" | "pointer">("grab");
+  const [cursorStyle, setCursorStyle] = useState<
+    "default" | "grab" | "grabbing" | "pointer" | "crosshair"
+  >("grab");
+  const [inlineEdit, setInlineEdit] = useState<{
+    kind: "node" | "supertype" | "rel";
+    id: string;
+    value: string;
+    x: number;
+    y: number;
+    error?: string;
+  } | null>(null);
   const is2D = dimension === "2d";
 
   const reducedMotion = useMemo(
@@ -440,11 +471,38 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   );
 
   const livePosRef = useRef<Map<string, Vec3>>(new Map());
+  const lastLayoutResetKeyRef = useRef<string>("");
+  const pendingNewNodePosRef = useRef<{ label: string; pos: Vec3 } | null>(null);
+
   useEffect(() => {
-    const fresh = new Map<string, Vec3>();
-    for (const [k, p] of baseLayout.entries()) fresh.set(k, { ...p });
-    livePosRef.current = fresh;
-  }, [baseLayout]);
+    const resetSig = `${resolvedKey}|${hierarchyMode}|${is2D}`;
+    if (lastLayoutResetKeyRef.current !== resetSig) {
+      lastLayoutResetKeyRef.current = resetSig;
+      const fresh = new Map<string, Vec3>();
+      for (const [k, p] of baseLayout.entries()) fresh.set(k, { ...p });
+      livePosRef.current = fresh;
+      return;
+    }
+    // Preserve manually dragged positions for existing keys; initialize only newly added keys
+    const prev = livePosRef.current;
+    const next = new Map<string, Vec3>();
+    for (const [k, p] of baseLayout.entries()) {
+      const existing = prev.get(k);
+      if (existing) {
+        next.set(k, existing);
+      } else if (
+        pendingNewNodePosRef.current &&
+        (k === pendingNewNodePosRef.current.label ||
+          k.endsWith(`::${pendingNewNodePosRef.current.label}`))
+      ) {
+        next.set(k, { ...pendingNewNodePosRef.current.pos });
+        pendingNewNodePosRef.current = null;
+      } else {
+        next.set(k, { ...p });
+      }
+    }
+    livePosRef.current = next;
+  }, [baseLayout, resolvedKey, hierarchyMode, is2D]);
 
   const camRef = useRef(createOrbitCamera(0.38, 0.28, 820, 760));
   const orbitDragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
@@ -457,6 +515,36 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     lastY: number;
     scaleAtNode: number;
   }>({ active: false, key: null, label: null, moved: false, lastX: 0, lastY: 0, scaleAtNode: 1 });
+
+  const connectDragRef = useRef<{
+    active: boolean;
+    sourceLabel: string | null;
+    startX: number;
+    startY: number;
+    curX: number;
+    curY: number;
+    targetLabel: string | null;
+    targetX: number;
+    targetY: number;
+  }>({
+    active: false,
+    sourceLabel: null,
+    startX: 0,
+    startY: 0,
+    curX: 0,
+    curY: 0,
+    targetLabel: null,
+    targetX: 0,
+    targetY: 0,
+  });
+
+  const superDropTargetRef = useRef<{
+    label: string;
+    kind: "node" | "supertype";
+    sx: number;
+    sy: number;
+    radius: number;
+  } | null>(null);
 
   const hoveredNodeRef = useRef<string | null>(null);
   const hoveredRelRef = useRef<string | null>(null);
@@ -1227,9 +1315,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             ctx.textBaseline = "middle";
             ctx.lineWidth = 3;
             ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
-            ctx.strokeText(`:${rel.type}`, lx, ly);
+            const relDisplay = rel.cardinality ? `:${rel.type} [${rel.cardinality}]` : `:${rel.type}`;
+            ctx.strokeText(relDisplay, lx, ly);
             ctx.fillStyle = isDirectlySelected ? "#ffd36b" : isLight ? "#0f172a" : "#e2f2ff";
-            ctx.fillText(`:${rel.type}`, lx, ly);
+            ctx.fillText(relDisplay, lx, ly);
             ctx.restore();
           }
           continue;
@@ -1313,9 +1402,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           ctx.textBaseline = "middle";
           ctx.lineWidth = 3;
           ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
-          ctx.strokeText(`:${rel.type}`, midPt.sx, midPt.sy - 6);
+          const relDisplay = rel.cardinality ? `:${rel.type} [${rel.cardinality}]` : `:${rel.type}`;
+          ctx.strokeText(relDisplay, midPt.sx, midPt.sy - 6);
           ctx.fillStyle = isDirectlySelected ? "#ffd36b" : isLight ? "#0f172a" : "#ccecff";
-          ctx.fillText(`:${rel.type}`, midPt.sx, midPt.sy - 6);
+          ctx.fillText(relDisplay, midPt.sx, midPt.sy - 6);
           ctx.restore();
         }
       }
@@ -1401,6 +1491,73 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         ctx.restore();
       }
 
+      // 5. Visual editor overlays: live drag-to-connect preview & supertype drop target
+      const cd = connectDragRef.current;
+      if (editable && cd.active && cd.sourceLabel) {
+        const endX = cd.targetLabel ? cd.targetX : cd.curX;
+        const endY = cd.targetLabel ? cd.targetY : cd.curY;
+        const isSelf = cd.targetLabel === cd.sourceLabel;
+        ctx.save();
+        ctx.strokeStyle = isSelf ? "#ffd36b" : "#5dd8ff";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        if (isSelf) {
+          ctx.arc(cd.startX, cd.startY - 26, 22, 0.3, Math.PI * 2 - 0.3);
+        } else {
+          ctx.moveTo(cd.startX, cd.startY);
+          const mx = (cd.startX + endX) * 0.5;
+          const my = (cd.startY + endY) * 0.5 - 24;
+          ctx.quadraticCurveTo(mx, my, endX, endY);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (!isSelf && Math.hypot(endX - cd.startX, endY - cd.startY) > 10) {
+          drawArrowhead(ctx, cd.startX, cd.startY, endX, endY, 8.5, "#5dd8ff", 0.96);
+        }
+        if (cd.targetLabel) {
+          ctx.strokeStyle = isSelf ? "#ffd36b" : "#4fe39a";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(endX, endY, 22, 0, Math.PI * 2);
+          ctx.stroke();
+          const badge = isSelf
+            ? `Self-loop on :${cd.sourceLabel}`
+            : `Connect :${cd.sourceLabel} → :${cd.targetLabel}`;
+          ctx.font = '700 10.5px "Fira Code", monospace';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.94)" : "rgba(2,5,13,0.94)";
+          ctx.strokeText(badge, endX, endY - 28);
+          ctx.fillStyle = isSelf ? "#ffd36b" : "#4fe39a";
+          ctx.fillText(badge, endX, endY - 28);
+        }
+        ctx.restore();
+      }
+
+      const sd = superDropTargetRef.current;
+      if (editable && nodeDragRef.current.active && nodeDragRef.current.label && sd) {
+        ctx.save();
+        ctx.strokeStyle = "#b9a6ff";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(sd.sx, sd.sy, sd.radius + 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const hint = `Drop to set :${nodeDragRef.current.label} IS_A :${sd.label}`;
+        ctx.font = '700 10.5px "Fira Code", monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = isLight ? "rgba(244,247,252,0.94)" : "rgba(2,5,13,0.94)";
+        ctx.strokeText(hint, sd.sx, sd.sy - sd.radius - 14);
+        ctx.fillStyle = "#b9a6ff";
+        ctx.fillText(hint, sd.sx, sd.sy - sd.radius - 14);
+        ctx.restore();
+      }
+
       rafId = requestAnimationFrame(draw);
     };
 
@@ -1427,6 +1584,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     hierarchyMode,
     autoOrbit,
     reducedMotion,
+    editable,
   ]);
 
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1435,10 +1593,32 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  const hitNode = (localX: number, localY: number) => {
+  const screenToWorld = (localX: number, localY: number): Vec3 => {
+    const { w, h } = sizeRef.current;
+    const cx = w * 0.5;
+    const cy = h * 0.5 - 6;
+    const cam = camRef.current;
+    const scale = cam.fov / Math.max(cam.distance, 120);
+    if (is2D) {
+      return {
+        x: cam.target.x + (localX - cx) / scale,
+        y: cam.target.y + (localY - cy) / scale,
+        z: 0,
+      };
+    }
+    const delta = screenDeltaToWorld3D(localX - cx, localY - cy, scale, cam);
+    return {
+      x: cam.target.x + delta.x,
+      y: cam.target.y + delta.y,
+      z: cam.target.z + delta.z,
+    };
+  };
+
+  const hitNode = (localX: number, localY: number, excludeLabel?: string) => {
     const list = projectedNodesRef.current;
     for (let i = list.length - 1; i >= 0; i--) {
       const item = list[i];
+      if (excludeLabel && item.inst.nt.label === excludeLabel) continue;
       const dx = localX - item.proj.sx;
       const dy = localY - item.proj.sy;
       const hitR = Math.max(item.radius + 10, 18);
@@ -1449,16 +1629,38 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
   const hitRel = (localX: number, localY: number) => {
     for (const r of projectedRelsRef.current) {
-      if (Math.abs(localX - r.lx) <= 42 && Math.abs(localY - r.ly) <= 13) return r.key;
+      if (Math.abs(localX - r.lx) <= 46 && Math.abs(localY - r.ly) <= 13) return r;
     }
     return null;
   };
 
   const hitSuper = (localX: number, localY: number) => {
     for (const s of projectedSupersRef.current) {
-      if (Math.abs(localX - s.lx) <= s.hitR && Math.abs(localY - s.ly) <= 18) return s.label;
+      if (Math.abs(localX - s.lx) <= s.hitR && Math.abs(localY - s.ly) <= 18) return s;
     }
     return null;
+  };
+
+  const commitInlineEdit = () => {
+    if (!inlineEdit) return;
+    const trimmed = inlineEdit.value.trim();
+    if (!trimmed) {
+      setInlineEdit(null);
+      return;
+    }
+    let res: { ok: boolean; error?: string } | void;
+    if (inlineEdit.kind === "node") {
+      res = onRenameNode?.(inlineEdit.id, trimmed);
+    } else if (inlineEdit.kind === "supertype") {
+      res = onRenameSupertype?.(inlineEdit.id, trimmed);
+    } else {
+      res = onRenameRel?.(inlineEdit.id, trimmed);
+    }
+    if (res && !res.ok) {
+      setInlineEdit((prev) => (prev ? { ...prev, error: res.error || "Invalid name" } : null));
+      return;
+    }
+    setInlineEdit(null);
   };
 
   return (
@@ -1466,7 +1668,82 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       <canvas
         ref={canvasRef}
         aria-label={`${dimension.toUpperCase()} Graph Model (${hierarchyMode.toUpperCase()}) for ${resolvedTitle}`}
+        onDoubleClick={(e) => {
+          if (!editable) return;
+          const { x, y } = getCanvasCoords(e);
+          const nh = hitNode(x, y);
+          if (nh) {
+            const nt = nh.inst.nt;
+            const expr =
+              nt.parentLabels.length > 0
+                ? `${nt.label}&${nt.parentLabels.join("&")}`
+                : nt.label;
+            setInlineEdit({
+              kind: "node",
+              id: nt.label,
+              value: expr,
+              x: nh.proj.sx,
+              y: nh.proj.sy,
+            });
+            return;
+          }
+          const sh = hitSuper(x, y);
+          if (sh) {
+            setInlineEdit({
+              kind: "supertype",
+              id: sh.label,
+              value: sh.label,
+              x: sh.lx,
+              y: sh.ly,
+            });
+            return;
+          }
+          const rh = hitRel(x, y);
+          if (rh) {
+            const relObj = relTypes.find((r) => makeRelKey(r) === rh.key);
+            setInlineEdit({
+              kind: "rel",
+              id: rh.key,
+              value: relObj?.type || "",
+              x: rh.lx,
+              y: rh.ly,
+            });
+            return;
+          }
+          // Double-click empty canvas -> add a new node type at this position
+          if (onAddNode) {
+            const worldPos = screenToWorld(x, y);
+            const created = onAddNode();
+            if (typeof created === "string" && created) {
+              pendingNewNodePosRef.current = { label: created, pos: worldPos };
+            }
+          }
+        }}
         onMouseMove={(e) => {
+          const { x, y } = getCanvasCoords(e);
+
+          if (editable && connectDragRef.current.active) {
+            connectDragRef.current.curX = x;
+            connectDragRef.current.curY = y;
+            const targetNode = hitNode(x, y);
+            if (targetNode) {
+              connectDragRef.current.targetLabel = targetNode.inst.nt.label;
+              connectDragRef.current.targetX = targetNode.proj.sx;
+              connectDragRef.current.targetY = targetNode.proj.sy;
+            } else {
+              const targetSuper = hitSuper(x, y);
+              if (targetSuper) {
+                connectDragRef.current.targetLabel = targetSuper.label;
+                connectDragRef.current.targetX = targetSuper.lx;
+                connectDragRef.current.targetY = targetSuper.ly;
+              } else {
+                connectDragRef.current.targetLabel = null;
+              }
+            }
+            setCursorStyle("crosshair");
+            return;
+          }
+
           if (nodeDragRef.current.active && nodeDragRef.current.key) {
             const dx = e.clientX - nodeDragRef.current.lastX;
             const dy = e.clientY - nodeDragRef.current.lastY;
@@ -1491,6 +1768,35 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             }
             nodeDragRef.current.lastX = e.clientX;
             nodeDragRef.current.lastY = e.clientY;
+
+            // Detect drop onto another node or supertype to assign IS_A / supertype
+            if (editable && nodeDragRef.current.moved && nodeDragRef.current.label) {
+              const draggedLbl = nodeDragRef.current.label;
+              const draggedNt = nodeTypes.find((n) => n.label === draggedLbl);
+              const overNode = hitNode(x, y, draggedLbl);
+              if (overNode) {
+                superDropTargetRef.current = {
+                  label: overNode.inst.nt.label,
+                  kind: "node",
+                  sx: overNode.proj.sx,
+                  sy: overNode.proj.sy,
+                  radius: overNode.radius,
+                };
+              } else {
+                const overSuper = hitSuper(x, y);
+                if (overSuper && !draggedNt?.parentLabels.includes(overSuper.label)) {
+                  superDropTargetRef.current = {
+                    label: overSuper.label,
+                    kind: "supertype",
+                    sx: overSuper.lx,
+                    sy: overSuper.ly,
+                    radius: 16,
+                  };
+                } else {
+                  superDropTargetRef.current = null;
+                }
+              }
+            }
             return;
           }
 
@@ -1514,34 +1820,58 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             return;
           }
 
-          const { x, y } = getCanvasCoords(e);
           const nh = hitNode(x, y);
           if (nh) {
             hoveredNodeRef.current = nh.inst.nt.label;
             hoveredRelRef.current = null;
             hoveredSuperRef.current = null;
-            setCursorStyle("grab");
+            setCursorStyle(editable && editorTool === "connect" ? "crosshair" : "grab");
             return;
           }
           hoveredNodeRef.current = null;
 
           const sh = hitSuper(x, y);
           if (sh) {
-            hoveredSuperRef.current = sh;
+            hoveredSuperRef.current = sh.label;
             hoveredRelRef.current = null;
-            setCursorStyle("pointer");
+            setCursorStyle(editable && editorTool === "connect" ? "crosshair" : "pointer");
             return;
           }
           hoveredSuperRef.current = null;
 
           const rh = hitRel(x, y);
-          hoveredRelRef.current = rh;
-          setCursorStyle(rh ? "pointer" : "default");
+          hoveredRelRef.current = rh ? rh.key : null;
+          setCursorStyle(
+            rh ? "pointer" : editable && editorTool === "connect" ? "crosshair" : "default"
+          );
         }}
         onMouseDown={(e) => {
+          if (inlineEdit) setInlineEdit(null);
           const { x, y } = getCanvasCoords(e);
           const nh = hitNode(x, y);
+          const sh = !nh ? hitSuper(x, y) : null;
           setAutoOrbit(false);
+
+          // Draw relationship in Connect tool mode or Shift+Drag from a node/supertype
+          if (editable && (editorTool === "connect" || e.shiftKey) && (nh || sh)) {
+            const sourceLabel = nh ? nh.inst.nt.label : sh!.label;
+            const startX = nh ? nh.proj.sx : sh!.lx;
+            const startY = nh ? nh.proj.sy : sh!.ly;
+            connectDragRef.current = {
+              active: true,
+              sourceLabel,
+              startX,
+              startY,
+              curX: x,
+              curY: y,
+              targetLabel: null,
+              targetX: startX,
+              targetY: startY,
+            };
+            setCursorStyle("crosshair");
+            return;
+          }
+
           if (nh) {
             nodeDragRef.current = {
               active: true,
@@ -1552,6 +1882,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               lastY: e.clientY,
               scaleAtNode: nh.proj.scale,
             };
+            superDropTargetRef.current = null;
             setCursorStyle("grabbing");
             return;
           }
@@ -1564,25 +1895,44 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           setCursorStyle("grabbing");
         }}
         onMouseUp={(e) => {
+          const { x, y } = getCanvasCoords(e);
+
+          if (editable && connectDragRef.current.active) {
+            const { sourceLabel, targetLabel } = connectDragRef.current;
+            connectDragRef.current.active = false;
+            connectDragRef.current.sourceLabel = null;
+            connectDragRef.current.targetLabel = null;
+            setCursorStyle(editorTool === "connect" ? "crosshair" : "default");
+            if (sourceLabel && targetLabel) {
+              onConnectNodes?.(sourceLabel, targetLabel);
+            }
+            return;
+          }
+
           if (nodeDragRef.current.active) {
             const wasClick = !nodeDragRef.current.moved;
             const lbl = nodeDragRef.current.label;
+            const dropTarget = superDropTargetRef.current;
             nodeDragRef.current.active = false;
             nodeDragRef.current.label = null;
+            superDropTargetRef.current = null;
             setCursorStyle("grab");
-            if (wasClick && lbl) onSelect({ kind: "node", label: lbl });
+            if (wasClick && lbl) {
+              onSelect({ kind: "node", label: lbl });
+            } else if (editable && lbl && dropTarget) {
+              onSetSupertype?.(lbl, dropTarget.label);
+            }
             return;
           }
           const wasBgClick = orbitDragRef.current.active && !orbitDragRef.current.moved;
           orbitDragRef.current.active = false;
-          const { x, y } = getCanvasCoords(e);
           if (wasBgClick) {
             const sh = hitSuper(x, y);
             if (sh) {
-              onSelect({ kind: "supertype", label: sh });
+              onSelect({ kind: "supertype", label: sh.label });
             } else {
               const rh = hitRel(x, y);
-              onSelect(rh ? { kind: "rel", key: rh } : null);
+              onSelect(rh ? { kind: "rel", key: rh.key } : null);
             }
           }
           setCursorStyle(hitNode(x, y) ? "grab" : "default");
@@ -1590,6 +1940,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         onMouseLeave={() => {
           nodeDragRef.current.active = false;
           nodeDragRef.current.label = null;
+          connectDragRef.current.active = false;
+          connectDragRef.current.sourceLabel = null;
+          superDropTargetRef.current = null;
           orbitDragRef.current.active = false;
           hoveredNodeRef.current = null;
           hoveredRelRef.current = null;
@@ -1605,6 +1958,50 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }}
         style={{ display: "block", width: "100%", height: "100%", cursor: cursorStyle }}
       />
+
+      {/* Inline Rename Floating Input on Canvas */}
+      {editable && inlineEdit && (
+        <div
+          className="ontology-inline-rename"
+          style={{
+            left: Math.max(96, Math.min(sizeRef.current.w - 96, inlineEdit.x)),
+            top: Math.max(54, Math.min(sizeRef.current.h - 48, inlineEdit.y)),
+          }}
+        >
+          <input
+            autoFocus
+            aria-label={`Rename ${inlineEdit.kind}`}
+            value={inlineEdit.value}
+            onChange={(e) =>
+              setInlineEdit((prev) =>
+                prev ? { ...prev, value: e.target.value, error: undefined } : null
+              )
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitInlineEdit();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setInlineEdit(null);
+              }
+            }}
+            onBlur={commitInlineEdit}
+            placeholder={
+              inlineEdit.kind === "node"
+                ? "Label or Label&Super"
+                : inlineEdit.kind === "rel"
+                  ? "REL_TYPE"
+                  : "Supertype"
+            }
+          />
+          {inlineEdit.error && (
+            <div style={{ fontSize: 10, color: "#ff4d5e", marginTop: 3 }}>
+              {inlineEdit.error}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Compact Top-of-Stage Schema Controls Pill with Venn | IS_A Toggle */}
       <div
@@ -1690,6 +2087,63 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             {autoOrbit ? "Orbit: On" : "Orbit: Off"}
           </button>
         )}
+        {editable && (
+          <>
+            <div
+              className="segmented"
+              role="group"
+              aria-label="Canvas editor tool"
+              style={{ padding: 2, boxShadow: "none" }}
+            >
+              <button
+                className={editorTool === "select" ? "active" : ""}
+                style={{ padding: "2px 8px", fontSize: 10.5 }}
+                onClick={() => setEditorTool("select")}
+                title="Select, move nodes, or drag a node onto another to set supertype (Shift+Drag to connect)"
+              >
+                Select
+              </button>
+              <button
+                className={editorTool === "connect" ? "active" : ""}
+                style={{ padding: "2px 8px", fontSize: 10.5 }}
+                onClick={() => setEditorTool("connect")}
+                title="Drag from one node type to another (or onto itself for a self-loop) to draw a relationship"
+              >
+                Connect
+              </button>
+            </div>
+            {onAddNode && (
+              <button
+                className="icon-btn"
+                style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+                onClick={() => onAddNode()}
+                title="Add a new node type (or double-click empty canvas)"
+              >
+                + Node
+              </button>
+            )}
+            {onAddSupertype && (
+              <button
+                className="icon-btn"
+                style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+                onClick={() => onAddSupertype()}
+                title="Add a new abstract supertype"
+              >
+                + Supertype
+              </button>
+            )}
+            {selection && onRequestDelete && (
+              <button
+                className="icon-btn danger"
+                style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+                onClick={() => onRequestDelete(selection)}
+                title="Delete selected item (with confirmation)"
+              >
+                Delete
+              </button>
+            )}
+          </>
+        )}
         <button
           className="icon-btn"
           style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
@@ -1703,7 +2157,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             livePosRef.current = fresh;
           }}
         >
-          Reset
+          Reset Layout
         </button>
         {onBackToInstance && (
           <button

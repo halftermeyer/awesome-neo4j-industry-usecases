@@ -12,6 +12,8 @@ export interface LabelSupertype {
   usedInDemo: boolean;
 }
 
+export type RelCardinality = "1:1" | "1:N" | "N:1" | "N:M";
+
 export interface DerivedNodeType {
   label: string;
   count: number;
@@ -21,6 +23,7 @@ export interface DerivedNodeType {
     name: string;
     cypherType: string;
     required: boolean;
+    isKey?: boolean;
   }>;
   inheritedProperties: Array<{
     name: string;
@@ -39,6 +42,18 @@ export interface DerivedRelType {
   properties: Array<{ name: string; cypherType: string }>;
   declaredOnSupertype?: boolean;
   appliesToSubtypes?: string[];
+  cardinality?: RelCardinality;
+}
+
+export interface SchemaGeneratorMeta {
+  id?: string;
+  title?: string;
+  industry?: string;
+  subDomain?: string;
+  database?: string;
+  description?: string;
+  sourceDocUrl?: string;
+  scopeLabel?: string;
 }
 
 export interface ExtractedGraphSchema {
@@ -645,7 +660,7 @@ export function extractGraphSchema(
     }
 
     const props: DerivedNodeType["properties"] = [
-      { name: "id", cypherType: "STRING", required: true },
+      { name: "id", cypherType: "STRING", required: true, isKey: true },
       { name: "title", cypherType: "STRING", required: true },
     ];
     for (const [name, cypherType] of agg.propTypes.entries()) {
@@ -779,27 +794,38 @@ export function extractGraphSchema(
     : fullSchema;
 }
 
-/** Generate Neo4j Cypher 25 Graph Type DDL (`ALTER CURRENT GRAPH TYPE SET { ... }`) with multi-label supertypes. */
-export function generateCypherGraphType(
-  graph: UseCaseGraphPayload,
-  scope: SchemaScope = "used"
+/** Generate Neo4j Cypher 25 Graph Type DDL (`ALTER CURRENT GRAPH TYPE SET { ... }`) from any `ExtractedGraphSchema`. */
+export function generateCypherGraphTypeFromSchema(
+  schema: ExtractedGraphSchema,
+  meta: SchemaGeneratorMeta = {}
 ): string {
-  const { nodeTypes, relTypes, supertypes, totalNodeTypes } = extractGraphSchema(graph, scope);
+  const { nodeTypes, relTypes, supertypes, totalNodeTypes, scope } = schema;
+  const title = meta.title?.trim() || "Custom Ontology";
   const scopeLabel =
-    scope === "used"
+    meta.scopeLabel ||
+    (scope === "used"
       ? `Used in demo (${nodeTypes.length} of ${totalNodeTypes} domain node types)`
-      : `Full domain (${totalNodeTypes} node types)`;
+      : `Full domain (${totalNodeTypes} node types)`);
+
   const lines: string[] = [
-    `// Neo4j Cypher Graph Type — ${graph.useCase.title}`,
+    `// Neo4j Cypher Graph Type — ${title}`,
     `// Scope: ${scopeLabel}`,
-    `// Database: ${graph.useCase.database} | Industry: ${graph.useCase.industry}`,
-    `// Spec: https://neo4j.com/docs/cypher-manual/current/schema/graph-types/`,
   ];
+  if (meta.database || meta.industry) {
+    lines.push(
+      `// Database: ${meta.database || "neo4j"} | Industry: ${meta.industry || "custom"}`
+    );
+  }
+  lines.push(`// Spec: https://neo4j.com/docs/cypher-manual/current/schema/graph-types/`);
 
   if (supertypes.length > 0) {
     lines.push(`// Abstract Supertype Label Hierarchy:`);
     for (const st of supertypes) {
-      lines.push(`//   :${st.label} (abstract) <- ${st.childLabels.map((c) => `:${c}`).join(", ")}`);
+      const childPart =
+        st.childLabels.length > 0
+          ? st.childLabels.map((c) => `:${c}`).join(", ")
+          : "(none)";
+      lines.push(`//   :${st.label} (abstract) <- ${childPart}`);
     }
   }
 
@@ -811,10 +837,16 @@ export function generateCypherGraphType(
     const v = safeVarName(nt.label);
     const labelExpr = [nt.label, ...nt.parentLabels].map((l) => `\`${l}\``).join("&");
     const seenProps = new Set<string>();
-    const allProps: Array<{ name: string; cypherType: string; required: boolean }> = [];
+    const allProps: Array<{ name: string; cypherType: string; required: boolean; isKey?: boolean }> =
+      [];
     for (const p of nt.properties) {
       seenProps.add(p.name);
-      allProps.push({ name: p.name, cypherType: p.cypherType, required: p.required });
+      allProps.push({
+        name: p.name,
+        cypherType: p.cypherType,
+        required: p.required,
+        isKey: p.isKey,
+      });
     }
     for (const ip of nt.inheritedProperties) {
       if (!seenProps.has(ip.name)) {
@@ -822,12 +854,23 @@ export function generateCypherGraphType(
         allProps.push({ name: ip.name, cypherType: ip.cypherType, required: ip.required });
       }
     }
-    const propLines = allProps.map(
-      (p) => `    ${p.name} :: ${p.cypherType}${p.required ? " NOT NULL" : ""}`
-    );
-    entries.push(
-      `  (${v}:${labelExpr} => {\n${propLines.join(",\n")}\n  }) REQUIRE (${v}.id) IS KEY`
-    );
+
+    const keyProps = allProps.filter((p) => p.isKey).map((p) => p.name);
+    const requireClause =
+      keyProps.length > 0
+        ? ` REQUIRE (${keyProps.map((k) => `${v}.${k}`).join(", ")}) IS KEY`
+        : "";
+
+    if (allProps.length === 0) {
+      entries.push(`  (${v}:${labelExpr})${requireClause}`);
+    } else {
+      const propLines = allProps.map(
+        (p) => `    ${p.name} :: ${p.cypherType}${p.required ? " NOT NULL" : ""}`
+      );
+      entries.push(
+        `  (${v}:${labelExpr} => {\n${propLines.join(",\n")}\n  })${requireClause}`
+      );
+    }
   }
 
   for (const rt of relTypes) {
@@ -835,14 +878,20 @@ export function generateCypherGraphType(
       rt.properties.length > 0
         ? ` => { ${rt.properties.map((p) => `${p.name} :: ${p.cypherType}`).join(", ")} }`
         : "";
-    const superNote =
-      rt.declaredOnSupertype && rt.appliesToSubtypes?.length
-        ? `  // Supertype rule — applies to all :${rt.sourceLabel} subtypes (${rt.appliesToSubtypes
-            .map((s) => `:${s}`)
-            .join(", ")}) via multi-label inheritance\n`
-        : "";
+    const commentLines: string[] = [];
+    if (rt.declaredOnSupertype && rt.appliesToSubtypes?.length) {
+      commentLines.push(
+        `  // Supertype rule — applies to all :${rt.sourceLabel} subtypes (${rt.appliesToSubtypes
+          .map((s) => `:${s}`)
+          .join(", ")}) via multi-label inheritance`
+      );
+    }
+    if (rt.cardinality) {
+      commentLines.push(`  // Cardinality: ${rt.cardinality}`);
+    }
+    const prefix = commentLines.length > 0 ? `${commentLines.join("\n")}\n` : "";
     entries.push(
-      `${superNote}  (:\`${rt.sourceLabel}\`)-[:\`${rt.type}\`${propsBlock}]->(:\`${rt.targetLabel}\`)`
+      `${prefix}  (:\`${rt.sourceLabel}\`)-[:\`${rt.type}\`${propsBlock}]->(:\`${rt.targetLabel}\`)`
     );
   }
 
@@ -851,15 +900,35 @@ export function generateCypherGraphType(
   return lines.join("\n");
 }
 
-/** Generate Neo4j Ontology Graph Spec JSON (`https://neo4j.com/docs/ontology-graph-spec/`) with labelHierarchy. */
-export function generateOntologyGraphSpec(
+/** Generate Neo4j Cypher 25 Graph Type DDL (`ALTER CURRENT GRAPH TYPE SET { ... }`) with multi-label supertypes. */
+export function generateCypherGraphType(
   graph: UseCaseGraphPayload,
   scope: SchemaScope = "used"
 ): string {
-  const { nodeTypes, relTypes, supertypes, summaryText, totalNodeTypes } = extractGraphSchema(
-    graph,
-    scope
-  );
+  const schema = extractGraphSchema(graph, scope);
+  return generateCypherGraphTypeFromSchema(schema, {
+    id: graph.useCase.id,
+    title: graph.useCase.title,
+    industry: graph.useCase.industry,
+    database: graph.useCase.database,
+  });
+}
+
+/** Generate Neo4j Ontology Graph Spec JSON (`https://neo4j.com/docs/ontology-graph-spec/`) from any `ExtractedGraphSchema`. */
+export function generateOntologyGraphSpecFromSchema(
+  schema: ExtractedGraphSchema,
+  meta: SchemaGeneratorMeta = {}
+): string {
+  const { nodeTypes, relTypes, supertypes, summaryText, totalNodeTypes, scope } = schema;
+  const title = meta.title?.trim() || "Custom Ontology";
+  const slug =
+    meta.id ||
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") ||
+    "custom-ontology";
+
   const spec = {
     $schema: "https://neo4j.com/docs/ontology-graph-spec/schema.json",
     specVersion: "1.0",
@@ -869,13 +938,13 @@ export function generateOntologyGraphSpec(
       totalDomainNodeTypes: totalNodeTypes,
     },
     ontology: {
-      id: graph.useCase.id,
-      name: graph.useCase.title,
-      industry: graph.useCase.industry,
-      subDomain: graph.useCase.subDomain,
-      database: graph.useCase.database,
-      description: `${graph.useCase.narrative.tagline} ${summaryText}`,
-      sourceDocUrl: graph.useCase.docUrl,
+      id: slug,
+      name: title,
+      ...(meta.industry ? { industry: meta.industry } : {}),
+      ...(meta.subDomain ? { subDomain: meta.subDomain } : {}),
+      ...(meta.database ? { database: meta.database } : {}),
+      description: meta.description?.trim() || summaryText,
+      ...(meta.sourceDocUrl ? { sourceDocUrl: meta.sourceDocUrl } : {}),
     },
     labelHierarchy: supertypes.map((st) => ({
       label: st.label,
@@ -888,28 +957,34 @@ export function generateOntologyGraphSpec(
         required: p.required,
       })),
     })),
-    nodeTypes: nodeTypes.map((nt) => ({
-      label: nt.label,
-      subClassOf: nt.parentLabels,
-      identifyingProperty: "id",
-      description: `${nt.label} domain entity in ${graph.useCase.title} (${nt.count} sample nodes).`,
-      properties: nt.properties.map((p) => ({
-        name: p.name,
-        type: p.cypherType,
-        required: p.required,
-      })),
-      inheritedProperties: nt.inheritedProperties.map((ip) => ({
-        name: ip.name,
-        type: ip.cypherType,
-        required: ip.required,
-        inheritedFrom: ip.fromLabel,
-      })),
-    })),
+    nodeTypes: nodeTypes.map((nt) => {
+      const keyProps = nt.properties.filter((p) => p.isKey).map((p) => p.name);
+      const identifyingProperty = keyProps[0];
+      return {
+        label: nt.label,
+        subClassOf: nt.parentLabels,
+        ...(identifyingProperty ? { identifyingProperty } : {}),
+        description: `${nt.label} domain entity in ${title}${nt.count > 0 ? ` (${nt.count} sample nodes)` : ""}.`,
+        properties: nt.properties.map((p) => ({
+          name: p.name,
+          type: p.cypherType,
+          required: p.required,
+          ...(p.isKey ? { isKey: true } : {}),
+        })),
+        inheritedProperties: nt.inheritedProperties.map((ip) => ({
+          name: ip.name,
+          type: ip.cypherType,
+          required: ip.required,
+          inheritedFrom: ip.fromLabel,
+        })),
+      };
+    }),
     relationshipTypes: relTypes.map((rt) => ({
       type: rt.type,
       sourceNodeType: rt.sourceLabel,
       targetNodeType: rt.targetLabel,
       directed: true,
+      ...(rt.cardinality ? { cardinality: rt.cardinality } : {}),
       ...(rt.declaredOnSupertype
         ? {
             declaredOnSupertype: true,
@@ -930,6 +1005,23 @@ export function generateOntologyGraphSpec(
     })),
   };
   return JSON.stringify(spec, null, 2);
+}
+
+/** Generate Neo4j Ontology Graph Spec JSON (`https://neo4j.com/docs/ontology-graph-spec/`) with labelHierarchy. */
+export function generateOntologyGraphSpec(
+  graph: UseCaseGraphPayload,
+  scope: SchemaScope = "used"
+): string {
+  const schema = extractGraphSchema(graph, scope);
+  return generateOntologyGraphSpecFromSchema(schema, {
+    id: graph.useCase.id,
+    title: graph.useCase.title,
+    industry: graph.useCase.industry,
+    subDomain: graph.useCase.subDomain,
+    database: graph.useCase.database,
+    description: `${graph.useCase.narrative.tagline} ${schema.summaryText}`,
+    sourceDocUrl: graph.useCase.docUrl,
+  });
 }
 
 /** Trigger a browser file download for `.cypher` or `.json` schema artifacts. */
