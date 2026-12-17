@@ -112,10 +112,12 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
   const [renameDraft, setRenameDraft] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const [newSuperDraft, setNewSuperDraft] = useState("");
+  const [relTargetDraft, setRelTargetDraft] = useState("");
 
   useEffect(() => {
     setRenameError(null);
     setNewSuperDraft("");
+    setRelTargetDraft("");
     if (selectedNode) {
       setRenameDraft(
         selectedNode.parentLabels.length > 0
@@ -145,6 +147,15 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
       .map((n) => ({ label: n.label, isSuper: false })),
     ...schema.supertypes.map((s) => ({ label: s.label, isSuper: true })),
   ];
+
+  const resolveRelTarget = (sourceLabel: string): string => {
+    if (relTargetDraft && allEndpoints.some((ep) => ep.label === relTargetDraft)) {
+      return relTargetDraft;
+    }
+    return (
+      allEndpoints.find((ep) => ep.label !== sourceLabel)?.label || sourceLabel
+    );
+  };
 
   const commitRename = () => {
     const trimmed = renameDraft.trim();
@@ -479,18 +490,38 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
 
           {/* Quick Relationship Creation */}
           <div className="ontology-subblock">
-            <button
-              className="icon-btn"
-              style={{ width: "100%", padding: "5px 10px", fontSize: 11, boxShadow: "none" }}
-              onClick={() => {
-                const other =
-                  schema.nodeTypes.find((n) => n.label !== selectedNode.label)?.label ||
-                  selectedNode.label;
-                onAddRel(selectedNode.label, other);
-              }}
-            >
-              + Add Relationship from :{selectedNode.label}
-            </button>
+            <div className="ontology-subblock-title">
+              Add Relationship from :{selectedNode.label}
+            </div>
+            <div style={{ display: "flex", gap: 5 }}>
+              <select
+                className="ontology-input"
+                aria-label={`Target type for new relationship from ${selectedNode.label}`}
+                value={resolveRelTarget(selectedNode.label)}
+                onChange={(e) => setRelTargetDraft(e.target.value)}
+              >
+                {allEndpoints.map((ep) => (
+                  <option
+                    key={ep.label}
+                    value={ep.label}
+                    style={{ background: "#081024", color: "#eef4ff" }}
+                  >
+                    :{ep.label}
+                    {ep.isSuper ? " (super)" : ""}
+                    {ep.label === selectedNode.label ? " (self-loop)" : ""}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="icon-btn"
+                style={{ padding: "4px 9px", fontSize: 10.5, boxShadow: "none", whiteSpace: "nowrap" }}
+                onClick={() =>
+                  onAddRel(selectedNode.label, resolveRelTarget(selectedNode.label))
+                }
+              >
+                + Rel
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -986,6 +1017,42 @@ export const OntologyInspectorPanel: React.FC<OntologyInspectorPanelProps> = ({
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Quick Relationship Creation from Supertype */}
+          <div className="ontology-subblock">
+            <div className="ontology-subblock-title">
+              Add Relationship from :{selectedSuper.label}
+            </div>
+            <div style={{ display: "flex", gap: 5 }}>
+              <select
+                className="ontology-input"
+                aria-label={`Target type for new relationship from ${selectedSuper.label}`}
+                value={resolveRelTarget(selectedSuper.label)}
+                onChange={(e) => setRelTargetDraft(e.target.value)}
+              >
+                {allEndpoints.map((ep) => (
+                  <option
+                    key={ep.label}
+                    value={ep.label}
+                    style={{ background: "#081024", color: "#eef4ff" }}
+                  >
+                    :{ep.label}
+                    {ep.isSuper ? " (super)" : ""}
+                    {ep.label === selectedSuper.label ? " (self-loop)" : ""}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="icon-btn"
+                style={{ padding: "4px 9px", fontSize: 10.5, boxShadow: "none", whiteSpace: "nowrap" }}
+                onClick={() =>
+                  onAddRel(selectedSuper.label, resolveRelTarget(selectedSuper.label))
+                }
+              >
+                + Rel
+              </button>
+            </div>
           </div>
         </div>
       )}

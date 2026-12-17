@@ -49,6 +49,12 @@ import {
   generateOntologyGraphSpecFromSchema,
   type ExtractedGraphSchema,
 } from "../lib/schemaArtifacts";
+import {
+  resolveConnectEndpoint,
+  shouldCommitConnection,
+  type ProjectedNodeAnchor,
+  type ProjectedSuperAnchor,
+} from "../lib/schemaCanvasHitTest";
 
 const errors: string[] = [];
 
@@ -851,8 +857,188 @@ assert(
   }
 }
 
+// 13. All relationship combinations (node->node, node->supertype, supertype->node,
+//     supertype->supertype, node self-loop, supertype self-loop — including empty & nested supertypes)
+//     across model creation, JSON/DDL round-trip, and canvas Connect/Shift+Drag hit-testing
+{
+  const blankRes = parseOntologyInput(
+    ONTOLOGY_EXAMPLES.find((e) => e.id === BLANK_ONTOLOGY_EXAMPLE_ID)!.content
+  );
+  assert(blankRes.ok, "Blank ontology must parse for relationship combination checks");
+  if (blankRes.ok) {
+    let s = blankRes.schema;
+    s = addNodeType(s, "Alpha", [], "RelCombos").schema;
+    s = addNodeType(s, "Beta", [], "RelCombos").schema;
+    s = addSupertype(s, "SuperOuter", ["Alpha"], "RelCombos").schema;
+    s = addSupertype(s, "SuperInner", [], "RelCombos").schema;
+    s = nestSupertype(s, "SuperInner", "SuperOuter", "RelCombos");
+    s = addSupertype(s, "SuperEmpty", [], "RelCombos").schema;
+
+    // 1. node -> node
+    s = addRelationship(s, "Alpha", "Beta", "NODE_TO_NODE", undefined, "RelCombos").schema;
+    // 2. node -> supertype
+    s = addRelationship(s, "Alpha", "SuperEmpty", "NODE_TO_SUPER", undefined, "RelCombos").schema;
+    // 3. supertype -> node
+    s = addRelationship(s, "SuperOuter", "Beta", "SUPER_TO_NODE", undefined, "RelCombos").schema;
+    // 4. supertype -> supertype (sibling + nested outer->inner + nested inner->outer)
+    s = addRelationship(s, "SuperOuter", "SuperEmpty", "SUPER_TO_SUPER", undefined, "RelCombos").schema;
+    s = addRelationship(s, "SuperOuter", "SuperInner", "OUTER_TO_INNER", undefined, "RelCombos").schema;
+    s = addRelationship(s, "SuperInner", "SuperOuter", "INNER_TO_OUTER", undefined, "RelCombos").schema;
+    // 5. self-loop on node
+    s = addRelationship(s, "Alpha", "Alpha", "NODE_SELF", undefined, "RelCombos").schema;
+    // 6. self-loop on supertype (populated & empty)
+    s = addRelationship(s, "SuperOuter", "SuperOuter", "SUPER_SELF", undefined, "RelCombos").schema;
+    s = addRelationship(s, "SuperEmpty", "SuperEmpty", "EMPTY_SUPER_SELF", undefined, "RelCombos").schema;
+
+    const expectedRels: Array<[string, string, string, boolean]> = [
+      ["Alpha", "NODE_TO_NODE", "Beta", false],
+      ["Alpha", "NODE_TO_SUPER", "SuperEmpty", true],
+      ["SuperOuter", "SUPER_TO_NODE", "Beta", true],
+      ["SuperOuter", "SUPER_TO_SUPER", "SuperEmpty", true],
+      ["SuperOuter", "OUTER_TO_INNER", "SuperInner", true],
+      ["SuperInner", "INNER_TO_OUTER", "SuperOuter", true],
+      ["Alpha", "NODE_SELF", "Alpha", false],
+      ["SuperOuter", "SUPER_SELF", "SuperOuter", true],
+      ["SuperEmpty", "EMPTY_SUPER_SELF", "SuperEmpty", true],
+    ];
+
+    for (const [src, type, tgt, isSuper] of expectedRels) {
+      const found = s.relTypes.find(
+        (r) => r.sourceLabel === src && r.type === type && r.targetLabel === tgt
+      );
+      assert(
+        Boolean(found && Boolean(found.declaredOnSupertype) === isSuper),
+        `Model must preserve (${src})-[:${type}]->(${tgt}) with declaredOnSupertype=${isSuper}`
+      );
+    }
+
+    // JSON round-trip preserves all 9 relationships (including empty & nested supertype edges)
+    const comboJson = generateOntologyGraphSpecFromSchema(s, { title: "RelCombos" });
+    const parsedComboJson = parseOntologyInput(comboJson);
+    assert(
+      parsedComboJson.ok &&
+        canonicalSchemaSignature(parsedComboJson.schema, true) === canonicalSchemaSignature(s, true),
+      "All 6 relationship endpoint combinations must round-trip losslessly through Ontology JSON"
+    );
+
+    // Cypher 25 DDL round-trip preserves all 9 relationships & stays idempotent
+    const comboDdl1 = generateCypherGraphTypeFromSchema(s, { title: "RelCombos" });
+    const parsedComboDdl1 = parseOntologyInput(comboDdl1);
+    assert(
+      parsedComboDdl1.ok && parsedComboDdl1.format === "cypher",
+      `Relationship combinations Cypher DDL round-trip parse failed: ${parsedComboDdl1.ok ? "" : parsedComboDdl1.error}`
+    );
+    if (parsedComboDdl1.ok) {
+      for (const [src, type, tgt, isSuper] of expectedRels) {
+        const found = parsedComboDdl1.schema.relTypes.find(
+          (r) => r.sourceLabel === src && r.type === type && r.targetLabel === tgt
+        );
+        assert(
+          Boolean(found && Boolean(found.declaredOnSupertype) === isSuper),
+          `Cypher DDL round-trip must preserve (${src})-[:${type}]->(${tgt})`
+        );
+      }
+      const comboDdl2 = generateCypherGraphTypeFromSchema(parsedComboDdl1.schema, {
+        title: "RelCombos",
+      });
+      assert(
+        comboDdl1 === comboDdl2,
+        "Relationship combinations Cypher 25 DDL generation must be idempotent"
+      );
+    }
+
+    // Toggling isSelfLoop on a supertype relationship via updateRelationship
+    const s2sKey = makeEditorRelKey({
+      sourceLabel: "SuperOuter",
+      type: "SUPER_TO_SUPER",
+      targetLabel: "SuperEmpty",
+    });
+    const toggledSelf = updateRelationship(s, s2sKey, { isSelfLoop: true }, "RelCombos");
+    assert(
+      toggledSelf.schema.relTypes.some(
+        (r) =>
+          r.type === "SUPER_TO_SUPER" &&
+          r.sourceLabel === "SuperOuter" &&
+          r.targetLabel === "SuperOuter"
+      ),
+      "updateRelationship(isSelfLoop: true) on a supertype relationship must produce a supertype self-loop"
+    );
+  }
+
+  // Canvas Connect / Shift+Drag hit-testing for all combinations (Venn & IS_A modes)
+  const nodes: ProjectedNodeAnchor[] = [
+    { label: "Alpha", sx: 160, sy: 210, radius: 14 }, // inside SuperOuter
+    { label: "Beta", sx: 620, sy: 210, radius: 14 }, // standalone concrete node
+  ];
+  const vennSupers: ProjectedSuperAnchor[] = [
+    { label: "SuperOuter", lx: 200, ly: 60, hitR: 84, sx: 200, sy: 200, screenR: 130, depth: 0 },
+    { label: "SuperInner", lx: 245, ly: 145, hitR: 76, sx: 245, sy: 205, screenR: 52, depth: 1 },
+    { label: "SuperEmpty", lx: 460, ly: 120, hitR: 76, sx: 460, sy: 200, screenR: 72, depth: 0 },
+  ];
+
+  // node -> node (concrete node orb inside SuperOuter wins over SuperOuter container)
+  const hitAlpha = resolveConnectEndpoint(nodes, vennSupers, 160, 210, "venn");
+  const hitBeta = resolveConnectEndpoint(nodes, vennSupers, 620, 210, "venn");
+  assert(
+    hitAlpha?.kind === "node" && hitAlpha.label === "Alpha" && hitBeta?.kind === "node" && hitBeta.label === "Beta",
+    "Connect hit-test must resolve concrete node orbs (even inside Venn containers)"
+  );
+
+  // supertype -> supertype via Venn interior & rim (not just header!)
+  const hitOuterInterior = resolveConnectEndpoint(nodes, vennSupers, 110, 200, "venn");
+  const hitEmptyRim = resolveConnectEndpoint(nodes, vennSupers, 460 + 75, 200, "venn");
+  assert(
+    hitOuterInterior?.kind === "supertype" &&
+      hitOuterInterior.label === "SuperOuter" &&
+      hitEmptyRim?.kind === "supertype" &&
+      hitEmptyRim.label === "SuperEmpty",
+    "Connect hit-test must resolve supertype Venn interiors and rims for supertype -> supertype"
+  );
+
+  // supertype -> supertype on nested supertypes (inner depth=1 beats outer depth=0)
+  const hitInnerInterior = resolveConnectEndpoint(nodes, vennSupers, 255, 215, "venn");
+  assert(
+    hitInnerInterior?.kind === "supertype" && hitInnerInterior.label === "SuperInner",
+    "Connect hit-test must prioritize inner nested supertype over enclosing outer supertype"
+  );
+
+  // supertype header hit (including wide headers beyond 48px)
+  const hitWideHeader = resolveConnectEndpoint(nodes, vennSupers, 200 + 70, 60, "venn");
+  assert(
+    hitWideHeader?.kind === "supertype" && hitWideHeader.label === "SuperOuter",
+    "Connect hit-test must cover full measured width of supertype headers"
+  );
+
+  // IS_A mode supertype star hit-testing
+  const isaSupers: ProjectedSuperAnchor[] = [
+    { label: "SuperOuter", lx: 200, ly: 80, hitR: 23, sx: 200, sy: 80, screenR: 21, depth: 0 },
+    { label: "SuperEmpty", lx: 420, ly: 80, hitR: 23, sx: 420, sy: 80, screenR: 21, depth: 0 },
+  ];
+  const isaSrc = resolveConnectEndpoint(nodes, isaSupers, 200, 80, "isa");
+  const isaTgt = resolveConnectEndpoint(nodes, isaSupers, 420, 80, "isa");
+  assert(
+    isaSrc?.kind === "supertype" &&
+      isaSrc.label === "SuperOuter" &&
+      isaTgt?.kind === "supertype" &&
+      isaTgt.label === "SuperEmpty",
+    "IS_A mode connect hit-test must resolve elevated supertype stars"
+  );
+
+  // Commit rules: distinct endpoints always commit; self-loops require drag movement
+  assert(
+    shouldCommitConnection("SuperOuter", "SuperEmpty", false) === true &&
+      shouldCommitConnection("Alpha", "SuperOuter", true) === true &&
+      shouldCommitConnection("SuperOuter", "Beta", true) === true &&
+      shouldCommitConnection("SuperOuter", "SuperOuter", true) === true &&
+      shouldCommitConnection("Alpha", "Alpha", true) === true &&
+      shouldCommitConnection("SuperOuter", "SuperOuter", false) === false &&
+      shouldCommitConnection("Alpha", "Alpha", false) === false,
+    "shouldCommitConnection must allow all distinct pairs, allow moved self-loops, and ignore stationary clicks"
+  );
+}
+
 console.log(
-  `ontologyParser CI check: ${ONTOLOGY_EXAMPLES.length} examples + OGS 2.0.0 fixture + supertype nesting + round-trip (JSON & DDL) + visual editor ops + syntax/error/hash-route cases`
+  `ontologyParser CI check: ${ONTOLOGY_EXAMPLES.length} examples + OGS 2.0.0 fixture + supertype nesting + all rel combinations + round-trip (JSON & DDL) + visual editor ops + syntax/error/hash-route cases`
 );
 if (errors.length > 0) {
   for (const e of errors) console.error(`  ✗ ${e}`);
