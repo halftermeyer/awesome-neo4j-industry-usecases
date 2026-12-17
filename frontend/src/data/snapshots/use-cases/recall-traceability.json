@@ -52,22 +52,6 @@
       "estimatedSqlMs": 7200,
       "sqlQuery": "WITH RECURSIVE lot_trace AS (...) SELECT * FROM lot_trace JOIN batches ON ... JOIN shipments ON ...;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "recall_director",
-        "label": "Recall Director (Full)",
-        "neo4jRole": "recall_director",
-        "summary": "Full supplier contract values and DEA distributor licenses visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO recall_director;"
-      },
-      {
-        "id": "distributor_portal",
-        "label": "Distributor Portal (PBAC Pruned)",
-        "neo4jRole": "distributor_portal",
-        "summary": "Rival distributors pruned and contract financials redacted via PBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO distributor_portal;\nDENY READ {contractValueUsdM} ON GRAPH lifesci_cq NODES Supplier TO distributor_portal;\nDENY READ {deaLicense} ON GRAPH lifesci_cq NODES Distributor TO distributor_portal;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role distributor_portal"
-      }
-    ],
     "officialQueries": [
       {
         "id": "recall_scope",
@@ -95,6 +79,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-recall-traceability",
   "rootId": "rc_sup1",
   "nodes": [
     {
@@ -506,28 +491,6 @@
     "sqlJoins": 6,
     "sqlMs": 2880,
     "sqlDbHits": 790000
-  },
-  "personas": {
-    "recall_director": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full supplier contract values and DEA distributor licenses visible."
-    },
-    "distributor_portal": {
-      "redactedProperties": {
-        "Supplier": [
-          "contractValueUsdM"
-        ],
-        "Distributor": [
-          "deaLicense"
-        ]
-      },
-      "prunedNodeIds": [
-        "rc_d2",
-        "rc_d3"
-      ],
-      "summary": "Rival distributors pruned and contract financials redacted via PBAC."
-    }
   },
   "whatIf": {
     "title": "Execute Surgical Recall on #LOT-401 Only (vs Blanket Recall)",

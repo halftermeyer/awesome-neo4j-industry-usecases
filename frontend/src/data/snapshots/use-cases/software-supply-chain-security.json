@@ -49,24 +49,9 @@
       "joinCount": 7,
       "estimatedSqlMs": 13200,
       "sqlQuery": "WITH RECURSIVE sbom AS (\n  SELECT lib_id, parent_id FROM sbom_deps WHERE lib_id = 'log-core'\n  UNION ALL SELECT s.lib_id, d.parent_id FROM sbom s JOIN sbom_deps d ON s.parent_id = d.lib_id\n) SELECT * FROM sbom JOIN runtime_containers rc ON sbom.parent_id = rc.artifact_id;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "appsec_lead",
-        "label": "AppSec Lead (Full)",
-        "neo4jRole": "appsec_lead",
-        "summary": "Full cluster internal IPs, OCI digests, and maintainer groups visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO appsec_lead;"
-      },
-      {
-        "id": "external_vendor",
-        "label": "External Vendor (PBAC Pruned)",
-        "neo4jRole": "external_vendor",
-        "summary": "Production cluster IPs & digests masked via Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH cybersecurity ELEMENTS * TO external_vendor;\nDENY READ {internalIp} ON GRAPH cybersecurity NODES ComputeInstance TO external_vendor;\nDENY READ {sha256} ON GRAPH cybersecurity NODES Artifact TO external_vendor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_vendor"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-software-supply-chain-security",
   "rootId": "sb_cve1",
   "nodes": [
     {
@@ -472,27 +457,6 @@
     "sqlJoins": 7,
     "sqlMs": 3410,
     "sqlDbHits": 910000
-  },
-  "personas": {
-    "appsec_lead": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full cluster internal IPs, OCI digests, and maintainer groups visible."
-    },
-    "external_vendor": {
-      "redactedProperties": {
-        "ComputeInstance": [
-          "internalIp"
-        ],
-        "Artifact": [
-          "sha256"
-        ]
-      },
-      "prunedNodeIds": [
-        "sb_repo2"
-      ],
-      "summary": "Production cluster IPs & digests masked via Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Bump log-codec-core 2.14.1 -> 2.14.2 in enterprise-auth-kit",

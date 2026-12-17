@@ -19,53 +19,6 @@ for (const [path, mod] of Object.entries(snapshotModules)) {
   }
 }
 
-function applyLocalPersona(raw: UseCaseGraphPayload, persona?: string): UseCaseGraphPayload {
-  const clone: UseCaseGraphPayload = JSON.parse(JSON.stringify(raw));
-  const personaKeys = Object.keys(clone.personas || {});
-  const activePersona =
-    persona && clone.personas[persona] ? persona : personaKeys[0] || "default_reader";
-  const rule = clone.personas[activePersona] || {
-    redactedProperties: {},
-    prunedNodeIds: [],
-    summary: "",
-  };
-  const prunedSet = new Set(rule.prunedNodeIds || []);
-  let redactedFieldCount = 0;
-  let redactedNodeCount = 0;
-
-  for (const node of clone.nodes) {
-    node.prunedByRbac = prunedSet.has(node.id);
-    const lookupKeys = [node.id, node.label, ...(node.extraLabels || [])];
-    const matchedFields: string[] = [];
-    for (const lk of lookupKeys) {
-      for (const f of rule.redactedProperties?.[lk] || []) {
-        if (!matchedFields.includes(f)) matchedFields.push(f);
-      }
-    }
-    const appliedFields: string[] = [];
-    for (const f of matchedFields) {
-      if (f in node.properties) {
-        node.properties[f] = "[REDACTED BY NEO4J RBAC]";
-        appliedFields.push(f);
-        redactedFieldCount += 1;
-      }
-    }
-    node.redactedFields = appliedFields;
-    if (appliedFields.length > 0) redactedNodeCount += 1;
-  }
-  clone.activePersona = activePersona;
-  clone.source = "static-offline-bundle";
-  clone.rbacDiff = {
-    persona: activePersona,
-    summary: rule.summary,
-    prunedNodeIds: Array.from(prunedSet),
-    prunedNodeCount: prunedSet.size,
-    redactedNodeCount,
-    redactedFieldCount,
-  };
-  return clone;
-}
-
 export async function fetchCatalog(): Promise<CatalogPayload> {
   try {
     const resp = await fetch("/api/catalog", { signal: AbortSignal.timeout(2500) });
@@ -79,20 +32,19 @@ export async function fetchCatalog(): Promise<CatalogPayload> {
     ...(catalogSnapshot as unknown as CatalogPayload),
     runtime: {
       mode: "offline",
-      auraConnected: false,
+      neo4jConnected: false,
+      dbEngine: "relate-disposable",
       agaConfigured: false,
       agaMemory: "m_4GB",
     },
   };
 }
 
-export async function fetchUseCaseGraph(
-  id: string,
-  persona?: string
-): Promise<UseCaseGraphPayload> {
+const PRECOMPUTED_APOC_UCS = new Set(["entity-resolution-agnostic", "quote-fraud"]);
+
+export async function fetchUseCaseGraph(id: string): Promise<UseCaseGraphPayload> {
   try {
-    const qs = persona ? `?persona=${encodeURIComponent(persona)}` : "";
-    const resp = await fetch(`/api/use-cases/${encodeURIComponent(id)}${qs}`, {
+    const resp = await fetch(`/api/use-cases/${encodeURIComponent(id)}`, {
       signal: AbortSignal.timeout(3000),
     });
     if (resp.ok) {
@@ -105,7 +57,20 @@ export async function fetchUseCaseGraph(
   if (!local) {
     throw new Error(`Use case snapshot not found: ${id}`);
   }
-  return applyLocalPersona(local, persona);
+  const clone: UseCaseGraphPayload = JSON.parse(JSON.stringify(local));
+  if (PRECOMPUTED_APOC_UCS.has(id)) {
+    clone.source = "precomputed-snapshot";
+    clone.telemetry = {
+      ...clone.telemetry,
+      executionMode: "precomputed",
+      precomputedReason:
+        "Official query uses apoc.text.levenshteinSimilarity; served from precomputed snapshot.",
+    };
+  } else {
+    clone.source = "static-offline-bundle";
+  }
+  clone.disposableDatabase = clone.disposableDatabase || `uc-${id}`;
+  return clone;
 }
 
 export async function triggerWhatIf(id: string): Promise<WhatIfExecutionResult> {
@@ -125,12 +90,23 @@ export async function triggerWhatIf(id: string): Promise<WhatIfExecutionResult> 
   const local = localSnapshots[id];
   return {
     useCaseId: id,
+    database: local.disposableDatabase || `uc-${id}`,
     scenario: local.whatIf,
-    rolledBack: true,
-    persistedWrites: 0,
-    executionMode: "offline-rollback-simulation",
+    resetAfter: true,
+    executionMode: "offline-disposable-simulation",
     elapsedMs: 4.9,
   };
+}
+
+export async function resetUseCaseDatabase(id: string): Promise<void> {
+  try {
+    await fetch(`/api/use-cases/${encodeURIComponent(id)}/reset`, {
+      method: "POST",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // Ignore in offline static bundle
+  }
 }
 
 export async function runAgaStream(
@@ -186,7 +162,8 @@ export async function runAgaStream(
       risk: n.risk,
     })),
     mode: "offline-precomputed",
-    writeMode: "stream-only (0 AuraDB writes)",
+    transport: "offline-snapshot",
+    writeMode: "stream-only",
     elapsedMs: 6.2,
     cacheHit: false,
     coalesced: false,
@@ -202,6 +179,7 @@ export async function fetchAgaStatus(): Promise<AgaStatus> {
   }
   return {
     configured: false,
+    localGdsAvailable: false,
     mode: "offline-snapshot",
     sessionName: "neo4j-industry-demos-pool",
     memory: "m_4GB",

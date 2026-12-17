@@ -10,8 +10,7 @@
     "writeMode": "seed_enriched_gds_stream",
     "pillars": [
       "V",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "pageRank",
@@ -51,22 +50,6 @@
       "estimatedSqlMs": 3100,
       "sqlQuery": "SELECT a1.id, SUM(t.amount) FROM accounts a1\nJOIN transactions t ON t.src = a1.id\nJOIN accounts a2 ON t.dst = a2.id\nGROUP BY a1.id HAVING SUM(t.amount) > 50000;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "treasury_head",
-        "label": "Head of Treasury (Full)",
-        "neo4jRole": "treasury_head",
-        "summary": "Full VIP commercial deposit balances and RM contacts visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO treasury_head;"
-      },
-      {
-        "id": "branch_analyst",
-        "label": "Branch Analyst (VIP Redacted)",
-        "neo4jRole": "branch_analyst",
-        "summary": "VIP account balances and RM contact info masked via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO branch_analyst;\nDENY READ {rmContact} ON GRAPH finserv_tx NODES Customer TO branch_analyst;\nDENY READ {balanceUsdM} ON GRAPH finserv_tx NODES Account TO branch_analyst;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "recent_deposits",
@@ -100,6 +83,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-deposit-analysis",
   "rootId": "c_meridian_treas",
   "nodes": [
     {
@@ -531,25 +515,6 @@
     "sqlJoins": 6,
     "sqlMs": 2740,
     "sqlDbHits": 760000
-  },
-  "personas": {
-    "treasury_head": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full VIP commercial deposit balances and RM contacts visible."
-    },
-    "branch_analyst": {
-      "redactedProperties": {
-        "Customer": [
-          "rmContact"
-        ],
-        "Account": [
-          "balanceUsdM"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "VIP account balances and RM contact info masked via RBAC."
-    }
   },
   "whatIf": {
     "title": "Offer +140bps Promotional APY to Top 3 Outflow Hubs",

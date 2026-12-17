@@ -110,10 +110,6 @@ def build_mutual_fund_dependency() -> dict[str, Any]:
         "explainabilityPath": ["f_vanguard_500", "h_vf_q4", "st_nvda", "h_fb_q4", "f_fidelity_blue"],
         "explainabilitySummary": "4-hop holdings overlap exposes 23.4% correlated concentration across Vanguard 500, Fidelity Blue Chip, and T. Rowe Global Tech anchored on NVDA & MSFT.",
         "telemetry": {"dbHits": 118, "rows": 15, "elapsedMs": 3.4, "sqlJoins": 5, "sqlMs": 1840, "sqlDbHits": 580000},
-        "personas": {
-            "portfolio_risk_vp": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full institutional 13F holdings visibility across all funds."},
-            "retail_advisor": {"redactedProperties": {"Fund": ["portfolioCode"], "Holdings": ["positions"]}, "prunedNodeIds": ["f_trowe_tech", "h_tr_q4"], "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC."},
-        },
         "whatIf": {
             "title": "Simulate -20% Semiconductor Drawdown (NVDA + TSMC)",
             "description": "Propagate a -20% semiconductor shock across all 13F holdings sleeves without mutating AuraDB.",
@@ -176,10 +172,6 @@ def build_regulatory_dependency_mapping() -> dict[str, Any]:
         "explainabilityPath": ["std_basel3", "sec_basel_cap", "sec_art92", "sec_art104", "sec_art325", "std_frtb"],
         "explainabilitySummary": "5-hop cross-citation chain traces a Basel III Output Floor update through CRR Art. 92 and Art. 104 directly into FRTB Expected Shortfall (Art. 325ba).",
         "telemetry": {"dbHits": 134, "rows": 14, "elapsedMs": 3.8, "sqlJoins": 6, "sqlMs": 2650, "sqlDbHits": 790000},
-        "personas": {
-            "chief_compliance_officer": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full access to regulatory clauses and internal audit notes."},
-            "external_auditor": {"redactedProperties": {"Standard": ["internalOwner"], "Section": ["auditNote"]}, "prunedNodeIds": ["sec_dora28"], "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Amend CRR Art. 92 Output Floor (72.5% -> 75%)",
             "description": "Measure downstream clause blast radius across CRR III, FRTB, and DORA without writing to AuraDB.",
@@ -244,10 +236,6 @@ def build_portfolio_diversification() -> dict[str, Any]:
         "explainabilityPath": ["stk_nvda", "stk_vrt", "stk_etn", "stk_ceg"],
         "explainabilitySummary": "Node2Vec link prediction reveals 3 cross-sector AI-power contagion bridges linking Tech (NVDA) through Industrials (VRT, ETN) into Utilities (CEG) with 0.91 predicted co-movement.",
         "telemetry": {"dbHits": 142, "rows": 14, "elapsedMs": 4.2, "sqlJoins": 5, "sqlMs": 2920, "sqlDbHits": 840000},
-        "personas": {
-            "quant_pm": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full desk allocation and link-prediction scores visible."},
-            "compliance_observer": {"redactedProperties": {"Stock": ["deskAllocationUsdM"]}, "prunedNodeIds": [], "summary": "Proprietary desk allocation sizes redacted via Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Rebalance 15% from AI-Power Bridges into Staples (PG/UNH)",
             "description": "Simulate cutting cross-sector bridge exposure (VRT, ETN, CEG) without persisting portfolio changes.",
@@ -308,10 +296,6 @@ def build_automated_facial_recognition() -> dict[str, Any]:
         "explainabilityPath": ["c_oliver", "face_01", "face_02", "c_daniel", "acc_8809"],
         "explainabilitySummary": "Native Neo4j 512-dim vector index matches 3 distinct KYC identities via 0.94 cosine similarity on Face embeddings, exposing $145.6K across 3 linked duplicate accounts.",
         "telemetry": {"dbHits": 96, "rows": 14, "elapsedMs": 2.9, "sqlJoins": 5, "sqlMs": 2180, "sqlDbHits": 610000},
-        "personas": {
-            "kyc_investigator": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full biometric match metadata and customer PII visible."},
-            "tier1_onboarding": {"redactedProperties": {"Customer": ["ssn", "email"]}, "prunedNodeIds": [], "summary": "Customer SSN and email masked by Neo4j property RBAC."},
-        },
         "whatIf": {
             "title": "Freeze All Accounts Linked to Biometric Cluster #F-8801",
             "description": "Simulate freezing all accounts reachable via SIMILAR_FACE >= 0.90 without mutating AuraDB.",
@@ -370,10 +354,6 @@ def build_deposit_analysis() -> dict[str, Any]:
         "explainabilityPath": ["c_meridian_treas", "a_mer_op", "tx_dep1", "a_apex_hub", "tx_dep2", "a_ext_mmf"],
         "explainabilitySummary": "5-hop liquidity flow traces 61% of 30-day deposit attrition through 3 commercial hubs sweeping balances into an external 5.25% money-market fund.",
         "telemetry": {"dbHits": 128, "rows": 13, "elapsedMs": 3.5, "sqlJoins": 6, "sqlMs": 2740, "sqlDbHits": 760000},
-        "personas": {
-            "treasury_head": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full VIP commercial deposit balances and RM contacts visible."},
-            "branch_analyst": {"redactedProperties": {"Customer": ["rmContact"], "Account": ["balanceUsdM"]}, "prunedNodeIds": [], "summary": "VIP account balances and RM contact info masked via RBAC."},
-        },
         "whatIf": {
             "title": "Offer +140bps Promotional APY to Top 3 Outflow Hubs",
             "description": "Model retaining balances at Meridian, Apex Payroll, and Harbor Capital without modifying AuraDB.",
@@ -433,10 +413,6 @@ def build_synthetic_identity_fraud() -> dict[str, Any]:
         "explainabilityPath": ["syn_c1", "syn_em1", "syn_c2", "syn_ph1", "syn_c3", "syn_pp1"],
         "explainabilitySummary": "5-hop shared-PII chain links 4 seemingly clean credit applicants via recycled VoIP phone +1-702-555-0194, shared email, and an altered passport into 1 bust-out ring ($115.5K exposure).",
         "telemetry": {"dbHits": 109, "rows": 12, "elapsedMs": 2.7, "sqlJoins": 6, "sqlMs": 3120, "sqlDbHits": 890000},
-        "personas": {
-            "fraud_investigator": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full synthetic ring PII and passport anomaly metadata visible."},
-            "credit_underwriter": {"redactedProperties": {"Customer": ["ssn"], "Passport": ["ocrAnomaly"]}, "prunedNodeIds": [], "summary": "Raw SSNs masked while preserving graph ring connectivity."},
-        },
         "whatIf": {
             "title": "Block Credit Line Increases for WCC Ring #0",
             "description": "Freeze pending bust-out credit draws across all identities sharing VoIP hub +1-702-555-0194.",
@@ -494,10 +470,6 @@ def build_transaction_ring() -> dict[str, Any]:
         "explainabilityPath": ["acc_r1", "tx_r1", "acc_r2", "tx_r2", "acc_r3", "tx_r3", "acc_r4", "tx_r4"],
         "explainabilitySummary": "Quantified Path Pattern (QPP) closes a chronological 4-account ring (€42,000 -> €45,000 -> €47,200 -> €49,600, all 0.80 <= tx_i.amount/tx_j.amount <= 1.00) back to originator Acct #7701 in 3.1ms.",
         "telemetry": {"dbHits": 112, "rows": 12, "elapsedMs": 3.1, "sqlJoins": 8, "sqlMs": 5420, "sqlDbHits": 1480000},
-        "personas": {
-            "aml_officer": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full IBAN and beneficial account owner visibility."},
-            "ops_reviewer": {"redactedProperties": {"Account": ["iban", "owner"]}, "prunedNodeIds": [], "summary": "Customer IBANs and owner names masked by Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Intercept Cycle at Layer 2 (Acct #7703)",
             "description": "Simulate SAR hold on Acct #7703 to break the circular laundering loop with 0 DB writes.",
@@ -555,10 +527,6 @@ def build_transaction_monitoring() -> dict[str, Any]:
         "explainabilityPath": ["tm_a1", "tm_tx1", "tm_a2", "tm_tx2", "tm_a3", "hrj_01"],
         "explainabilitySummary": "Multi-hop correspondent wire trace uncovers $182.4K routed from a compliant German account through Riga into a FATF Tier-1 High-Risk Jurisdiction in 2 wire hops.",
         "telemetry": {"dbHits": 104, "rows": 12, "elapsedMs": 2.8, "sqlJoins": 6, "sqlMs": 2410, "sqlDbHits": 710000},
-        "personas": {
-            "sanctions_director": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full SWIFT MT103 references and IBANs visible."},
-            "correspondent_analyst": {"redactedProperties": {"Account": ["iban"], "Transaction": ["swiftRef"]}, "prunedNodeIds": [], "summary": "IBAN and SWIFT references masked by Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Enforce Correspondent Hold on Baltic Transit #209",
             "description": "Block onward clearing from intermediary Acct #209 into high-risk corridors (0 DB writes).",
@@ -617,10 +585,6 @@ def build_ieee_cis_fraud_graphs() -> dict[str, Any]:
         "explainabilityPath": ["ie_tx1", "ie_dev1", "ie_tx2", "ie_em1"],
         "explainabilitySummary": "Graph features (FastRP embeddings + Louvain community density + device degree) boost XGBoost ROC-AUC by +19% by linking 3 card-not-present attacks to Android Emulator #E-492.",
         "telemetry": {"dbHits": 122, "rows": 12, "elapsedMs": 3.3, "sqlJoins": 7, "sqlMs": 3480, "sqlDbHits": 960000},
-        "personas": {
-            "ml_fraud_lead": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full card BIN/hash metadata and FastRP graph features visible."},
-            "model_auditor": {"redactedProperties": {"Card": ["panHash"], "Email": ["domain"]}, "prunedNodeIds": [], "summary": "Card hashes and email domains masked via Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Blacklist Android Emulator #E-492 & Disposable Email",
             "description": "Simulate real-time scoring decline on all cards touching Device #E-492 (0 DB writes).",
@@ -683,10 +647,6 @@ def build_customer_churn() -> dict[str, Any]:
         "explainabilityPath": ["ch_u1", "ch_c1", "ch_t1", "ch_m1", "ch_t2", "ch_c2", "ch_u2"],
         "explainabilitySummary": "FastRP merchant-co-occurrence embeddings link VIP customer Hannah Lind to recently churned peer Devon Brooks through repeated NeoBank Wallet funding transfers — 2.8x earlier retention precision.",
         "telemetry": {"dbHits": 116, "rows": 14, "elapsedMs": 3.2, "sqlJoins": 6, "sqlMs": 2590, "sqlDbHits": 720000},
-        "personas": {
-            "retention_vp": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full VIP customer spend and contact info visible for retention outreach."},
-            "marketing_analyst": {"redactedProperties": {"User": ["phone", "annualSpendUsd"]}, "prunedNodeIds": [], "summary": "Customer phone numbers and exact spend redacted via RBAC."},
-        },
         "whatIf": {
             "title": "Trigger Personalized 50K Points Retention Offer",
             "description": "Simulate targeted retention campaign for Hannah Lind & Priya Nair before balance transfer completes.",
@@ -744,10 +704,6 @@ def build_mule_account_mitigation() -> dict[str, Any]:
         "explainabilityPath": ["mu_a1", "mu_hub", "mu_a5", "mu_cash", "mu_c3"],
         "explainabilitySummary": "Betweenness centrality flags 19-day-old Mule Funnel #9904 (4.6x normal bridge centrality) aggregating 3 APP-scam victims and forwarding $55.8K to offshore crypto cash-out within 18 minutes.",
         "telemetry": {"dbHits": 102, "rows": 12, "elapsedMs": 2.6, "sqlJoins": 6, "sqlMs": 2890, "sqlDbHits": 810000},
-        "personas": {
-            "fincrime_lead": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full victim & mule account IBANs and phone numbers visible."},
-            "branch_teller": {"redactedProperties": {"Account": ["iban"], "Customer": ["phone"]}, "prunedNodeIds": [], "summary": "Customer phone numbers and IBANs masked by Neo4j RBAC."},
-        },
         "whatIf": {
             "title": "Freeze Mule Funnel #9904 & Layering Mule #9908",
             "description": "Simulate cutting the high-betweenness mule bridge before funds exit to Crypto Cash-Out #9999.",
@@ -805,10 +761,6 @@ def build_quote_fraud() -> dict[str, Any]:
         "explainabilityPath": ["qf_1", "qf_2", "qf_3", "qf_4", "qf_5", "qf_6"],
         "explainabilitySummary": "5-step sequential NEXT_QUOTE chain catches systematic quote-manipulation ('fronting') dropping annual premium 61% ($1,840 -> $710) in 18 minutes by mutating mileage, ZIP, and prior-loss history.",
         "telemetry": {"dbHits": 88, "rows": 12, "elapsedMs": 2.3, "sqlJoins": 6, "sqlMs": 2350, "sqlDbHits": 640000},
-        "personas": {
-            "underwriting_siu": {"redactedProperties": {}, "prunedNodeIds": [], "summary": "Full applicant IP, garaging ZIP, and quote mutation history visible."},
-            "sales_agent": {"redactedProperties": {"Quote": ["applicantIp"]}, "prunedNodeIds": ["qf_7", "qf_11"], "summary": "Applicant IP masked and SIU alias replay quotes pruned via PBAC."},
-        },
         "whatIf": {
             "title": "Hold Policy Bind & Trigger Automated Underwriting Verification",
             "description": "Block auto-bind on Quote #Q-106 and flag linked alias quotes #Q-201/#Q-202 (0 DB writes).",

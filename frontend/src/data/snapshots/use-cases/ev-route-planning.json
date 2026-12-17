@@ -64,24 +64,9 @@
       "joinCount": 6,
       "estimatedSqlMs": 11800,
       "sqlQuery": "WITH RECURSIVE routes AS (\n  SELECT src, dst, dist, dist AS leg FROM roads WHERE src = 'Le Havre' AND dist <= 320\n  UNION ALL SELECT r.src, rd.dst, r.dist + rd.dist, rd.dist FROM routes r JOIN roads rd ON r.dst = rd.src WHERE rd.dist <= 320\n) SELECT * FROM routes WHERE dst = 'Nice' ORDER BY dist LIMIT 1;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "fleet_dispatcher",
-        "label": "Fleet Dispatcher (Full)",
-        "neo4jRole": "fleet_dispatcher",
-        "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO fleet_dispatcher;"
-      },
-      {
-        "id": "driver_app",
-        "label": "Driver App (VIN Redacted)",
-        "neo4jRole": "driver_app",
-        "summary": "Vehicle VIN redacted for consumer navigation view via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH manufacturing ELEMENTS * TO driver_app;\nDENY READ {vin} ON GRAPH manufacturing NODES Car TO driver_app;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-ev-route-planning",
   "rootId": "ev_car1",
   "nodes": [
     {
@@ -805,22 +790,6 @@
     "sqlJoins": 6,
     "sqlMs": 2480,
     "sqlDbHits": 690000
-  },
-  "personas": {
-    "fleet_dispatcher": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full vehicle VIN, live SoC, and charging stall telemetry visible."
-    },
-    "driver_app": {
-      "redactedProperties": {
-        "Car": [
-          "vin"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Vehicle VIN redacted for consumer navigation view via RBAC."
-    }
   },
   "whatIf": {
     "title": "Simulate IONITY Hilpoltstein Outage -> Reroute via Nuremberg",

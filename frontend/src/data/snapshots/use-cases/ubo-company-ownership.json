@@ -35,22 +35,6 @@
       "REGISTERED_AT",
       "SANCTION_MATCH"
     ],
-    "rbacPersonas": [
-      {
-        "id": "admin",
-        "label": "Chief Compliance Officer",
-        "neo4jRole": "compliance_officer",
-        "summary": "Full cross-jurisdiction ownership graph including beneficial owner tax IDs and offshore links.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO compliance_officer;"
-      },
-      {
-        "id": "eu_analyst",
-        "label": "Regional Analyst (Offshore Restricted)",
-        "neo4jRole": "risk_analyst",
-        "summary": "Neo4j PBAC hides restricted offshore registry notes and redacts person taxId properties.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO risk_analyst;\nDENY READ {taxId, pepNotes} ON GRAPH finserv_corp NODES Person TO risk_analyst;\n"
-      }
-    ],
     "narrative": {
       "tagline": "Unmask hidden controllers behind 6 layers of offshore shell companies.",
       "hook": "A sanctioned oligarch holds 0% direct shares in Apex Holdings\u2014yet through 5 nested shell companies and a circular Cayman loop, they control 41.2% effective ownership.",
@@ -60,7 +44,7 @@
       "kpiValue": "41.2%",
       "kpiLabel": "Hidden Effective Control"
     },
-    "cypherQuery": "// Official Neo4j Industry Use Case Query \u2014 Finding entire Corporate Group\nMATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path\n",
+    "cypherQuery": "CYPHER 25\n// Adapted to pure Cypher 25 (replaces apoc.path.expandConfig with QPP TRAIL semantics)\n// Finding entire Corporate Group via undirected :OWNS traversal\nMATCH path = (e:Company {company_number: \"00521970\"})-[:OWNS]-+(member)\nRETURN DISTINCT path\n",
     "sqlContrast": {
       "joinCount": 6,
       "estimatedSqlMs": 14500,
@@ -75,12 +59,13 @@
       },
       {
         "id": "ultimate_beneficial_owner",
-        "label": "Ultimate Beneficial Owner",
+        "label": "Ultimate Beneficial Owner (Cypher 25)",
         "writeMode": "read_only",
-        "cypher": "MATCH (e:Company {company_number: \"00521970\"})\nCALL apoc.path.expandConfig(e, {\n  relationshipFilter: \"OWNS\",\n  minLevel: 1,\n  maxLevel: -1,\n  uniqueness: \"RELATIONSHIP_GLOBAL\",\n  filterStartNode: false\n})\nYIELD path\nRETURN DISTINCT path"
+        "cypher": "CYPHER 25\n// Adapted to pure Cypher 25 (replaces apoc.path.expandConfig with QPP TRAIL semantics)\n// Finding entire Corporate Group via undirected :OWNS traversal\nMATCH path = (e:Company {company_number: \"00521970\"})-[:OWNS]-+(member)\nRETURN DISTINCT path"
       }
     ]
   },
+  "disposableDatabase": "uc-ubo-company-ownership",
   "rootId": "co_meridian",
   "nodes": [
     {
@@ -724,39 +709,6 @@
     "sqlJoins": 7,
     "sqlMs": 4820,
     "sqlDbHits": 1940000
-  },
-  "personas": {
-    "compliance_officer": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full UBO compliance view: tax IDs, PEP annotations, and OFAC match visible."
-    },
-    "risk_analyst": {
-      "redactedProperties": {
-        "p_viktor": [
-          "taxId",
-          "pepNotes"
-        ],
-        "p_elena": [
-          "taxId",
-          "pepNotes"
-        ],
-        "p_marcus": [
-          "taxId",
-          "pepNotes"
-        ],
-        "p_tariq": [
-          "taxId",
-          "pepNotes"
-        ],
-        "p_claire": [
-          "taxId",
-          "pepNotes"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Neo4j RBAC DENY READ {taxId, pepNotes} ON NODES Person \u2014 5 person nodes partially redacted in-engine."
-    }
   },
   "whatIf": {
     "title": "Sanction Apex Holdings Ltd (KY)",

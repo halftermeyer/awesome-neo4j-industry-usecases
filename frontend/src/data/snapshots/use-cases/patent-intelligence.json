@@ -53,22 +53,6 @@
       "estimatedSqlMs": 3400,
       "sqlQuery": "WITH RECURSIVE claim_tree AS (\n  SELECT id, parent_id FROM claims WHERE parent_id IS NULL\n  UNION ALL SELECT c.id, c.parent_id FROM claims c JOIN claim_tree ct ON c.parent_id = ct.id\n) SELECT * FROM claim_tree;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "ip_counsel",
-        "label": "IP Counsel (Full)",
-        "neo4jRole": "ip_counsel",
-        "summary": "Full attorney-client FTO notes and claim trees visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO ip_counsel;"
-      },
-      {
-        "id": "rd_scientist",
-        "label": "R&D Scientist (Legal Redacted)",
-        "neo4jRole": "rd_scientist",
-        "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO rd_scientist;\nDENY READ {legalCounselNote} ON GRAPH lifesci_rd NODES Patent TO rd_scientist;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "company_patent_portfolio",
@@ -102,6 +86,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-patent-intelligence",
   "rootId": "pat_1",
   "nodes": [
     {
@@ -555,22 +540,6 @@
     "sqlJoins": 7,
     "sqlMs": 3040,
     "sqlDbHits": 820000
-  },
-  "personas": {
-    "ip_counsel": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full attorney-client FTO notes and claim trees visible."
-    },
-    "rd_scientist": {
-      "redactedProperties": {
-        "Patent": [
-          "legalCounselNote"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Privileged legal counsel FTO notes masked by Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Design Around Claim 4 Cleavable Linker Chemistry",

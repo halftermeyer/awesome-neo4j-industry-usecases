@@ -12,8 +12,7 @@
       "V",
       "E",
       "S",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "pageRank",
@@ -47,22 +46,6 @@
       "PRESCRIBED",
       "PRODUCED_LAB",
       "SIMILAR_TRAJECTORY"
-    ],
-    "rbacPersonas": [
-      {
-        "id": "admin",
-        "label": "Attending Clinician (Full PHI)",
-        "neo4jRole": "clinician_phi",
-        "summary": "Authorized clinical view with full patient name, DOB, MRN, and longitudinal encounter history.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO clinician_phi;"
-      },
-      {
-        "id": "researcher",
-        "label": "Clinical Researcher (HIPAA De-ID)",
-        "neo4jRole": "researcher_deid",
-        "summary": "Identical care-pathway query, but Neo4j DENY READ strips fullName, mrn, dob, and address for HIPAA Safe Harbor!",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO researcher_deid;\nDENY READ {fullName, mrn, dob, address} ON GRAPH lifesci_cq NODES Patient TO researcher_deid;\n"
-      }
     ],
     "narrative": {
       "tagline": "Optimize longitudinal care pathways with HIPAA-enforced graph security.",
@@ -113,6 +96,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-patient-journey",
   "rootId": "pat_01",
   "nodes": [
     {
@@ -639,37 +623,6 @@
     "sqlJoins": 6,
     "sqlMs": 2940,
     "sqlDbHits": 980000
-  },
-  "personas": {
-    "clinician_phi": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Attending Clinician view: full PHI (name, MRN, DOB, address) available for point-of-care decisions."
-    },
-    "researcher_deid": {
-      "redactedProperties": {
-        "pat_01": [
-          "fullName",
-          "mrn",
-          "dob",
-          "address"
-        ],
-        "pat_02": [
-          "fullName",
-          "mrn",
-          "dob",
-          "address"
-        ],
-        "pat_03": [
-          "fullName",
-          "mrn",
-          "dob",
-          "address"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "HIPAA De-Identified Researcher view: DENY READ {fullName, mrn, dob, address} strips all 4 PHI identifiers while preserving full clinical trajectory."
-    }
   },
   "whatIf": {
     "title": "Trigger Early SGLT2i Escalation at Day 30",

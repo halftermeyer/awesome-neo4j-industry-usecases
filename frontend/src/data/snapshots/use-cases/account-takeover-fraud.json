@@ -48,22 +48,6 @@
       "NEXT",
       "OWNS"
     ],
-    "rbacPersonas": [
-      {
-        "id": "admin",
-        "label": "AML Lead (Full Access)",
-        "neo4jRole": "aml_investigator",
-        "summary": "Full visibility into customer PII, device fingerprints, and external mule accounts.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO aml_investigator;"
-      },
-      {
-        "id": "fraud_tier1",
-        "label": "Tier-1 Analyst (PII Denied)",
-        "neo4jRole": "fraud_tier1",
-        "summary": "Can trace full takeover chain, but Neo4j DENY READ redacts email, phone, ssn, and ipAddress.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fraud_tier1;\nDENY READ {email, phone, ssn, ipAddress} ON GRAPH finserv_tx NODES Customer, IP TO fraud_tier1;\n"
-      }
-    ],
     "narrative": {
       "tagline": "Catch credential-stuffing hijacks in the exact 4-minute event chain.",
       "hook": "One burner device logs into 3 customer accounts from an unfamiliar ISP, swaps the 2FA phone, adds an external mule account, and drains $48,500 in 4 minutes.",
@@ -112,6 +96,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-account-takeover-fraud",
   "rootId": "acct_9941",
   "nodes": [
     {
@@ -756,42 +741,6 @@
     "sqlJoins": 6,
     "sqlMs": 3150,
     "sqlDbHits": 1120000
-  },
-  "personas": {
-    "aml_investigator": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full AML investigator view: customer PII, phone numbers, and raw TOR IP addresses exposed for SAR filing."
-    },
-    "fraud_tier1": {
-      "redactedProperties": {
-        "cust_sarah": [
-          "email",
-          "phone",
-          "ssn"
-        ],
-        "cust_david": [
-          "email",
-          "phone",
-          "ssn"
-        ],
-        "cust_mule1": [
-          "email",
-          "phone",
-          "ssn"
-        ],
-        "cust_mule2": [
-          "email",
-          "phone",
-          "ssn"
-        ],
-        "ip_185": [
-          "ipAddress"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Neo4j RBAC DENY READ {email, phone, ssn, ipAddress} \u2014 graph topology intact while PII is masked at the Bolt layer."
-    }
   },
   "whatIf": {
     "title": "Quarantine Device D-774 & Freeze Connected Mules",

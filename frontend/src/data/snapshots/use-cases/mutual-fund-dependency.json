@@ -44,22 +44,6 @@
       "estimatedSqlMs": 1850,
       "sqlQuery": "WITH RECURSIVE fund_tree AS (\n  SELECT fund_id, holding_id, 1 AS depth FROM fund_holdings\n  UNION ALL\n  SELECT ft.fund_id, fh.holding_id, ft.depth + 1\n  FROM fund_tree ft JOIN fund_holdings fh ON ft.holding_id = fh.fund_id\n  WHERE ft.depth < 4\n)\nSELECT * FROM fund_tree JOIN stocks ON ... WHERE ticker = 'NVDA';\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "portfolio_risk_vp",
-        "label": "Portfolio Risk VP (Full)",
-        "neo4jRole": "portfolio_risk_vp",
-        "summary": "Full institutional 13F holdings visibility across all funds.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO portfolio_risk_vp;"
-      },
-      {
-        "id": "retail_advisor",
-        "label": "Retail Advisor (PBAC Redacted)",
-        "neo4jRole": "retail_advisor",
-        "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO retail_advisor;\nDENY READ {portfolioCode} ON GRAPH finserv_corp NODES Fund TO retail_advisor;\nDENY READ {positions} ON GRAPH finserv_corp NODES Holdings TO retail_advisor;\n// PBAC/ABAC node-level pruning excludes 2 restricted nodes for role retail_advisor"
-      }
-    ],
     "officialQueries": [
       {
         "id": "fund_stock_holdings",
@@ -93,6 +77,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-mutual-fund-dependency",
   "rootId": "f_vanguard_500",
   "nodes": [
     {
@@ -640,28 +625,6 @@
     "sqlJoins": 5,
     "sqlMs": 1840,
     "sqlDbHits": 580000
-  },
-  "personas": {
-    "portfolio_risk_vp": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full institutional 13F holdings visibility across all funds."
-    },
-    "retail_advisor": {
-      "redactedProperties": {
-        "Fund": [
-          "portfolioCode"
-        ],
-        "Holdings": [
-          "positions"
-        ]
-      },
-      "prunedNodeIds": [
-        "f_trowe_tech",
-        "h_tr_q4"
-      ],
-      "summary": "Internal institutional sleeve codes redacted and proprietary tech sleeve pruned via PBAC."
-    }
   },
   "whatIf": {
     "title": "Simulate -20% Semiconductor Drawdown (NVDA + TSMC)",

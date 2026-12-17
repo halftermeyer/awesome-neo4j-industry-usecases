@@ -47,22 +47,6 @@
       "SUPPLIES",
       "USED_IN"
     ],
-    "rbacPersonas": [
-      {
-        "id": "admin",
-        "label": "VP Quality & FDA Auditor",
-        "neo4jRole": "qa_auditor",
-        "summary": "Complete closed-loop GMP visibility from customer complaint to supplier lot, CAPA, and distributor shipments.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO qa_auditor;"
-      },
-      {
-        "id": "supplier_view",
-        "label": "External Supplier Portal (PBAC)",
-        "neo4jRole": "supplier_portal",
-        "summary": "Sub-graph PBAC restricts external partners to their own materials and batches\u2014hiding internal CAPA & complaint records.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq NODES Supplier, Material, Batch TO supplier_portal;\nDENY MATCH {*} ON GRAPH lifesci_cq NODES Complaint, CAPA, Deviation TO supplier_portal;\n"
-      }
-    ],
     "narrative": {
       "tagline": "One unified GMP graph from customer complaint to supplier raw material.",
       "hook": "One adverse customer complaint arrives on Batch B-204. In one single traversal, uncover the faulty sterilizer, an open CAPA, a restricted chemical alias, and the 2 distributors needing immediate quarantine.",
@@ -105,6 +89,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-unified-quality-graph",
   "rootId": "comp_772",
   "nodes": [
     {
@@ -628,23 +613,6 @@
     "sqlJoins": 8,
     "sqlMs": 5410,
     "sqlDbHits": 2180000
-  },
-  "personas": {
-    "qa_auditor": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full FDA QA Auditor view: complaints, deviations, CAPAs, and full batch genealogy visible."
-    },
-    "supplier_portal": {
-      "redactedProperties": {},
-      "prunedNodeIds": [
-        "comp_772",
-        "comp_779",
-        "dev_409",
-        "capa_118"
-      ],
-      "summary": "Supplier Portal PBAC view: DENY MATCH on Complaint, Deviation, and CAPA nodes prunes 4 confidential QA records completely."
-    }
   },
   "whatIf": {
     "title": "Isolate Stopper Lot EL-904 & Scope Recall",

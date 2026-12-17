@@ -11,8 +11,7 @@
     "pillars": [
       "V",
       "E",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "wcc"
@@ -54,24 +53,9 @@
       "joinCount": 3,
       "estimatedSqlMs": 4700,
       "sqlQuery": "SELECT a1.id, a2.id FROM addresses a1 CROSS JOIN addresses a2\nWHERE ST_Distance(a1.geom, a2.geom) < 50 AND levenshtein(a1.line1, a2.line1) < 4;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "data_governance_lead",
-        "label": "Data Governance Lead (Full)",
-        "neo4jRole": "data_governance_lead",
-        "summary": "Full vendor EIN tax IDs and spatial coordinates visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO data_governance_lead;"
-      },
-      {
-        "id": "procurement_viewer",
-        "label": "Procurement Viewer (EIN Masked)",
-        "neo4jRole": "procurement_viewer",
-        "summary": "Vendor EIN tax IDs masked by Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO procurement_viewer;\nDENY READ {taxId} ON GRAPH agnostic_ent NODES Entity TO procurement_viewer;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-entity-resolution-agnostic",
   "rootId": "era_e1",
   "nodes": [
     {
@@ -464,22 +448,6 @@
     "sqlJoins": 5,
     "sqlMs": 2380,
     "sqlDbHits": 660000
-  },
-  "personas": {
-    "data_governance_lead": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full vendor EIN tax IDs and spatial coordinates visible."
-    },
-    "procurement_viewer": {
-      "redactedProperties": {
-        "Entity": [
-          "taxId"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Vendor EIN tax IDs masked by Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Consolidate Duplicate Vendor Records for Spend Rebate",

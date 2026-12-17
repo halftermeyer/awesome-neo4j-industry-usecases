@@ -9,8 +9,7 @@
     "isFlagship": true,
     "writeMode": "seed_enriched_gds_stream",
     "pillars": [
-      "V",
-      "G"
+      "V"
     ],
     "gdsAlgorithms": [
       "fastRP",
@@ -51,24 +50,9 @@
       "joinCount": 4,
       "estimatedSqlMs": 3900,
       "sqlQuery": "SELECT u.id, COUNT(t.id) FROM users u JOIN cards c ON c.user_id = u.id\nJOIN transactions t ON t.card_id = c.id GROUP BY u.id;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "retention_vp",
-        "label": "Retention VP (Full)",
-        "neo4jRole": "retention_vp",
-        "summary": "Full VIP customer spend and contact info visible for retention outreach.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO retention_vp;"
-      },
-      {
-        "id": "marketing_analyst",
-        "label": "Marketing Analyst (PII Masked)",
-        "neo4jRole": "marketing_analyst",
-        "summary": "Customer phone numbers and exact spend redacted via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO marketing_analyst;\nDENY READ {phone, annualSpendUsd} ON GRAPH finserv_tx NODES User TO marketing_analyst;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-customer-churn",
   "rootId": "ch_u1",
   "nodes": [
     {
@@ -536,23 +520,6 @@
     "sqlJoins": 6,
     "sqlMs": 2590,
     "sqlDbHits": 720000
-  },
-  "personas": {
-    "retention_vp": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full VIP customer spend and contact info visible for retention outreach."
-    },
-    "marketing_analyst": {
-      "redactedProperties": {
-        "User": [
-          "phone",
-          "annualSpendUsd"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Customer phone numbers and exact spend redacted via RBAC."
-    }
   },
   "whatIf": {
     "title": "Trigger Personalized 50K Points Retention Offer",

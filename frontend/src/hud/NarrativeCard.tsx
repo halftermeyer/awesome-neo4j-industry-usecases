@@ -148,7 +148,7 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
           onClick={onToggleWhatIf}
         >
           <span>{whatIfActive ? "Reset What-If Simulation" : `What-If: ${graph.whatIf.title}`}</span>
-          <span className="kbd">{activeQueryId === "whatif" ? "▶ →" : "0 writes"}</span>
+          <span className="kbd">{activeQueryId === "whatif" ? "▶ →" : "reset"}</span>
         </button>
 
         {whatIfActive && (
@@ -165,7 +165,7 @@ export const NarrativeCard: React.FC<NarrativeCardProps> = ({
             <strong style={{ color: "var(--accent-coral)" }}>{graph.whatIf.metricDelta}</strong>
             <div style={{ color: "var(--text-secondary)", marginTop: 3 }}>
               {whatIfResult
-                ? `ACID rollback verified (${whatIfResult.executionMode} · ${whatIfResult.elapsedMs}ms · 0 persisted writes).`
+                ? `Disposable DB executed & reset (${whatIfResult.executionMode} · ${whatIfResult.elapsedMs}ms).`
                 : graph.whatIf.description}
             </div>
           </div>

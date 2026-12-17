@@ -1,7 +1,7 @@
 [project]
 name = "neo4j-industry-demos-backend"
-version = "0.1.0"
-description = "FastAPI multi-user orchestrator for Neo4j Aura Business Critical (Multi-DB + RBAC) and Aura Graph Analytics (Serverless GDS)."
+version = "0.2.0"
+description = "FastAPI runner for disposable per-use-case Neo4j (Relate/Enterprise) databases and Python graphdatascience pass-through to local GDS / Aura Graph Analytics serverless sessions."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
@@ -16,7 +16,9 @@ dependencies = [
 
 [project.optional-dependencies]
 gds = [
-    "graphdatascience>=2.4.0",
+    "graphdatascience>=1.14.0",
+    "pandas>=2.2.0",
+    "pyarrow>=15.0.0",
 ]
 dev = [
     "pytest>=8.3.0",

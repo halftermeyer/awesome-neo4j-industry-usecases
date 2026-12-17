@@ -6,7 +6,7 @@ import type { SchemaSelection } from "../stage/GraphModelStage";
 import type { UseCaseGraphPayload } from "../types/demo";
 import { GraphModelView } from "./GraphModelView";
 
-export type CodePanelTab = "cypher" | "model" | "sql" | "rbac" | "gds";
+export type CodePanelTab = "cypher" | "model" | "sql" | "gds";
 
 interface CodeTelemetryPanelProps {
   graph: UseCaseGraphPayload;
@@ -14,7 +14,6 @@ interface CodeTelemetryPanelProps {
   activeTab: CodePanelTab;
   activeQuery: ActiveQuerySpec;
   gdsQuery: string;
-  rbacQuery: string;
   queryPulseKey: number;
   collapsed: boolean;
   isModelStage: boolean;
@@ -28,7 +27,7 @@ interface CodeTelemetryPanelProps {
 
 function highlightCypher(code: string): React.ReactNode {
   const keywords =
-    /\b(MATCH|OPTIONAL|WHERE|RETURN|WITH|ORDER BY|ASC|DESC|LIMIT|PROFILE|CALL|YIELD|GRANT|DENY|READ|TRAVERSE|ON|GRAPH|NODES|FOR|IN|AND|OR|AS|DISTINCT|CASE|WHEN|THEN|ELSE|END|REDUCE|COUNT|COLLECT|SUM|LENGTH|SET|COALESCE|ROUND|LABELS|ALL|SHORTEST)\b/g;
+    /\b(MATCH|OPTIONAL|WHERE|RETURN|WITH|ORDER BY|ASC|DESC|LIMIT|PROFILE|CALL|YIELD|ON|GRAPH|NODES|FOR|IN|AND|OR|AS|DISTINCT|CASE|WHEN|THEN|ELSE|END|REDUCE|COUNT|COLLECT|SUM|LENGTH|SET|COALESCE|ROUND|LABELS|ALL|SHORTEST|CREATE|MERGE|DELETE|DETACH|UNWIND)\b/g;
   const parts = code.split(keywords);
   return parts.map((part, idx) =>
     idx % 2 === 1 ? (
@@ -47,7 +46,6 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
   activeTab,
   activeQuery,
   gdsQuery,
-  rbacQuery,
   queryPulseKey,
   collapsed,
   isModelStage,
@@ -59,6 +57,7 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
   onToggleModelStage,
 }) => {
   const { useCase, telemetry } = graph;
+  const disposableDb = graph.disposableDatabase || `uc-${useCase.id}`;
   const speedup = Math.max(1, Math.round(telemetry.sqlMs / Math.max(telemetry.elapsedMs, 0.5)));
 
   if (collapsed) {
@@ -116,9 +115,6 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
         <button className={activeTab === "sql" ? "active" : ""} onClick={() => onSelectTab("sql")}>
           SQL ({telemetry.sqlJoins})
         </button>
-        <button className={activeTab === "rbac" ? "active" : ""} onClick={() => onSelectTab("rbac")}>
-          RBAC
-        </button>
         <button className={activeTab === "gds" ? "active" : ""} onClick={() => onSelectTab("gds")}>
           GDS
         </button>
@@ -146,7 +142,7 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
             ▶ {activeQuery.label}
           </span>
           <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--text-muted)" }}>
-            db:{useCase.database}
+            db:{disposableDb}
           </span>
         </div>
       )}
@@ -194,7 +190,6 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
             {activeTab === "cypher" && highlightCypher(cypherText)}
             {activeTab === "sql" &&
               (useCase.sqlContrast?.sqlQuery || "-- Equivalent recursive SQL JOINs").trim()}
-            {activeTab === "rbac" && highlightCypher(rbacQuery.trim())}
             {activeTab === "gds" && highlightCypher(gdsText)}
           </pre>
         );
@@ -203,7 +198,9 @@ export const CodeTelemetryPanel: React.FC<CodeTelemetryPanelProps> = ({
       {/* Live PROFILE vs RDBMS Telemetry Comparison */}
       <div className="telemetry-grid">
         <div className="telemetry-box neo4j">
-          <div className="telemetry-label">Neo4j PROFILE</div>
+          <div className="telemetry-label">
+            {telemetry.executionMode === "precomputed" ? "Neo4j PROFILE (Precomputed)" : "Neo4j PROFILE"}
+          </div>
           <div className="telemetry-val" style={{ color: "var(--accent-emerald)" }}>
             {telemetry.elapsedMs} ms
           </div>

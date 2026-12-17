@@ -1,4 +1,4 @@
-export type PillarCode = "V" | "E" | "G" | "M" | "A";
+export type PillarCode = "V" | "E" | "M" | "A";
 
 export interface IndustryMeta {
   id: string;
@@ -60,13 +60,6 @@ export interface UseCaseMeta {
   docUrl: string;
   labels: string[];
   relationships: string[];
-  rbacPersonas?: Array<{
-    id: string;
-    label: string;
-    neo4jRole: string;
-    summary: string;
-    privilegeCypher: string;
-  }>;
   narrative: UseCaseNarrative;
   cypherQuery: string;
   officialQueries?: OfficialQuery[];
@@ -99,7 +92,8 @@ export interface AtlasEdge {
 
 export interface RuntimeInfo {
   mode: "live" | "offline";
-  auraConnected: boolean;
+  neo4jConnected: boolean;
+  dbEngine: string;
   agaConfigured: boolean;
   agaMemory: string;
 }
@@ -133,8 +127,6 @@ export interface GraphNode {
   onCriticalPath: boolean;
   highlightColor?: string | null;
   properties: Record<string, unknown>;
-  prunedByRbac?: boolean;
-  redactedFields?: string[];
 }
 
 export interface GraphEdge {
@@ -145,21 +137,6 @@ export interface GraphEdge {
   properties: Record<string, unknown>;
   onCriticalPath: boolean;
   weight: number;
-}
-
-export interface PersonaRule {
-  redactedProperties: Record<string, string[]>;
-  prunedNodeIds: string[];
-  summary: string;
-}
-
-export interface RbacDiff {
-  persona: string;
-  summary: string;
-  prunedNodeIds: string[];
-  prunedNodeCount: number;
-  redactedNodeCount: number;
-  redactedFieldCount: number;
 }
 
 export interface WhatIfScenario {
@@ -183,21 +160,21 @@ export interface TelemetryData {
   sqlMs: number;
   sqlDbHits: number;
   liveVerified?: boolean;
+  executionMode?: "live" | "offline" | "precomputed";
+  precomputedReason?: string;
 }
 
 export interface UseCaseGraphPayload {
   useCase: UseCaseMeta;
+  disposableDatabase?: string;
   rootId: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
   explainabilityPath: string[];
   explainabilitySummary: string;
   telemetry: TelemetryData;
-  personas: Record<string, PersonaRule>;
   whatIf: WhatIfScenario;
   gds: GdsMeta;
-  activePersona?: string;
-  rbacDiff?: RbacDiff;
   source?: string;
   whatIfActive?: boolean;
 }
@@ -205,6 +182,7 @@ export interface UseCaseGraphPayload {
 export interface AgaRunResult {
   useCaseId: string;
   algorithm: string;
+  resolvedAlgorithm?: string;
   highlightMetric: string;
   topFindings: string[];
   scores: Array<{
@@ -215,6 +193,7 @@ export interface AgaRunResult {
     risk: number;
   }>;
   mode: string;
+  transport?: string;
   writeMode: string;
   elapsedMs: number;
   cacheHit: boolean;
@@ -223,6 +202,7 @@ export interface AgaRunResult {
 
 export interface AgaStatus {
   configured: boolean;
+  localGdsAvailable?: boolean;
   mode: string;
   sessionName: string;
   memory: string;
@@ -236,9 +216,9 @@ export interface AgaStatus {
 
 export interface WhatIfExecutionResult {
   useCaseId: string;
+  database?: string;
   scenario: WhatIfScenario;
-  rolledBack: boolean;
-  persistedWrites: number;
+  resetAfter: boolean;
   executionMode: string;
   elapsedMs: number;
 }

@@ -11,8 +11,7 @@
     "pillars": [
       "V",
       "E",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "pageRank",
@@ -48,22 +47,6 @@
       "estimatedSqlMs": 2600,
       "sqlQuery": "WITH RECURSIVE reg_dep AS (\n  SELECT section_id, depends_on_id, 1 AS lvl FROM reg_edges WHERE depends_on_id = 'MIFIDPRU 1.1'\n  UNION ALL\n  SELECT r.section_id, r.depends_on_id, d.lvl + 1 FROM reg_edges r JOIN reg_dep d ON r.depends_on_id = d.section_id\n) SELECT DISTINCT * FROM reg_dep;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "chief_compliance_officer",
-        "label": "Chief Compliance Officer (Full)",
-        "neo4jRole": "chief_compliance_officer",
-        "summary": "Full access to regulatory clauses and internal audit notes.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO chief_compliance_officer;"
-      },
-      {
-        "id": "external_auditor",
-        "label": "External Auditor (RBAC Redacted)",
-        "neo4jRole": "external_auditor",
-        "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO external_auditor;\nDENY READ {internalOwner} ON GRAPH finserv_corp NODES Standard TO external_auditor;\nDENY READ {auditNote} ON GRAPH finserv_corp NODES Section TO external_auditor;\n// PBAC/ABAC node-level pruning excludes 1 restricted nodes for role external_auditor"
-      }
-    ],
     "officialQueries": [
       {
         "id": "handbook_sections",
@@ -97,6 +80,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-regulatory-dependency-mapping",
   "rootId": "std_basel3",
   "nodes": [
     {
@@ -605,27 +589,6 @@
     "sqlJoins": 6,
     "sqlMs": 2650,
     "sqlDbHits": 790000
-  },
-  "personas": {
-    "chief_compliance_officer": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full access to regulatory clauses and internal audit notes."
-    },
-    "external_auditor": {
-      "redactedProperties": {
-        "Standard": [
-          "internalOwner"
-        ],
-        "Section": [
-          "auditNote"
-        ]
-      },
-      "prunedNodeIds": [
-        "sec_dora28"
-      ],
-      "summary": "Internal ownership and draft audit notes redacted via Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Amend CRR Art. 92 Output Floor (72.5% -> 75%)",

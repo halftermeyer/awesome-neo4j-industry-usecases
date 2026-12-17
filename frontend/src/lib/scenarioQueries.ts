@@ -7,13 +7,12 @@ export type QueryTriggerId =
   | "aha"
   | "takeaway"
   | "whatif"
-  | "gds"
-  | "rbac";
+  | "gds";
 
 export interface ActiveQuerySpec {
   id: QueryTriggerId;
   label: string;
-  tab: "cypher" | "model" | "gds" | "rbac";
+  tab: "cypher" | "model" | "gds";
   cypher: string;
   description: string;
 }
@@ -40,6 +39,7 @@ export function buildScenarioQueries(
   const rootNode = graph.nodes.find((n) => n.id === graph.rootId) || graph.nodes[0];
   const rootLabel = isCpa ? "WorkflowStep" : rootNode?.label || useCase.labels[0] || "Entity";
   const rootTitle = (rootNode?.title || useCase.title).replace(/'/g, "\\'");
+  const disposableDb = graph.disposableDatabase || `uc-${useCase.id}`;
   const liveEdgeTypes = Array.from(new Set(graph.edges.map((e) => e.type)));
   const relPool =
     liveEdgeTypes.length > 0
@@ -47,10 +47,10 @@ export function buildScenarioQueries(
       : useCase.relationships.length > 0
       ? useCase.relationships
       : ["CONNECTED_TO"];
-  const gdsAlgos =
+  const gdsAlgo =
     useCase.gdsAlgorithms.length > 0
       ? useCase.gdsAlgorithms[0]
-      : graph.gds?.algorithm || "Louvain + PageRank";
+      : graph.gds?.algorithm || "pageRank";
 
   const oq = useCase.officialQueries ?? [];
   const hasOfficial = oq.length > 0;
@@ -85,12 +85,44 @@ export function buildScenarioQueries(
     : NO_OFFICIAL_QUERY;
 
   const whatIfCypher = whatIfOfficial
-    ? `// Official Neo4j Query — ${whatIfOfficial.label} (Write Preview — ACID Rollback)\n${whatIfOfficial.cypher.trim()}`
+    ? `// Official Neo4j Query — ${whatIfOfficial.label} (Disposable DB: ${disposableDb})\n${whatIfOfficial.cypher.trim()}`
     : NO_OFFICIAL_QUERY;
+
+  const algoStreamCall =
+    gdsAlgo === "wcc"
+      ? `CALL gds.wcc.stream('${useCase.id}-proj')
+YIELD nodeId, componentId
+RETURN gds.util.asNode(nodeId).title AS entity, componentId
+ORDER BY componentId, entity
+LIMIT 15`
+      : gdsAlgo === "louvain"
+      ? `CALL gds.louvain.stream('${useCase.id}-proj')
+YIELD nodeId, communityId
+RETURN gds.util.asNode(nodeId).title AS entity, communityId
+ORDER BY communityId, entity
+LIMIT 15`
+      : gdsAlgo === "betweenness"
+      ? `CALL gds.betweenness.stream('${useCase.id}-proj')
+YIELD nodeId, score
+WITH gds.util.asNode(nodeId) AS node, round(score, 3) AS centrality
+RETURN coalesce(node.title, '${rootTitle}') AS entity, labels(node)[0] AS label, centrality
+ORDER BY centrality DESC
+LIMIT 10`
+      : gdsAlgo === "fastRP"
+      ? `CALL gds.fastRP.stream('${useCase.id}-proj', { embeddingDimension: 64 })
+YIELD nodeId, embedding
+RETURN gds.util.asNode(nodeId).title AS entity, embedding[0..4] AS embeddingPreview
+LIMIT 10`
+      : `CALL gds.pageRank.stream('${useCase.id}-proj')
+YIELD nodeId, score
+WITH gds.util.asNode(nodeId) AS node, round(score, 3) AS centrality
+RETURN coalesce(node.title, '${rootTitle}') AS entity, labels(node)[0] AS label, centrality
+ORDER BY centrality DESC
+LIMIT 10`;
 
   const gdsCypher = hasOfficial
     ? (isCpa
-        ? `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
+        ? `// Aura Graph Analytics (.stream — built-in GDS algorithms)
 // Algorithm: dagLongestPath (Critical Path Analysis over :WorkflowStep & :PRECEDES)
 CALL gds.graph.project(
   'process-monitoring-cpa-proj',
@@ -108,9 +140,11 @@ RETURN gds.util.asNode(sourceNode).title AS startStep,
        round(totalCost, 1) AS criticalPathHrs,
        [id IN nodeIds | gds.util.asNode(id).title] AS criticalChain
 ORDER BY criticalPathHrs DESC
-LIMIT 5`
-        : `// Shared Serverless Aura Graph Analytics (.stream ONLY — 0 AuraDB writes)
-// Algorithm: ${gdsAlgos}
+LIMIT 5;
+
+CALL gds.graph.drop('process-monitoring-cpa-proj', false);`
+        : `// Aura Graph Analytics (.stream — built-in GDS algorithms)
+// Algorithm: ${gdsAlgo}
 CALL gds.graph.project(
   '${useCase.id}-proj',
   ${JSON.stringify(useCase.labels.slice(0, 5))},
@@ -118,22 +152,10 @@ CALL gds.graph.project(
 )
 YIELD graphName, nodeCount, relationshipCount;
 
-CALL gds.pageRank.stream('${useCase.id}-proj')
-YIELD nodeId, score
-WITH gds.util.asNode(nodeId) AS node, round(score, 3) AS centrality
-RETURN coalesce(node.title, '${rootTitle}') AS entity, labels(node)[0] AS label, centrality
-ORDER BY centrality DESC
-LIMIT 10`)
+${algoStreamCall};
+
+CALL gds.graph.drop('${useCase.id}-proj', false);`)
     : NO_OFFICIAL_QUERY;
-
-  const rbacCypher = `// Neo4j Aura Business Critical RBAC / PBAC / ABAC Policy
-// Active Persona: ${graph.activePersona || "default_reader"} on database \`${useCase.database}\`
-// ${graph.rbacDiff?.summary || "Read-only demo role enforced natively at Bolt query execution."}
-
-GRANT ACCESS ON DATABASE \`${useCase.database}\` TO ${graph.activePersona || "atlas_reader"};
-GRANT MATCH {*} ON GRAPH \`${useCase.database}\` ELEMENTS * TO ${
-    graph.activePersona || "atlas_reader"
-  };`;
 
   return {
     model: {
@@ -173,10 +195,10 @@ GRANT MATCH {*} ON GRAPH \`${useCase.database}\` ELEMENTS * TO ${
     },
     whatif: {
       id: "whatif",
-      label: whatIfOfficial ? `What-If · ${whatIfOfficial.label}` : "What-If Simulation (0 Writes)",
+      label: whatIfOfficial ? `What-If · ${whatIfOfficial.label}` : "What-If (Disposable DB)",
       tab: "cypher",
       cypher: whatIfCypher,
-      description: whatIfOfficial?.label ?? graph.whatIf?.title ?? "Rollback-safe simulation",
+      description: whatIfOfficial?.label ?? graph.whatIf?.title ?? "Disposable DB simulation",
     },
     gds: {
       id: "gds",
@@ -184,13 +206,6 @@ GRANT MATCH {*} ON GRAPH \`${useCase.database}\` ELEMENTS * TO ${
       tab: "gds",
       cypher: gdsCypher,
       description: graph.gds?.algorithm || "Serverless GDS stream",
-    },
-    rbac: {
-      id: "rbac",
-      label: `RBAC Persona (${graph.activePersona || "default"})`,
-      tab: "rbac",
-      cypher: rbacCypher,
-      description: graph.rbacDiff?.summary || "Native Neo4j security",
     },
   };
 }

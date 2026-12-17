@@ -11,8 +11,7 @@
     "pillars": [
       "V",
       "E",
-      "M",
-      "G"
+      "M"
     ],
     "gdsAlgorithms": [
       "wcc"
@@ -54,22 +53,6 @@
       "estimatedSqlMs": 4100,
       "sqlQuery": "SELECT c1.id, c2.id FROM customer_pii c1\nJOIN customer_pii c2 ON c1.pii_val = c2.pii_val AND c1.customer_id < c2.customer_id;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "fraud_investigator",
-        "label": "Fraud Investigator (Full)",
-        "neo4jRole": "fraud_investigator",
-        "summary": "Full synthetic ring PII and passport anomaly metadata visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO fraud_investigator;"
-      },
-      {
-        "id": "credit_underwriter",
-        "label": "Credit Underwriter (PII Masked)",
-        "neo4jRole": "credit_underwriter",
-        "summary": "Raw SSNs masked while preserving graph ring connectivity.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_tx ELEMENTS * TO credit_underwriter;\nDENY READ {ssn} ON GRAPH finserv_tx NODES Customer TO credit_underwriter;\nDENY READ {ocrAnomaly} ON GRAPH finserv_tx NODES Passport TO credit_underwriter;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "shared_email_customers",
@@ -103,6 +86,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-synthetic-identity-fraud",
   "rootId": "syn_c1",
   "nodes": [
     {
@@ -516,25 +500,6 @@
     "sqlJoins": 6,
     "sqlMs": 3120,
     "sqlDbHits": 890000
-  },
-  "personas": {
-    "fraud_investigator": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full synthetic ring PII and passport anomaly metadata visible."
-    },
-    "credit_underwriter": {
-      "redactedProperties": {
-        "Customer": [
-          "ssn"
-        ],
-        "Passport": [
-          "ocrAnomaly"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Raw SSNs masked while preserving graph ring connectivity."
-    }
   },
   "whatIf": {
     "title": "Block Credit Line Increases for WCC Ring #0",

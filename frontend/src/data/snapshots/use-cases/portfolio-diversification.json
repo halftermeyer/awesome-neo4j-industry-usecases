@@ -10,8 +10,7 @@
     "writeMode": "seed_enriched_gds_stream",
     "pillars": [
       "V",
-      "E",
-      "G"
+      "E"
     ],
     "gdsAlgorithms": [
       "pageRank",
@@ -49,24 +48,9 @@
       "joinCount": 4,
       "estimatedSqlMs": 8400,
       "sqlQuery": "SELECT a.ticker, b.ticker, CORR(a.ret, b.ret) FROM returns a\nJOIN returns b ON a.dt = b.dt AND a.ticker < b.ticker GROUP BY a.ticker, b.ticker;\n"
-    },
-    "rbacPersonas": [
-      {
-        "id": "quant_pm",
-        "label": "Quant Portfolio Manager (Full)",
-        "neo4jRole": "quant_pm",
-        "summary": "Full desk allocation and link-prediction scores visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO quant_pm;"
-      },
-      {
-        "id": "compliance_observer",
-        "label": "Compliance Observer (Redacted)",
-        "neo4jRole": "compliance_observer",
-        "summary": "Proprietary desk allocation sizes redacted via Neo4j RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH finserv_corp ELEMENTS * TO compliance_observer;\nDENY READ {deskAllocationUsdM} ON GRAPH finserv_corp NODES Stock TO compliance_observer;"
-      }
-    ]
+    }
   },
+  "disposableDatabase": "uc-portfolio-diversification",
   "rootId": "stk_nvda",
   "nodes": [
     {
@@ -567,22 +551,6 @@
     "sqlJoins": 5,
     "sqlMs": 2920,
     "sqlDbHits": 840000
-  },
-  "personas": {
-    "quant_pm": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full desk allocation and link-prediction scores visible."
-    },
-    "compliance_observer": {
-      "redactedProperties": {
-        "Stock": [
-          "deskAllocationUsdM"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Proprietary desk allocation sizes redacted via Neo4j RBAC."
-    }
   },
   "whatIf": {
     "title": "Rebalance 15% from AI-Power Bridges into Staples (PG/UNH)",

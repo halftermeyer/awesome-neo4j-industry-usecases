@@ -48,22 +48,6 @@
       "estimatedSqlMs": 3100,
       "sqlQuery": "SELECT d1.id, d2.id, rc.name FROM deviations d1 JOIN deviations d2 ON d1.equip_id = d2.equip_id\nJOIN root_causes rc ON d1.rc_id = rc.id JOIN capas c ON c.rc_id = rc.id;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "global_qa_vp",
-        "label": "Global QA VP (Full)",
-        "neo4jRole": "global_qa_vp",
-        "summary": "Full cross-plant QA leads and CAPA savings visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO global_qa_vp;"
-      },
-      {
-        "id": "fda_inspector",
-        "label": "FDA Inspector (Cost Redacted)",
-        "neo4jRole": "fda_inspector",
-        "summary": "Internal cost metrics and individual QA names redacted via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO fda_inspector;\nDENY READ {qaLead} ON GRAPH lifesci_cq NODES Deviation TO fda_inspector;\nDENY READ {costSavingsUsdK} ON GRAPH lifesci_cq NODES CAPA TO fda_inspector;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "recurring_equipment_deviations",
@@ -91,6 +75,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-deviation-root-cause",
   "rootId": "dv_1",
   "nodes": [
     {
@@ -487,25 +472,6 @@
     "sqlJoins": 5,
     "sqlMs": 2240,
     "sqlDbHits": 620000
-  },
-  "personas": {
-    "global_qa_vp": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full cross-plant QA leads and CAPA savings visible."
-    },
-    "fda_inspector": {
-      "redactedProperties": {
-        "Deviation": [
-          "qaLead"
-        ],
-        "CAPA": [
-          "costSavingsUsdK"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Internal cost metrics and individual QA names redacted via RBAC."
-    }
   },
   "whatIf": {
     "title": "Deploy CAPA-2026-088 Firmware Rollback Across All 3 Plants",

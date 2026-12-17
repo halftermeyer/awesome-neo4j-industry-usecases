@@ -5,7 +5,6 @@ import { GraphAtlas } from "./atlas/GraphAtlas";
 import { CodeTelemetryPanel, type CodePanelTab } from "./hud/CodeTelemetryPanel";
 import { NarrativeCard, buildBeats, type BeatDef } from "./hud/NarrativeCard";
 import { NodeInspector } from "./hud/NodeInspector";
-import { PersonaSwitcher } from "./hud/PersonaSwitcher";
 import {
   fetchAgaStatus,
   fetchCatalog,
@@ -118,8 +117,8 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  const loadUseCase = useCallback(async (id: string, persona?: string) => {
-    const data = await fetchUseCaseGraph(id, persona);
+  const loadUseCase = useCallback(async (id: string) => {
+    const data = await fetchUseCaseGraph(id);
     setGraph(data);
     setActiveRootId(data.rootId);
     setSelectedNode(null);
@@ -361,20 +360,6 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  const handleSwitchPersona = async (persona: string) => {
-    if (!activeUseCaseId) return;
-    setIsPlaying(false);
-    setIsModelStage(false);
-    const updated = await fetchUseCaseGraph(activeUseCaseId, persona);
-    setGraph(updated);
-    setSelectedNode(null);
-    setCodeCollapsed(false);
-    setActiveQueryId("rbac");
-    setCodeTab("rbac");
-    setQueryPulseKey((k) => k + 1);
-    setWaveTrigger((v) => v + 1);
-  };
-
   const handleToggleWhatIf = async () => {
     if (!activeUseCaseId) return;
     setIsPlaying(false);
@@ -455,7 +440,7 @@ export const App: React.FC = () => {
     ? catalog.industries.find((i) => i.id === graph.useCase.industry)
     : undefined;
 
-  const isLive = Boolean(catalog.runtime?.auraConnected);
+  const isLive = Boolean(catalog.runtime?.neo4jConnected);
   const activeCanvasKey: "atlas" | "stage" | "model" | null =
     view === "atlas" ? "atlas" : view === "stage" ? (isModelStage ? "model" : "stage") : null;
   const activeDim: ViewDimension = activeCanvasKey ? viewDim[activeCanvasKey] : "3d";
@@ -474,7 +459,7 @@ export const App: React.FC = () => {
         >
           <span className="brand-dot" />
           <span className="brand-title">Neo4j Industry Atlas</span>
-          <span className="brand-sub">37 Use Cases · 9 Aura DBs</span>
+          <span className="brand-sub">37 Use Cases · Disposable Neo4j + AGA</span>
         </button>
 
         <div className="segmented" role="navigation" aria-label="View mode">
@@ -539,7 +524,7 @@ export const App: React.FC = () => {
 
           <div className="glass-pill" style={{ fontSize: 11.5 }}>
             <span className={`status-dot ${isLive ? "live" : "offline"}`} />
-            <span>{isLive ? "Aura Live" : "Offline Snapshot"}</span>
+            <span>{isLive ? "Relate Live" : "Offline Snapshot"}</span>
           </div>
 
           {agaStatus && (agaStatus.jobsExecuted > 0 || agaStatus.state === "ready") && (
@@ -617,8 +602,6 @@ export const App: React.FC = () => {
             />
           )}
 
-          <PersonaSwitcher graph={graph} onSwitchPersona={handleSwitchPersona} />
-
           <NarrativeCard
             graph={graph}
             industry={activeIndustry}
@@ -641,7 +624,6 @@ export const App: React.FC = () => {
             activeTab={codeTab}
             activeQuery={scenarioQueries[activeQueryId]}
             gdsQuery={scenarioQueries.gds.cypher}
-            rbacQuery={scenarioQueries.rbac.cypher}
             queryPulseKey={queryPulseKey}
             collapsed={codeCollapsed}
             isModelStage={isModelStage}

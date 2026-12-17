@@ -54,22 +54,6 @@
       "estimatedSqlMs": 4400,
       "sqlQuery": "SELECT g.symbol, p2.uniprot FROM diff_expr de JOIN genes g ON de.gene_id = g.id\nJOIN proteins p1 ON p1.gene_id = g.id JOIN ppi ON ppi.src = p1.id JOIN proteins p2 ON ppi.dst = p2.id;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "bioinformatics_lead",
-        "label": "Bioinformatics Lead (Full)",
-        "neo4jRole": "bioinformatics_lead",
-        "summary": "Full donor biopsy codes and project budgets visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO bioinformatics_lead;"
-      },
-      {
-        "id": "academic_collaborator",
-        "label": "Academic Collaborator (Masked)",
-        "neo4jRole": "academic_collaborator",
-        "summary": "Donor identifiers and internal budgets redacted via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_rd ELEMENTS * TO academic_collaborator;\nDENY READ {donorCode} ON GRAPH lifesci_rd NODES Sample TO academic_collaborator;\nDENY READ {budgetUsdK} ON GRAPH lifesci_rd NODES Project TO academic_collaborator;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "differential_expression",
@@ -103,6 +87,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-single-omics",
   "rootId": "so_proj",
   "nodes": [
     {
@@ -530,25 +515,6 @@
     "sqlJoins": 8,
     "sqlMs": 3940,
     "sqlDbHits": 1090000
-  },
-  "personas": {
-    "bioinformatics_lead": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full donor biopsy codes and project budgets visible."
-    },
-    "academic_collaborator": {
-      "redactedProperties": {
-        "Sample": [
-          "donorCode"
-        ],
-        "Project": [
-          "budgetUsdK"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Donor identifiers and internal budgets redacted via RBAC."
-    }
   },
   "whatIf": {
     "title": "Inhibit KRas-RAF1 Interaction Hub (Sotorasib + Pan-RAF)",

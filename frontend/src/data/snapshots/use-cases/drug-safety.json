@@ -52,22 +52,6 @@
       "estimatedSqlMs": 4900,
       "sqlQuery": "SELECT d1.name, d2.name, r.term, COUNT(*) FROM cases c\nJOIN case_drugs cd1 ON c.id = cd1.case_id AND cd1.role = 'PS'\nJOIN case_drugs cd2 ON c.id = cd2.case_id AND cd2.role = 'C'\nJOIN case_reactions cr ON c.id = cr.case_id GROUP BY 1,2,3;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "pharmacovigilance_md",
-        "label": "Pharmacovigilance MD (Full)",
-        "neo4jRole": "pharmacovigilance_md",
-        "summary": "Full FAERS reporter identifiers and patient demographics visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO pharmacovigilance_md;"
-      },
-      {
-        "id": "regulatory_viewer",
-        "label": "Regulatory Viewer (HIPAA Masked)",
-        "neo4jRole": "regulatory_viewer",
-        "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO regulatory_viewer;\nDENY READ {reporterId, patientAge} ON GRAPH lifesci_cq NODES Case TO regulatory_viewer;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "consumer_drug_reports",
@@ -101,6 +85,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-drug-safety",
   "rootId": "ds_case1",
   "nodes": [
     {
@@ -604,23 +589,6 @@
     "sqlJoins": 6,
     "sqlMs": 2760,
     "sqlDbHits": 780000
-  },
-  "personas": {
-    "pharmacovigilance_md": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full FAERS reporter identifiers and patient demographics visible."
-    },
-    "regulatory_viewer": {
-      "redactedProperties": {
-        "Case": [
-          "reporterId",
-          "patientAge"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "HIPAA/E2B reporter IDs and patient ages redacted via RBAC."
-    }
   },
   "whatIf": {
     "title": "Issue Contraindication Label Update for Simvastatin + Clarithromycin",

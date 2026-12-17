@@ -38,22 +38,6 @@
       "MEMBER_OF",
       "NESTED_IN"
     ],
-    "rbacPersonas": [
-      {
-        "id": "admin",
-        "label": "IAM Security Auditor (Full)",
-        "neo4jRole": "iam_auditor",
-        "summary": "Full visibility into all nested contractor groups, shadow-admin paths, and confidential M&A folders.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent ELEMENTS * TO iam_auditor;"
-      },
-      {
-        "id": "contractor_mgr",
-        "label": "External Auditor (Confidential Pruned)",
-        "neo4jRole": "contractor_restricted",
-        "summary": "Neo4j Sub-Graph PBAC (`WHERE n.classification = 'public'`) completely hides Restricted M&A resources and redacts identity clearanceLevel.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH agnostic_ent NODES Identity, Group, Role, Entitlement TO contractor_restricted;\nGRANT MATCH {*} ON GRAPH agnostic_ent FOR (r:Resource) WHERE r.classification = 'public' TO contractor_restricted;\nDENY READ {clearanceLevel, employeeEmail} ON GRAPH agnostic_ent NODES Identity TO contractor_restricted;\n"
-      }
-    ],
     "narrative": {
       "tagline": "Answer \"who can access what, and why?\" with 1-click path explainability.",
       "hook": "External contractor Bob shouldn't touch Confidential Vendor Contracts\u2014yet 4 nested AD groups silently inherit an Edit entitlement. Why does Bob have access?",
@@ -78,6 +62,7 @@
       "sqlQuery": "WITH RECURSIVE group_inherit AS (\n  SELECT user_id, group_id FROM group_members WHERE user_id = 'bob'\n  UNION ALL SELECT gi.user_id, gm.parent_group_id FROM group_inherit gi JOIN group_hierarchy gm ON gi.group_id = gm.child_group_id\n) SELECT * FROM group_inherit JOIN group_roles gr ON ... JOIN role_entitlements re ON ...\n  JOIN resources res ON re.resource_id = res.id WHERE res.id = 'doc-vendor-contracts';\n"
     }
   },
+  "disposableDatabase": "uc-effective-access-analysis",
   "rootId": "id_alex",
   "nodes": [
     {
@@ -486,30 +471,6 @@
     "sqlJoins": 7,
     "sqlMs": 4120,
     "sqlDbHits": 1620000
-  },
-  "personas": {
-    "iam_auditor": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full IAM Auditor view: confidential SOX resources, clearance levels, and emails visible."
-    },
-    "contractor_restricted": {
-      "redactedProperties": {
-        "id_alex": [
-          "clearanceLevel",
-          "employeeEmail"
-        ],
-        "id_priya": [
-          "clearanceLevel",
-          "employeeEmail"
-        ]
-      },
-      "prunedNodeIds": [
-        "res_erp",
-        "res_ma"
-      ],
-      "summary": "PBAC Sub-Graph view (`FOR (r:Resource) WHERE r.classification = 'public'`): 2 confidential SOX resources completely pruned + identity metadata redacted."
-    }
   },
   "whatIf": {
     "title": "Break Toxic Nesting on G-LEGACY-OPS",

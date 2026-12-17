@@ -50,22 +50,6 @@
       "estimatedSqlMs": 9500,
       "sqlQuery": "WITH RECURSIVE bom AS (\n  SELECT mat_id, parent_mat_id FROM mat_bom\n  UNION ALL SELECT b.mat_id, m.parent_mat_id FROM bom b JOIN mat_bom m ON b.parent_mat_id = m.mat_id\n) SELECT * FROM synonyms JOIN chemicals ON ... JOIN bom ON ... JOIN products ON ...;\n"
     },
-    "rbacPersonas": [
-      {
-        "id": "ehs_compliance_vp",
-        "label": "EHS Compliance VP (Full)",
-        "neo4jRole": "ehs_compliance_vp",
-        "summary": "Full supplier codes and EU revenue exposure visible.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO ehs_compliance_vp;"
-      },
-      {
-        "id": "supplier_auditor",
-        "label": "Supplier Auditor (Redacted)",
-        "neo4jRole": "supplier_auditor",
-        "summary": "Commercial revenue and rival supplier codes masked via RBAC.",
-        "privilegeCypher": "GRANT MATCH {*} ON GRAPH lifesci_cq ELEMENTS * TO supplier_auditor;\nDENY READ {euRevenueUsdM} ON GRAPH lifesci_cq NODES Product TO supplier_auditor;\nDENY READ {supplierCode} ON GRAPH lifesci_cq NODES Material TO supplier_auditor;"
-      }
-    ],
     "officialQueries": [
       {
         "id": "chemical_synonyms",
@@ -93,6 +77,7 @@
       }
     ]
   },
+  "disposableDatabase": "uc-chemicals-of-concern",
   "rootId": "cc_ch1",
   "nodes": [
     {
@@ -480,25 +465,6 @@
     "sqlJoins": 7,
     "sqlMs": 3650,
     "sqlDbHits": 980000
-  },
-  "personas": {
-    "ehs_compliance_vp": {
-      "redactedProperties": {},
-      "prunedNodeIds": [],
-      "summary": "Full supplier codes and EU revenue exposure visible."
-    },
-    "supplier_auditor": {
-      "redactedProperties": {
-        "Product": [
-          "euRevenueUsdM"
-        ],
-        "Material": [
-          "supplierCode"
-        ]
-      },
-      "prunedNodeIds": [],
-      "summary": "Commercial revenue and rival supplier codes masked via RBAC."
-    }
   },
   "whatIf": {
     "title": "Substitute PFAS-Free Elastomer in Gasket Compound #SUP-8841",

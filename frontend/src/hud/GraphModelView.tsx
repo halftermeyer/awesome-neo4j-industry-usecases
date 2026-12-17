@@ -358,9 +358,8 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
               >
                 {selectedNode.properties.map((p) => (
                   <div key={p.name} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <span style={{ color: p.rbacProtected ? "var(--accent-coral)" : "var(--text-primary)" }}>
+                    <span style={{ color: "var(--text-primary)" }}>
                       {p.name}
-                      {p.rbacProtected ? " [RBAC]" : ""}
                     </span>
                     <span style={{ color: "var(--text-muted)" }}>
                       {p.cypherType}
