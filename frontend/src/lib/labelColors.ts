@@ -1,3 +1,4 @@
+import type { ExtractedGraphSchema } from "./schemaArtifacts";
 import type { UseCaseGraphPayload } from "../types/demo";
 
 export const SHARED_LABEL_PALETTE = [
@@ -59,6 +60,30 @@ export function buildLabelColorMap(
       map.set(label, industryColor || SHARED_LABEL_PALETTE[0]);
     } else {
       map.set(label, palette[(idx - 1) % palette.length]);
+    }
+  });
+
+  return map;
+}
+
+/**
+ * Deterministic :Label -> color map for standalone ExtractedGraphSchema instances
+ * (such as the Ontology Viewer where there is no UseCaseGraphPayload).
+ */
+export function buildSchemaLabelColorMap(
+  schema: ExtractedGraphSchema,
+  accentColor = SHARED_LABEL_PALETTE[0]
+): Map<string, string> {
+  const map = new Map<string, string>();
+  const palette = SHARED_LABEL_PALETTE.filter(
+    (c) => c.toLowerCase() !== accentColor.toLowerCase()
+  );
+
+  schema.nodeTypes.forEach((nt, idx) => {
+    if (idx === 0) {
+      map.set(nt.label, accentColor || SHARED_LABEL_PALETTE[0]);
+    } else {
+      map.set(nt.label, palette[(idx - 1) % palette.length]);
     }
   });
 

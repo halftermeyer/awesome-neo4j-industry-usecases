@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { buildLabelColorMap } from "../lib/labelColors";
+import { buildLabelColorMap, buildSchemaLabelColorMap } from "../lib/labelColors";
 import {
   createOrbitCamera,
   draw3DOrbitalRing,
@@ -16,6 +16,7 @@ import {
   extractGraphSchema,
   type DerivedNodeType,
   type DerivedRelType,
+  type ExtractedGraphSchema,
   type LabelSupertype,
   type SchemaScope,
 } from "../lib/schemaArtifacts";
@@ -30,15 +31,19 @@ export type SchemaSelection =
 type HierarchyMode = "venn" | "isa";
 
 interface GraphModelStageProps {
-  graph: UseCaseGraphPayload;
+  graph?: UseCaseGraphPayload;
+  schema?: ExtractedGraphSchema;
+  schemaKey?: string;
+  title?: string;
+  embedded?: boolean;
   theme: "nocturnal" | "boardroom";
   dimension: ViewDimension;
   scope: SchemaScope;
-  onChangeScope: (scope: SchemaScope) => void;
+  onChangeScope?: (scope: SchemaScope) => void;
   industryColor: string;
   selection: SchemaSelection;
   onSelect: (selection: SchemaSelection) => void;
-  onBackToInstance: () => void;
+  onBackToInstance?: () => void;
 }
 
 export function makeRelKey(r: Pick<DerivedRelType, "sourceLabel" | "type" | "targetLabel">): string {
@@ -344,6 +349,10 @@ function drawArrowhead(
 
 export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   graph,
+  schema: externalSchema,
+  schemaKey,
+  title,
+  embedded = false,
   theme,
   dimension,
   scope,
@@ -353,7 +362,12 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   onSelect,
   onBackToInstance,
 }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sizeRef = useRef<{ w: number; h: number }>({
+    w: typeof window !== "undefined" ? window.innerWidth : 1200,
+    h: typeof window !== "undefined" ? window.innerHeight : 800,
+  });
   const [hierarchyMode, setHierarchyMode] = useState<HierarchyMode>("venn");
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [cursorStyle, setCursorStyle] = useState<"default" | "grab" | "grabbing" | "pointer">("grab");
@@ -366,15 +380,33 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     []
   );
 
+  const resolvedSchema = useMemo<ExtractedGraphSchema>(() => {
+    if (externalSchema) return externalSchema;
+    if (graph) return extractGraphSchema(graph, scope);
+    return {
+      nodeTypes: [],
+      relTypes: [],
+      supertypes: [],
+      summaryText: "",
+      totalNodeTypes: 0,
+      totalRelTypes: 0,
+      totalSupertypes: 0,
+      usedNodeCount: 0,
+      scope,
+    };
+  }, [externalSchema, graph, scope]);
+
   const labelColorMap = useMemo(
-    () => buildLabelColorMap(graph, industryColor),
-    [graph, industryColor]
+    () =>
+      graph && !externalSchema
+        ? buildLabelColorMap(graph, industryColor)
+        : buildSchemaLabelColorMap(resolvedSchema, industryColor),
+    [graph, externalSchema, resolvedSchema, industryColor]
   );
 
-  const { nodeTypes, relTypes, supertypes, totalNodeTypes, usedNodeCount } = useMemo(
-    () => extractGraphSchema(graph, scope),
-    [graph, scope]
-  );
+  const { nodeTypes, relTypes, supertypes, totalNodeTypes, usedNodeCount } = resolvedSchema;
+  const resolvedKey = schemaKey ?? graph?.useCase.id ?? "custom-schema";
+  const resolvedTitle = title ?? graph?.useCase.title ?? "Ontology";
 
   const schemaEdges: SchemaEdgeRender[] = useMemo(() => {
     const pairGroups = new Map<string, DerivedRelType[]>();
@@ -435,10 +467,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
   useEffect(() => {
     const cam = camRef.current;
-    cam.targetDistance = is2D ? 1120 : 900;
+    cam.targetDistance = embedded ? (is2D ? 980 : 840) : is2D ? 1120 : 900;
     cam.targetPitch = 0.28;
-    cam.targetCenter = { x: 0, y: is2D ? -30 : 0, z: 0 };
-  }, [graph.useCase.id, is2D, hierarchyMode, scope]);
+    cam.targetCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
+  }, [resolvedKey, is2D, hierarchyMode, scope, embedded]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -463,8 +495,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const container = containerRef.current;
+      const w = container && container.clientWidth > 0 ? container.clientWidth : window.innerWidth;
+      const h = container && container.clientHeight > 0 ? container.clientHeight : window.innerHeight;
+      sizeRef.current = { w, h };
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       canvas.style.width = `${w}px`;
@@ -473,6 +507,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     };
     resize();
     window.addEventListener("resize", resize);
+    const ro =
+      typeof ResizeObserver !== "undefined" && containerRef.current
+        ? new ResizeObserver(() => resize())
+        : null;
+    if (ro && containerRef.current) {
+      ro.observe(containerRef.current);
+    }
 
     let lastTime = performance.now();
 
@@ -480,8 +521,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       const t = now * 0.001;
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const { w, h } = sizeRef.current;
       const cx = w * 0.5;
       const cy = h * 0.5 - 6;
       const cam = camRef.current;
@@ -1352,7 +1392,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             : `unused · 0 nodes`
           : isDuplicate && hierarchyMode === "venn"
             ? `${nt.parentLabels.map((p) => `:${p}`).join(" ∩ ")}`
-            : `${nt.properties.length} props · ${nt.count} nodes`;
+            : nt.count > 0
+              ? `${nt.properties.length} props · ${nt.count} nodes`
+              : `${nt.properties.length} props`;
         ctx.strokeText(meta, proj.sx, ly + fontSize + 3);
         ctx.fillStyle = isUnusedInFull ? "rgba(148, 179, 214, 0.78)" : color;
         ctx.fillText(meta, proj.sx, ly + fontSize + 3);
@@ -1366,9 +1408,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
+      ro?.disconnect();
     };
   }, [
-    graph,
+    resolvedKey,
     theme,
     dimension,
     scope,
@@ -1386,37 +1429,43 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     reducedMotion,
   ]);
 
-  const hitNode = (clientX: number, clientY: number) => {
+  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return { x: e.clientX, y: e.clientY };
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  const hitNode = (localX: number, localY: number) => {
     const list = projectedNodesRef.current;
     for (let i = list.length - 1; i >= 0; i--) {
       const item = list[i];
-      const dx = clientX - item.proj.sx;
-      const dy = clientY - item.proj.sy;
+      const dx = localX - item.proj.sx;
+      const dy = localY - item.proj.sy;
       const hitR = Math.max(item.radius + 10, 18);
       if (dx * dx + dy * dy <= hitR * hitR) return item;
     }
     return null;
   };
 
-  const hitRel = (clientX: number, clientY: number) => {
+  const hitRel = (localX: number, localY: number) => {
     for (const r of projectedRelsRef.current) {
-      if (Math.abs(clientX - r.lx) <= 42 && Math.abs(clientY - r.ly) <= 13) return r.key;
+      if (Math.abs(localX - r.lx) <= 42 && Math.abs(localY - r.ly) <= 13) return r.key;
     }
     return null;
   };
 
-  const hitSuper = (clientX: number, clientY: number) => {
+  const hitSuper = (localX: number, localY: number) => {
     for (const s of projectedSupersRef.current) {
-      if (Math.abs(clientX - s.lx) <= s.hitR && Math.abs(clientY - s.ly) <= 18) return s.label;
+      if (Math.abs(localX - s.lx) <= s.hitR && Math.abs(localY - s.ly) <= 18) return s.label;
     }
     return null;
   };
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div ref={containerRef} style={{ position: "relative", width: "100%", height: "100%" }}>
       <canvas
         ref={canvasRef}
-        aria-label={`${dimension.toUpperCase()} Graph Model (${hierarchyMode.toUpperCase()}) for ${graph.useCase.title}`}
+        aria-label={`${dimension.toUpperCase()} Graph Model (${hierarchyMode.toUpperCase()}) for ${resolvedTitle}`}
         onMouseMove={(e) => {
           if (nodeDragRef.current.active && nodeDragRef.current.key) {
             const dx = e.clientX - nodeDragRef.current.lastX;
@@ -1465,7 +1514,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             return;
           }
 
-          const nh = hitNode(e.clientX, e.clientY);
+          const { x, y } = getCanvasCoords(e);
+          const nh = hitNode(x, y);
           if (nh) {
             hoveredNodeRef.current = nh.inst.nt.label;
             hoveredRelRef.current = null;
@@ -1475,7 +1525,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           }
           hoveredNodeRef.current = null;
 
-          const sh = hitSuper(e.clientX, e.clientY);
+          const sh = hitSuper(x, y);
           if (sh) {
             hoveredSuperRef.current = sh;
             hoveredRelRef.current = null;
@@ -1484,12 +1534,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           }
           hoveredSuperRef.current = null;
 
-          const rh = hitRel(e.clientX, e.clientY);
+          const rh = hitRel(x, y);
           hoveredRelRef.current = rh;
           setCursorStyle(rh ? "pointer" : "default");
         }}
         onMouseDown={(e) => {
-          const nh = hitNode(e.clientX, e.clientY);
+          const { x, y } = getCanvasCoords(e);
+          const nh = hitNode(x, y);
           setAutoOrbit(false);
           if (nh) {
             nodeDragRef.current = {
@@ -1524,16 +1575,17 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           }
           const wasBgClick = orbitDragRef.current.active && !orbitDragRef.current.moved;
           orbitDragRef.current.active = false;
+          const { x, y } = getCanvasCoords(e);
           if (wasBgClick) {
-            const sh = hitSuper(e.clientX, e.clientY);
+            const sh = hitSuper(x, y);
             if (sh) {
               onSelect({ kind: "supertype", label: sh });
             } else {
-              const rh = hitRel(e.clientX, e.clientY);
+              const rh = hitRel(x, y);
               onSelect(rh ? { kind: "rel", key: rh } : null);
             }
           }
-          setCursorStyle(hitNode(e.clientX, e.clientY) ? "grab" : "default");
+          setCursorStyle(hitNode(x, y) ? "grab" : "default");
         }}
         onMouseLeave={() => {
           nodeDragRef.current.active = false;
@@ -1557,14 +1609,26 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       {/* Compact Top-of-Stage Schema Controls Pill with Venn | IS_A Toggle */}
       <div
         className="glass-pill"
-        style={{
-          position: "fixed",
-          top: 114,
-          left: 376,
-          zIndex: 28,
-          padding: "4px 8px",
-          fontSize: 11,
-        }}
+        style={
+          embedded
+            ? {
+                position: "absolute",
+                top: 12,
+                left: 12,
+                zIndex: 10,
+                padding: "4px 8px",
+                fontSize: 11,
+                flexWrap: "wrap",
+              }
+            : {
+                position: "fixed",
+                top: 114,
+                left: 376,
+                zIndex: 28,
+                padding: "4px 8px",
+                fontSize: 11,
+              }
+        }
       >
         <span style={{ color: "var(--accent-cyan)", fontWeight: 700 }}>
           {dimension.toUpperCase()} Graph Model
@@ -1592,29 +1656,31 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             IS_A
           </button>
         </div>
-        <div
-          className="segmented"
-          role="group"
-          aria-label="Graph model domain scope"
-          style={{ padding: 2, boxShadow: "none" }}
-        >
-          <button
-            className={scope === "used" ? "active" : ""}
-            style={{ padding: "2px 8px", fontSize: 10.5 }}
-            onClick={() => onChangeScope("used")}
-            title={`Used in demo (${usedNodeCount} of ${totalNodeTypes} domain node types)`}
+        {onChangeScope && (
+          <div
+            className="segmented"
+            role="group"
+            aria-label="Graph model domain scope"
+            style={{ padding: 2, boxShadow: "none" }}
           >
-            Used
-          </button>
-          <button
-            className={scope === "full" ? "active" : ""}
-            style={{ padding: "2px 8px", fontSize: 10.5 }}
-            onClick={() => onChangeScope("full")}
-            title={`Full domain (${totalNodeTypes} node types in shared database)`}
-          >
-            Full
-          </button>
-        </div>
+            <button
+              className={scope === "used" ? "active" : ""}
+              style={{ padding: "2px 8px", fontSize: 10.5 }}
+              onClick={() => onChangeScope("used")}
+              title={`Used in demo (${usedNodeCount} of ${totalNodeTypes} domain node types)`}
+            >
+              Used
+            </button>
+            <button
+              className={scope === "full" ? "active" : ""}
+              style={{ padding: "2px 8px", fontSize: 10.5 }}
+              onClick={() => onChangeScope("full")}
+              title={`Full domain (${totalNodeTypes} node types in shared database)`}
+            >
+              Full
+            </button>
+          </div>
+        )}
         {!is2D && (
           <button
             className={`icon-btn ${autoOrbit ? "active" : ""}`}
@@ -1630,8 +1696,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           onClick={() => {
             camRef.current.targetYaw = 0.38;
             camRef.current.targetPitch = 0.28;
-            camRef.current.targetDistance = is2D ? 1120 : 900;
-            camRef.current.targetCenter = { x: 0, y: is2D ? -30 : 0, z: 0 };
+            camRef.current.targetDistance = embedded ? (is2D ? 980 : 840) : is2D ? 1120 : 900;
+            camRef.current.targetCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
             const fresh = new Map<string, Vec3>();
             for (const [lbl, p] of baseLayout.entries()) fresh.set(lbl, { ...p });
             livePosRef.current = fresh;
@@ -1639,13 +1705,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         >
           Reset
         </button>
-        <button
-          className="icon-btn active"
-          style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
-          onClick={onBackToInstance}
-        >
-          Back to Graph <span className="kbd">M</span>
-        </button>
+        {onBackToInstance && (
+          <button
+            className="icon-btn active"
+            style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+            onClick={onBackToInstance}
+          >
+            Back to Graph <span className="kbd">M</span>
+          </button>
+        )}
       </div>
     </div>
   );
