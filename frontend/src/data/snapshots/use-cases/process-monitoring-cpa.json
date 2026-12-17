@@ -436,9 +436,6 @@
         "duration": 9.0,
         "completion_progress": 0.25
       },
-      "extraLabels": [
-        "WorkflowStep"
-      ],
       "hop": 6,
       "x": 814.3,
       "y": 545.0
@@ -458,9 +455,6 @@
         "duration": 7.0,
         "completion_progress": 0.0
       },
-      "extraLabels": [
-        "WorkflowStep"
-      ],
       "hop": 5,
       "x": 260.9,
       "y": 239.0

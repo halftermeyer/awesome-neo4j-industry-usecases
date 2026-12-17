@@ -635,3 +635,25 @@ def test_graph_model_self_loop_consistency(client: TestClient) -> None:
                 f"configurable-bom missing Assembly-[:REQUIRES]->Assembly self-loop. "
                 f"Found: {self_loop_rels}"
             )
+
+
+def test_cpa_job_not_workflow_step(client: TestClient) -> None:
+    resp = client.get("/api/use-cases/process-monitoring-cpa")
+    assert resp.status_code == 200
+    payload = resp.json()
+    nodes = payload["nodes"]
+
+    job_nodes = [n for n in nodes if n["label"] == "Job"]
+    assert len(job_nodes) >= 1
+    for n in job_nodes:
+        assert "WorkflowStep" not in (n.get("extraLabels") or []), (
+            f"Job node {n['id']} should not have :WorkflowStep supertype"
+        )
+
+    wf_nodes = [n for n in nodes if n["label"] in {"Operation", "Process"}]
+    assert len(wf_nodes) >= 2
+    for n in wf_nodes:
+        assert "WorkflowStep" in (n.get("extraLabels") or []), (
+            f"{n['label']} node {n['id']} should retain :WorkflowStep supertype"
+        )
+
