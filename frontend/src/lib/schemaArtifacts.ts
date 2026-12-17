@@ -18,12 +18,18 @@ export interface DerivedNodeType {
   label: string;
   count: number;
   usedInDemo: boolean;
+  description?: string;
   parentLabels: string[];
+  /** Optional mixin/facet labels from OGS 2.0.0 `labels.optional` (not IS_A supertypes). */
+  optionalLabels?: string[];
   properties: Array<{
     name: string;
     cypherType: string;
     required: boolean;
     isKey?: boolean;
+    description?: string;
+    oneOf?: string[];
+    dimension?: number;
   }>;
   inheritedProperties: Array<{
     name: string;
@@ -39,7 +45,16 @@ export interface DerivedRelType {
   targetLabel: string;
   count: number;
   usedInDemo: boolean;
-  properties: Array<{ name: string; cypherType: string }>;
+  description?: string;
+  properties: Array<{
+    name: string;
+    cypherType: string;
+    required?: boolean;
+    isKey?: boolean;
+    description?: string;
+    oneOf?: string[];
+    dimension?: number;
+  }>;
   declaredOnSupertype?: boolean;
   appliesToSubtypes?: string[];
   cardinality?: RelCardinality;
@@ -819,13 +834,14 @@ export function generateCypherGraphTypeFromSchema(
   lines.push(`// Spec: https://neo4j.com/docs/cypher-manual/current/schema/graph-types/`);
 
   if (supertypes.length > 0) {
-    lines.push(`// Abstract Supertype Label Hierarchy:`);
+    lines.push(`// Supertype Label Hierarchy:`);
     for (const st of supertypes) {
       const childPart =
         st.childLabels.length > 0
           ? st.childLabels.map((c) => `:${c}`).join(", ")
           : "(none)";
-      lines.push(`//   :${st.label} (abstract) <- ${childPart}`);
+      const kind = st.abstract ? "abstract" : "concrete";
+      lines.push(`//   :${st.label} (${kind}) <- ${childPart}`);
     }
   }
 
@@ -969,13 +985,21 @@ export function generateOntologyGraphSpecFromSchema(
       return {
         label: nt.label,
         subClassOf: nt.parentLabels,
+        ...(nt.optionalLabels && nt.optionalLabels.length > 0
+          ? { optionalLabels: nt.optionalLabels }
+          : {}),
         ...(identifyingProperty ? { identifyingProperty } : {}),
-        description: `${nt.label} domain entity in ${title}${nt.count > 0 ? ` (${nt.count} sample nodes)` : ""}.`,
+        description:
+          nt.description ||
+          `${nt.label} domain entity in ${title}${nt.count > 0 ? ` (${nt.count} sample nodes)` : ""}.`,
         properties: nt.properties.map((p) => ({
           name: p.name,
           type: p.cypherType,
           required: p.required,
           ...(p.isKey ? { isKey: true } : {}),
+          ...(p.description ? { description: p.description } : {}),
+          ...(p.oneOf && p.oneOf.length > 0 ? { one_of: p.oneOf } : {}),
+          ...(p.dimension !== undefined ? { dimension: p.dimension } : {}),
         })),
         inheritedProperties: nt.inheritedProperties.map((ip) => ({
           name: ip.name,
@@ -997,16 +1021,27 @@ export function generateOntologyGraphSpecFromSchema(
             appliesToSubtypes: rt.appliesToSubtypes || [],
           }
         : {}),
-      description: rt.declaredOnSupertype
-        ? `Directed :${rt.type} sequencing rule declared on abstract supertype :${rt.sourceLabel} — applies to all subtypes (${(
-            rt.appliesToSubtypes || []
-          )
-            .map((s) => `:${s}`)
-            .join(", ")}) via multi-label inheritance.`
-        : `Directed :${rt.type} relationship from :${rt.sourceLabel} to :${rt.targetLabel}.`,
+      description:
+        rt.description ||
+        (rt.declaredOnSupertype
+          ? `Directed :${rt.type} sequencing rule declared on ${
+              supertypes.find((s) => s.label === rt.sourceLabel)?.abstract === false
+                ? "concrete"
+                : "abstract"
+            } supertype :${rt.sourceLabel} — applies to all subtypes (${(
+              rt.appliesToSubtypes || []
+            )
+              .map((s) => `:${s}`)
+              .join(", ")}) via multi-label inheritance.`
+          : `Directed :${rt.type} relationship from :${rt.sourceLabel} to :${rt.targetLabel}.`),
       properties: rt.properties.map((p) => ({
         name: p.name,
         type: p.cypherType,
+        ...(p.required ? { required: true } : {}),
+        ...(p.isKey ? { isKey: true } : {}),
+        ...(p.description ? { description: p.description } : {}),
+        ...(p.oneOf && p.oneOf.length > 0 ? { one_of: p.oneOf } : {}),
+        ...(p.dimension !== undefined ? { dimension: p.dimension } : {}),
       })),
     })),
   };

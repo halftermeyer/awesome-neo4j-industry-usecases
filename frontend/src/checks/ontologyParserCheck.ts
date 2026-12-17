@@ -6,6 +6,7 @@
  * Exits 0 on success, 1 on failure.
  */
 
+import { readFileSync } from "node:fs";
 import {
   addNodeProperty,
   addNodeType,
@@ -490,8 +491,183 @@ if (blankExample) {
   }
 }
 
+// 10. OGS 2.0.0 fixture (agent-orchestra-poc.ogs.json): keyed maps, labels, constraints, supertypes, round-trip
+const ogs2FixtureRaw = readFileSync(
+  new URL("./fixtures/agent-orchestra-poc.ogs.json", import.meta.url),
+  "utf8"
+);
+const ogs2Parsed = parseOntologyInput(ogs2FixtureRaw);
+assert(
+  ogs2Parsed.ok && ogs2Parsed.format === "json",
+  `OGS 2.0.0 fixture failed to parse: ${ogs2Parsed.ok ? "" : ogs2Parsed.error}`
+);
+if (ogs2Parsed.ok) {
+  const { schema, warnings } = ogs2Parsed;
+  assert(
+    schema.nodeTypes.length === 36,
+    `OGS 2.0.0 fixture expected 36 nodeTypes, got ${schema.nodeTypes.length}`
+  );
+  assert(
+    schema.relTypes.length === 57,
+    `OGS 2.0.0 fixture expected 57 relTypes, got ${schema.relTypes.length}`
+  );
+  assert(
+    warnings.length === 0,
+    `OGS 2.0.0 fixture expected 0 warnings (zero unresolved endpoints), got ${warnings.length}: ${warnings.join("; ")}`
+  );
+
+  // Zero unresolved endpoints: every sourceLabel / targetLabel exists in nodeTypes or supertypes
+  const knownEndpoints = new Set([
+    ...schema.nodeTypes.map((n) => n.label),
+    ...schema.supertypes.map((s) => s.label),
+  ]);
+  for (const rt of schema.relTypes) {
+    assert(
+      knownEndpoints.has(rt.sourceLabel) && knownEndpoints.has(rt.targetLabel),
+      `OGS 2.0.0 unresolved endpoint in (${rt.sourceLabel})-[:${rt.type}]->(${rt.targetLabel})`
+    );
+  }
+
+  // Concrete supertypes (Agent, Inbox, Ref, Entity) vs abstract supertype (Day)
+  for (const concreteSuper of ["Agent", "Inbox", "Ref", "Entity"]) {
+    const st = schema.supertypes.find((s) => s.label === concreteSuper);
+    assert(
+      Boolean(st && st.abstract === false && st.childLabels.length > 0),
+      `OGS 2.0.0 concrete supertype :${concreteSuper} must be present with abstract=false`
+    );
+  }
+  const daySuper = schema.supertypes.find((s) => s.label === "Day");
+  assert(
+    Boolean(
+      daySuper &&
+        daySuper.abstract === true &&
+        daySuper.childLabels.includes("InboxDay") &&
+        daySuper.childLabels.includes("WorkDay") &&
+        !schema.nodeTypes.some((n) => n.label === "Day")
+    ),
+    "OGS 2.0.0 undeclared implied label :Day must become an abstract supertype for InboxDay & WorkDay"
+  );
+
+  // Optional labels on :Part must be preserved as optionalLabels, not promoted to supertypes
+  const partNode = schema.nodeTypes.find((n) => n.label === "Part");
+  assert(
+    Boolean(
+      partNode &&
+        partNode.optionalLabels?.includes("Product") &&
+        partNode.optionalLabels?.includes("Assembly") &&
+        !partNode.parentLabels.includes("Product") &&
+        !partNode.parentLabels.includes("Assembly")
+    ),
+    "OGS 2.0.0 :Part labels.optional must be stored in optionalLabels (not parentLabels)"
+  );
+
+  // Constraints (KEY & UNIQUE) and rich property metadata (one_of, dimension, description)
+  const agentId = schema.nodeTypes.find((n) => n.label === "Agent")?.properties.find((p) => p.name === "id");
+  assert(
+    Boolean(agentId && agentId.required && agentId.isKey && agentId.description),
+    "OGS 2.0.0 KEY constraint must mark Agent.id as required & isKey and keep description"
+  );
+  const refProps = schema.nodeTypes.find((n) => n.label === "Ref")?.properties || [];
+  assert(
+    refProps.filter((p) => p.isKey && p.required).map((p) => p.name).sort().join(",") === "db,key",
+    "OGS 2.0.0 composite KEY constraint must mark Ref.db and Ref.key as required & isKey"
+  );
+  const avId = schema.nodeTypes.find((n) => n.label === "AgentVersion")?.properties.find((p) => p.name === "id");
+  assert(
+    Boolean(avId && avId.required && avId.isKey),
+    "OGS 2.0.0 UNIQUE constraint must mark AgentVersion.id as required & isKey"
+  );
+  const saRole = schema.nodeTypes.find((n) => n.label === "SoftwareAgent")?.properties.find((p) => p.name === "role");
+  assert(
+    Boolean(saRole && saRole.oneOf && saRole.oneOf.length === 5 && saRole.oneOf.includes("coordinator")),
+    "OGS 2.0.0 property one_of must be preserved on SoftwareAgent.role"
+  );
+  const factEmb = schema.nodeTypes.find((n) => n.label === "Fact")?.properties.find((p) => p.name === "embedding");
+  assert(
+    Boolean(factEmb && factEmb.cypherType === "LIST<FLOAT>" && factEmb.dimension === 768),
+    "OGS 2.0.0 property dimension must be preserved on Fact.embedding"
+  );
+
+  // Round-trip through Ontology JSON generator
+  const emittedOgsJson = generateOntologyGraphSpecFromSchema(schema, {
+    title: ogs2Parsed.title,
+    description: ogs2Parsed.description,
+  });
+  const reparsedOgsJson = parseOntologyInput(emittedOgsJson);
+  assert(
+    reparsedOgsJson.ok && reparsedOgsJson.format === "json",
+    `OGS 2.0.0 round-trip model->JSON->model failed: ${reparsedOgsJson.ok ? "" : reparsedOgsJson.error}`
+  );
+  if (reparsedOgsJson.ok) {
+    const sigBefore = canonicalSchemaSignature(schema, true);
+    const sigAfter = canonicalSchemaSignature(reparsedOgsJson.schema, true);
+    assert(
+      sigBefore === sigAfter,
+      `OGS 2.0.0 round-trip model->JSON->model drifted:\n  before: ${sigBefore}\n  after:  ${sigAfter}`
+    );
+    assert(
+      reparsedOgsJson.schema.nodeTypes.length === 36 && reparsedOgsJson.schema.relTypes.length === 57,
+      "OGS 2.0.0 JSON round-trip must preserve 36 nodes and 57 relationships"
+    );
+  }
+
+  // Round-trip through Cypher Graph Type DDL generator
+  const emittedOgsDdl1 = generateCypherGraphTypeFromSchema(schema, { title: ogs2Parsed.title });
+  const reparsedOgsDdl1 = parseOntologyInput(emittedOgsDdl1);
+  assert(
+    reparsedOgsDdl1.ok && reparsedOgsDdl1.format === "cypher",
+    `OGS 2.0.0 DDL round-trip parse 1 failed: ${reparsedOgsDdl1.ok ? "" : reparsedOgsDdl1.error}`
+  );
+  if (reparsedOgsDdl1.ok) {
+    assert(
+      reparsedOgsDdl1.schema.nodeTypes.length === 36 && reparsedOgsDdl1.schema.relTypes.length === 57,
+      `OGS 2.0.0 DDL round-trip expected 36 nodes / 57 rels, got ${reparsedOgsDdl1.schema.nodeTypes.length} / ${reparsedOgsDdl1.schema.relTypes.length}`
+    );
+    const emittedOgsDdl2 = generateCypherGraphTypeFromSchema(reparsedOgsDdl1.schema, {
+      title: reparsedOgsDdl1.title,
+    });
+    const reparsedOgsDdl2 = parseOntologyInput(emittedOgsDdl2);
+    assert(
+      reparsedOgsDdl2.ok && reparsedOgsDdl2.format === "cypher",
+      `OGS 2.0.0 DDL round-trip parse 2 failed: ${reparsedOgsDdl2.ok ? "" : reparsedOgsDdl2.error}`
+    );
+    if (reparsedOgsDdl2.ok) {
+      const ddlSig1 = canonicalSchemaSignature(reparsedOgsDdl1.schema, false);
+      const ddlSig2 = canonicalSchemaSignature(reparsedOgsDdl2.schema, false);
+      assert(ddlSig1 === ddlSig2, "OGS 2.0.0 DDL->model->DDL round-trip must be stable");
+      const emittedOgsDdl3 = generateCypherGraphTypeFromSchema(reparsedOgsDdl2.schema, {
+        title: reparsedOgsDdl2.title,
+      });
+      assert(emittedOgsDdl2 === emittedOgsDdl3, "OGS 2.0.0 canonical DDL generation must be idempotent");
+    }
+  }
+}
+
+// 11. OGS 2.0.0 endpoint fallback ({ node } without label)
+const ogs2FallbackRes = parseOntologyInput(
+  JSON.stringify({
+    schema: "https://neo4j.com/docs/ontology-graph-spec/2.0.0/schema.json",
+    name: "Fallback Endpoint Test",
+    nodes: {
+      "src-node": { labels: { identifier: "SourceNode" } },
+      "tgt-node": { labels: { identifier: "TargetNode" } },
+    },
+    relationships: {
+      link: { type: "LINKS_TO", from: { node: "src-node" }, to: { node: "tgt-node" } },
+    },
+  })
+);
+assert(
+  ogs2FallbackRes.ok &&
+    ogs2FallbackRes.warnings.length === 0 &&
+    ogs2FallbackRes.schema.relTypes.length === 1 &&
+    ogs2FallbackRes.schema.relTypes[0].sourceLabel === "SourceNode" &&
+    ogs2FallbackRes.schema.relTypes[0].targetLabel === "TargetNode",
+  "OGS 2.0.0 endpoints with only { node } must resolve via referenced node's labels.identifier"
+);
+
 console.log(
-  `ontologyParser CI check: ${ONTOLOGY_EXAMPLES.length} examples + round-trip (JSON & DDL) + visual editor ops + syntax/error/hash-route cases`
+  `ontologyParser CI check: ${ONTOLOGY_EXAMPLES.length} examples + OGS 2.0.0 fixture + round-trip (JSON & DDL) + visual editor ops + syntax/error/hash-route cases`
 );
 if (errors.length > 0) {
   for (const e of errors) console.error(`  ✗ ${e}`);

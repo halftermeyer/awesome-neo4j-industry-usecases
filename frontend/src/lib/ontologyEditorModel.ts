@@ -15,6 +15,7 @@ export const CYPHER_PROPERTY_TYPES = [
   "BOOLEAN",
   "DATE",
   "DATETIME",
+  "ZONED DATETIME",
   "LIST<STRING>",
   "LIST<INTEGER>",
   "LIST<FLOAT>",
@@ -102,6 +103,9 @@ export function normalizeEditorSchema(
   const nodeTypes: DerivedNodeType[] = schema.nodeTypes.map((nt) => ({
     ...nt,
     parentLabels: Array.from(new Set(nt.parentLabels.filter((p) => p && p !== nt.label))),
+    ...(nt.optionalLabels && nt.optionalLabels.length > 0
+      ? { optionalLabels: Array.from(new Set(nt.optionalLabels.filter((l) => l && l !== nt.label))) }
+      : {}),
     properties: nt.properties.map((p) => ({
       ...p,
       required: Boolean(p.required || p.isKey),
