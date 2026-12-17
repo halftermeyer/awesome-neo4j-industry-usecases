@@ -148,6 +148,7 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
   const [cypherText, setCypherText] = useState<string>(initialData.cypherText);
 
   const [selection, setSelection] = useState<SchemaSelection>(null);
+  const [collapsedSupertypes, setCollapsedSupertypes] = useState<Set<string>>(() => new Set());
   const [pendingDelete, setPendingDelete] = useState<NonNullable<SchemaSelection> | null>(null);
   const [copiedTarget, setCopiedTarget] = useState<"json" | "cypher" | null>(null);
   const [formatError, setFormatError] = useState<string | null>(null);
@@ -346,6 +347,31 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
     [activeSchema]
   );
 
+  const handleToggleCollapseSupertype = useCallback((superLabel: string) => {
+    setCollapsedSupertypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(superLabel)) next.delete(superLabel);
+      else next.add(superLabel);
+      return next;
+    });
+  }, []);
+
+  // Clear stale collapsed supertypes if a supertype is deleted or renamed
+  useEffect(() => {
+    const validSupers = new Set(activeSchema.supertypes.map((s) => s.label));
+    setCollapsedSupertypes((prev) => {
+      let changed = false;
+      for (const lbl of prev) {
+        if (!validSupers.has(lbl)) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) return prev;
+      return new Set(Array.from(prev).filter((lbl) => validSupers.has(lbl)));
+    });
+  }, [activeSchema]);
+
   const loadExampleById = useCallback((exampleId: string, pushToHistory = false) => {
     if (textEditTimerRef.current) {
       window.clearTimeout(textEditTimerRef.current);
@@ -357,6 +383,7 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
     setJsonText(data.jsonText);
     setCypherText(data.cypherText);
     setSelection(null);
+    setCollapsedSupertypes(new Set());
     setPendingDelete(null);
     setFormatError(null);
     setParseStatus({
@@ -904,6 +931,8 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
           onRenameSupertype={handleRenameSupertype}
           onRenameRel={handleRenameRel}
           onRequestDelete={setPendingDelete}
+          collapsedSupertypes={collapsedSupertypes}
+          onToggleCollapseSupertype={handleToggleCollapseSupertype}
         />
 
         {/* Empty-Canvas Starting State */}
@@ -1085,6 +1114,8 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
             schema: deleteRelProperty(cur.schema, relKey, idx, cur.title),
           }))
         }
+        collapsedSupertypes={collapsedSupertypes}
+        onToggleCollapseSupertype={handleToggleCollapseSupertype}
       />
     </div>
   );

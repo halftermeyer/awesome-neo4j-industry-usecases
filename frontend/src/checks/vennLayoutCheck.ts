@@ -9,6 +9,7 @@
 
 import {
   addNodeType,
+  addRelationship,
   addSupertype,
   computeSupertypeHierarchy,
   nestSupertype,
@@ -18,11 +19,13 @@ import { BLANK_ONTOLOGY_EXAMPLE_ID, ONTOLOGY_EXAMPLES } from "../lib/ontologyExa
 import { parseOntologyInput } from "../lib/ontologyParser";
 import type { Vec3 } from "../lib/projection3d";
 import type { ExtractedGraphSchema } from "../lib/schemaArtifacts";
+import { hitSuperCollapseToggle, type ProjectedSuperAnchor } from "../lib/schemaCanvasHitTest";
 import {
   computeDirectVisualNodes,
   computeVennBoundingSpheres,
   computeVennSeparatedLayout,
   mergeVennLivePositions,
+  resolveCollapsedSupertypeState,
 } from "../lib/vennLayout";
 
 const errors: string[] = [];
@@ -308,6 +311,64 @@ function blankSchema(): ExtractedGraphSchema {
   assert(
     dist2(p1, p2) >= 72,
     `Adding a 2nd node to a 1-node nested supertype must not stack (got ${dist2(p1, p2).toFixed(1)}px)`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Collapsible supertype circles: nested folding, badge counts & toggle hit-testing
+// ---------------------------------------------------------------------------
+{
+  let s = blankSchema();
+  s = addSupertype(s, "A", [], "CollapseTest").schema;
+  s = addSupertype(s, "B", [], "CollapseTest").schema;
+  s = addSupertype(s, "C", [], "CollapseTest").schema;
+  s = nestSupertype(s, "B", "C", "CollapseTest");
+  s = addNodeType(s, "Entity", ["A"], "CollapseTest").schema;
+  s = addNodeType(s, "Entity2", ["A", "B", "C"], "CollapseTest").schema;
+  s = addNodeType(s, "Entity3", ["C"], "CollapseTest").schema;
+  s = addRelationship(s, "Entity", "Entity", "RELATES_TO", undefined, "CollapseTest").schema;
+  s = addRelationship(s, "Entity2", "A", "RELATES_TO", undefined, "CollapseTest").schema;
+  s = addRelationship(s, "A", "B", "RELATES_TO", undefined, "CollapseTest").schema;
+  s = addRelationship(s, "Entity2", "Entity", "RELATES_TO", undefined, "CollapseTest").schema;
+  s = addRelationship(s, "Entity3", "B", "RELATES_TO", undefined, "CollapseTest").schema;
+  s = addRelationship(s, "C", "C", "RELATES_TO", undefined, "CollapseTest").schema;
+
+  const h = computeSupertypeHierarchy(s);
+  const collapsed = resolveCollapsedSupertypeState(s.supertypes, h, s.relTypes, new Set(["C"]));
+  assert(
+    collapsed.visibleCollapsedSupers.has("C") &&
+      collapsed.hiddenSupertypes.has("B") &&
+      collapsed.topCollapsedAncestor.get("B") === "C" &&
+      !collapsed.topCollapsedAncestor.has("A"),
+    "Collapsing :C must fold nested :B into :C while leaving sibling :A expanded"
+  );
+  const cCounts = collapsed.badgeCounts.get("C");
+  assert(
+    Boolean(cCounts && cCounts.subtypeCount === 3 && cCounts.edgeCount === 5),
+    `Collapsed :C badge must report 3 subtypes and 5 connected edges (got ${JSON.stringify(cCounts)})`
+  );
+
+  const anchors: ProjectedSuperAnchor[] = [
+    {
+      label: "C",
+      lx: 300,
+      ly: 120,
+      hitR: 50,
+      sx: 300,
+      sy: 200,
+      screenR: 44,
+      depth: 0,
+      toggleX: 332,
+      toggleY: 168,
+      toggleR: 12,
+      collapsed: true,
+    },
+  ];
+  const hit = hitSuperCollapseToggle(anchors, 334, 166);
+  const miss = hitSuperCollapseToggle(anchors, 300, 200);
+  assert(
+    hit?.label === "C" && miss === null,
+    "hitSuperCollapseToggle must hit only the collapse/expand icon on the supertype header or badge"
   );
 }
 

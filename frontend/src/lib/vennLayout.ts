@@ -1,6 +1,8 @@
 import type { SupertypeHierarchy } from "./ontologyEditorModel";
 import type { Vec3 } from "./projection3d";
-import type { DerivedNodeType, LabelSupertype } from "./schemaArtifacts";
+import type { DerivedNodeType, DerivedRelType, LabelSupertype } from "./schemaArtifacts";
+
+export const COLLAPSED_SUPER_RADIUS = 52;
 
 export interface RenderNodeInstance {
   key: string;
@@ -608,4 +610,87 @@ export function computeVennBoundingSpheres(
   }
 
   return computed;
+}
+
+export interface CollapsedSupertypeSummary {
+  /** Maps any collapsed supertype OR descendant hidden inside one -> outermost collapsed badge label. */
+  topCollapsedAncestor: Map<string, string>;
+  /** Nested supertypes hidden because an ancestor supertype is collapsed. */
+  hiddenSupertypes: Set<string>;
+  /** Collapsed supertypes actually rendered as compact badges. */
+  visibleCollapsedSupers: Set<string>;
+  /** Counts displayed on each collapsed supertype badge. */
+  badgeCounts: Map<string, { subtypeCount: number; edgeCount: number }>;
+}
+
+/**
+ * Compute collapsed supertype visibility, ancestor folding, and badge subtype/edge counts
+ * for Venn mode.
+ */
+export function resolveCollapsedSupertypeState(
+  supertypes: readonly LabelSupertype[],
+  hierarchy: SupertypeHierarchy,
+  relTypes: readonly Pick<DerivedRelType, "sourceLabel" | "targetLabel">[],
+  collapsedSupertypes: ReadonlySet<string>
+): CollapsedSupertypeSummary {
+  const topCollapsedAncestor = new Map<string, string>();
+  const hiddenSupertypes = new Set<string>();
+  const visibleCollapsedSupers = new Set<string>();
+  const badgeCounts = new Map<string, { subtypeCount: number; edgeCount: number }>();
+
+  if (collapsedSupertypes.size === 0) {
+    return {
+      topCollapsedAncestor,
+      hiddenSupertypes,
+      visibleCollapsedSupers,
+      badgeCounts,
+    };
+  }
+
+  // Walk up primaryParent chain to find the outermost collapsed ancestor for each supertype
+  for (const st of supertypes) {
+    let outermost: string | null = collapsedSupertypes.has(st.label) ? st.label : null;
+    let cur = hierarchy.primaryParent.get(st.label) ?? null;
+    const seen = new Set<string>([st.label]);
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      if (collapsedSupertypes.has(cur)) {
+        outermost = cur;
+      }
+      cur = hierarchy.primaryParent.get(cur) ?? null;
+    }
+    if (outermost) {
+      topCollapsedAncestor.set(st.label, outermost);
+      if (outermost === st.label) {
+        visibleCollapsedSupers.add(st.label);
+      } else {
+        hiddenSupertypes.add(st.label);
+      }
+    }
+  }
+
+  for (const badgeLbl of visibleCollapsedSupers) {
+    const st = supertypes.find((s) => s.label === badgeLbl);
+    if (!st) continue;
+    const members = new Set<string>([badgeLbl, ...st.childLabels]);
+    for (const desc of hierarchy.descendants.get(badgeLbl) || []) {
+      members.add(desc);
+      const dst = supertypes.find((s) => s.label === desc);
+      dst?.childLabels.forEach((c) => members.add(c));
+    }
+    const edgeCount = relTypes.filter(
+      (r) => members.has(r.sourceLabel) || members.has(r.targetLabel)
+    ).length;
+    badgeCounts.set(badgeLbl, {
+      subtypeCount: st.childLabels.length,
+      edgeCount,
+    });
+  }
+
+  return {
+    topCollapsedAncestor,
+    hiddenSupertypes,
+    visibleCollapsedSupers,
+    badgeCounts,
+  };
 }

@@ -400,17 +400,16 @@ export function normalizeEditorSchema(
     const srcSuper = superMap.get(rt.sourceLabel);
     const tgtSuper = superMap.get(rt.targetLabel);
     const isSuperRel = Boolean(srcSuper || tgtSuper);
-    const appliesToSubtypes = isSuperRel
-      ? Array.from(
-          new Set([...(srcSuper?.childLabels || []), ...(tgtSuper?.childLabels || [])])
-        )
-      : undefined;
+    const declaredOn =
+      srcSuper && tgtSuper ? "both" : srcSuper ? "source" : tgtSuper ? "target" : undefined;
 
     relTypes.push({
       ...rt,
       properties: rt.properties.map((p) => ({ ...p })),
       declaredOnSupertype: isSuperRel ? true : undefined,
-      appliesToSubtypes: appliesToSubtypes && appliesToSubtypes.length > 0 ? appliesToSubtypes : undefined,
+      declaredOn,
+      appliesToSourceSubtypes: isSuperRel ? (srcSuper ? [...srcSuper.childLabels] : []) : undefined,
+      appliesToTargetSubtypes: isSuperRel ? (tgtSuper ? [...tgtSuper.childLabels] : []) : undefined,
     });
   }
 

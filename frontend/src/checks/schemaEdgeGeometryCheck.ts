@@ -9,11 +9,14 @@
 
 import type { Vec3 } from "../lib/projection3d";
 import {
+  clampArcHeightInsideContainer,
   computeArrowheadT,
+  computeConcreteSelfLoopAngle2D,
   computePerpendicularNormal,
   computeVennSelfLoopAngle2D,
   evalPerpendicularArc,
   projectRayToSupertypeBoundary,
+  resolveEdgeLabelPosition2D,
   resolveSchemaEdgeEndpoints,
 } from "../lib/schemaEdgeGeometry";
 
@@ -295,6 +298,77 @@ function dot3(a: Vec3, b: Vec3): number {
   assert(
     approx(outerToInner.start.x, 160) && approx(outerToInner.end.x, 72),
     "Concentric outer->inner edge must attach to east rims (160 -> 72)"
+  );
+}
+
+// 10. Interior edge clamping keeps Entity2 -> A arc strictly inside enclosing supertype circle
+{
+  const circleA = { center: { x: -160, y: 12, z: 0 }, radius: 102 };
+  const entity2 = { x: -108, y: 12, z: 0 };
+  const res = resolveSchemaEdgeEndpoints(
+    { kind: "node", pos: entity2 },
+    { kind: "supertype", container: circleA },
+    { is2D: true, pairIndex: 0, pairTotal: 1 }
+  );
+  const clampedH = clampArcHeightInsideContainer(
+    res.start,
+    res.end,
+    res.archNormal,
+    24,
+    circleA,
+    true,
+    8
+  );
+  for (const t of [0.15, 0.3, 0.5, 0.7, 0.85]) {
+    const pt = evalPerpendicularArc(res.start, res.end, res.archNormal, clampedH, t);
+    const d = dist3(pt, circleA.center);
+    assert(
+      d <= circleA.radius - 7.5,
+      `Clamped internal edge at t=${t} must stay strictly inside circle :A (dist=${d.toFixed(1)}, r=${circleA.radius})`
+    );
+  }
+}
+
+// 11. Concrete node self-loop angle clears the bottom `:Entity` / `2 props` caption cone (+π/2)
+{
+  const containerA = { center: { x: 0, y: 0, z: 0 }, radius: 100 };
+  const bottomNode = { x: 5, y: 55, z: 0 }; // south of center -> naive outward angle points straight down over caption!
+  const ang = computeConcreteSelfLoopAngle2D(bottomNode, containerA, 0, 1);
+  const diffFromBottom = Math.abs(Math.atan2(Math.sin(ang - Math.PI / 2), Math.cos(ang - Math.PI / 2)));
+  assert(
+    diffFromBottom >= 1.05,
+    `Concrete self-loop angle must stay clear of bottom caption cone (+π/2), got diff=${diffFromBottom.toFixed(2)}`
+  );
+}
+
+// 12. Edge label anti-collision moves label clear of selection halo and stays inside enclosing circle
+{
+  const pos = resolveEdgeLabelPosition2D(
+    100,
+    100,
+    0,
+    -1,
+    42,
+    10,
+    [
+      {
+        sx: 100,
+        sy: 100,
+        haloR: 26,
+        captionMinX: 60,
+        captionMaxX: 140,
+        captionMinY: 118,
+        captionMaxY: 152,
+      },
+    ],
+    { sx: 60, sy: 100, screenR: 110 }
+  );
+  const nearX = Math.max(pos.x - 42, Math.min(100, pos.x + 42));
+  const nearY = Math.max(pos.y - 10, Math.min(100, pos.y + 10));
+  const distToHalo = Math.hypot(nearX - 100, nearY - 100);
+  assert(
+    distToHalo >= 24,
+    `Resolved edge label must clear node selection halo (dist=${distToHalo.toFixed(1)})`
   );
 }
 

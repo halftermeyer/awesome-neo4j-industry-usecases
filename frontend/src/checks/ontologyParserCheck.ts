@@ -45,6 +45,7 @@ import {
   parseOntologyInput,
 } from "../lib/ontologyParser";
 import {
+  detectRedundantInheritance,
   generateCypherGraphTypeFromSchema,
   generateOntologyGraphSpecFromSchema,
   type ExtractedGraphSchema,
@@ -1035,6 +1036,206 @@ assert(
       shouldCommitConnection("Alpha", "Alpha", false) === false,
     "shouldCommitConnection must allow all distinct pairs, allow moved self-loops, and ignore stationary clicks"
   );
+}
+
+// 13. Endpoint-accurate supertype export descriptions, appliesToSourceSubtypes/appliesToTargetSubtypes/declaredOn,
+//     redundant transitive inheritance detection + Hasse-reduced JSON export, and legacy appliesToSubtypes import
+{
+  const blankRes = parseOntologyInput(
+    ONTOLOGY_EXAMPLES.find((e) => e.id === BLANK_ONTOLOGY_EXAMPLE_ID)!.content
+  );
+  if (blankRes.ok) {
+    let s = blankRes.schema;
+    s = addSupertype(s, "A", [], "Verification").schema;
+    s = addSupertype(s, "B", [], "Verification").schema;
+    s = addSupertype(s, "C", [], "Verification").schema;
+    s = nestSupertype(s, "B", "C", "Verification");
+    s = addNodeType(s, "Entity", ["A"], "Verification").schema;
+    s = addNodeType(s, "Entity2", ["A", "B", "C"], "Verification").schema;
+    s = addNodeType(s, "Entity3", ["C"], "Verification").schema;
+    s = addRelationship(s, "Entity", "Entity", "RELATES_TO", undefined, "Verification").schema;
+    s = addRelationship(s, "Entity2", "A", "RELATES_TO", undefined, "Verification").schema;
+    s = addRelationship(s, "A", "B", "RELATES_TO", undefined, "Verification").schema;
+    s = addRelationship(s, "Entity2", "Entity", "RELATES_TO", undefined, "Verification").schema;
+    s = addRelationship(s, "Entity3", "B", "RELATES_TO", undefined, "Verification").schema;
+    s = addRelationship(s, "C", "C", "RELATES_TO", undefined, "Verification").schema;
+
+    // Redundant inheritance detection on Entity2 (C via B)
+    const redundant = detectRedundantInheritance(s);
+    assert(
+      redundant.length === 1 &&
+        redundant[0].nodeLabel === "Entity2" &&
+        redundant[0].redundantParent === "C" &&
+        redundant[0].viaParents.includes("B"),
+      "detectRedundantInheritance must catch Entity2 -> C inherited transitively via B"
+    );
+
+    const exportedJson = generateOntologyGraphSpecFromSchema(s, { title: "Verification" });
+    const parsedJson = JSON.parse(exportedJson) as {
+      labelHierarchy: Array<{ label: string; subTypes: string[] }>;
+      nodeTypes: Array<{ label: string; subClassOf: string[] }>;
+      relationshipTypes: Array<{
+        type: string;
+        sourceNodeType: string;
+        targetNodeType: string;
+        declaredOnSupertype?: boolean;
+        declaredOn?: string;
+        appliesToSubtypes?: string[];
+        appliesToSourceSubtypes?: string[];
+        appliesToTargetSubtypes?: string[];
+        description: string;
+      }>;
+    };
+
+    // Export omits redundant transitive C from Entity2.subClassOf while keeping B in C.subTypes
+    const e2Json = parsedJson.nodeTypes.find((n) => n.label === "Entity2");
+    const cHier = parsedJson.labelHierarchy.find((h) => h.label === "C");
+    assert(
+      Boolean(e2Json && e2Json.subClassOf.includes("A") && e2Json.subClassOf.includes("B") && !e2Json.subClassOf.includes("C")),
+      "JSON export must omit redundant transitive supertype :C from Entity2.subClassOf"
+    );
+    assert(
+      Boolean(cHier && cHier.subTypes.includes("B") && cHier.subTypes.includes("Entity3") && !cHier.subTypes.includes("Entity2")),
+      "JSON export labelHierarchy for :C must list direct subtypes [:Entity3, :B] without redundant :Entity2"
+    );
+
+    // Check all 6 relationshipTypes entries
+    const findRel = (src: string, tgt: string) =>
+      parsedJson.relationshipTypes.find((r) => r.sourceNodeType === src && r.targetNodeType === tgt);
+
+    const rE1E1 = findRel("Entity", "Entity");
+    const rE2A = findRel("Entity2", "A");
+    const rAB = findRel("A", "B");
+    const rE2E1 = findRel("Entity2", "Entity");
+    const rE3B = findRel("Entity3", "B");
+    const rCC = findRel("C", "C");
+
+    assert(
+      parsedJson.relationshipTypes.every((r) => r.appliesToSubtypes === undefined),
+      "JSON export must replace legacy appliesToSubtypes with appliesToSourceSubtypes & appliesToTargetSubtypes"
+    );
+    assert(
+      Boolean(rE1E1 && !rE1E1.declaredOnSupertype && !rE1E1.declaredOn),
+      "Entity -> Entity must be a plain concrete relationship"
+    );
+    assert(
+      Boolean(
+        rE2A &&
+          rE2A.declaredOnSupertype &&
+          rE2A.declaredOn === "target" &&
+          rE2A.appliesToSourceSubtypes?.length === 0 &&
+          rE2A.appliesToTargetSubtypes?.includes("Entity") &&
+          rE2A.appliesToTargetSubtypes?.includes("Entity2") &&
+          rE2A.description.includes("abstract supertype :A") &&
+          !rE2A.description.includes("abstract supertype :Entity2")
+      ),
+      "Entity2 -> A must set declaredOn='target', empty source subtypes, target subtypes, and name :A (not :Entity2) in description"
+    );
+    assert(
+      Boolean(
+        rAB &&
+          rAB.declaredOnSupertype &&
+          rAB.declaredOn === "both" &&
+          rAB.appliesToSourceSubtypes?.includes("Entity") &&
+          rAB.appliesToTargetSubtypes?.includes("Entity2") &&
+          rAB.description.includes("abstract supertype :A") &&
+          rAB.description.includes("abstract supertype :B")
+      ),
+      "A -> B must set declaredOn='both' and name both :A and :B with their subtypes in description"
+    );
+    assert(
+      Boolean(rE2E1 && !rE2E1.declaredOnSupertype && !rE2E1.declaredOn),
+      "Entity2 -> Entity must be a plain concrete relationship"
+    );
+    assert(
+      Boolean(
+        rE3B &&
+          rE3B.declaredOnSupertype &&
+          rE3B.declaredOn === "target" &&
+          rE3B.appliesToSourceSubtypes?.length === 0 &&
+          rE3B.appliesToTargetSubtypes?.includes("Entity2") &&
+          rE3B.description.includes("abstract supertype :B") &&
+          !rE3B.description.includes("abstract supertype :Entity3")
+      ),
+      "Entity3 -> B must set declaredOn='target', empty source subtypes, target subtypes, and name :B (not :Entity3) in description"
+    );
+    assert(
+      Boolean(
+        rCC &&
+          rCC.declaredOnSupertype &&
+          rCC.declaredOn === "both" &&
+          rCC.appliesToSourceSubtypes?.includes("Entity2") &&
+          rCC.appliesToSourceSubtypes?.includes("Entity3") &&
+          rCC.appliesToSourceSubtypes?.includes("B") &&
+          rCC.description.includes("abstract supertype :C")
+      ),
+      "C -> C must set declaredOn='both' and include Entity2, Entity3, B in source & target subtypes"
+    );
+
+    // Clean round-trip: re-importing exported JSON restores full multi-label closure without warnings
+    const reimported = parseOntologyInput(exportedJson);
+    assert(reimported.ok, "Re-importing exported JSON with Hasse-reduced subClassOf must succeed");
+    if (reimported.ok) {
+      assert(
+        reimported.warnings.length === 0,
+        `Re-importing clean exported JSON must emit 0 warnings (got: ${reimported.warnings.join("; ")})`
+      );
+      const reE2 = reimported.schema.nodeTypes.find((n) => n.label === "Entity2");
+      const reHier = computeSupertypeHierarchy(reimported.schema);
+      assert(
+        Boolean(reE2 && reE2.parentLabels.includes("A") && reE2.parentLabels.includes("B") && reE2.parentLabels.includes("C")),
+        "Re-importing exported JSON must restore Entity2 transitive membership in :C"
+      );
+      assert(
+        reHier.primaryParent.get("B") === "C",
+        "Re-importing exported JSON must preserve :B IS_A :C nesting"
+      );
+    }
+
+    // Importing raw JSON with explicit redundant subClassOf ["A", "B", "C"] must warn
+    const redundantRawJson = JSON.stringify({
+      ...parsedJson,
+      nodeTypes: parsedJson.nodeTypes.map((n) =>
+        n.label === "Entity2" ? { ...n, subClassOf: ["A", "B", "C"] } : n
+      ),
+    });
+    const redundantParsed = parseOntologyInput(redundantRawJson);
+    assert(
+      redundantParsed.ok &&
+        redundantParsed.warnings.some((w) => w.includes("Redundant transitive inheritance") && w.includes(":Entity2")),
+      "Importing raw JSON with redundant transitive subClassOf must emit a validation warning"
+    );
+
+    // Backward-compatible import of legacy JSON using `appliesToSubtypes`
+    const legacyJson = JSON.stringify({
+      ontology: { id: "legacy", name: "Legacy" },
+      labelHierarchy: [{ label: "A", abstract: true, subTypes: ["Entity"] }],
+      nodeTypes: [{ label: "Entity", subClassOf: ["A"], properties: [] }],
+      relationshipTypes: [
+        {
+          type: "LINKS",
+          sourceNodeType: "Entity",
+          targetNodeType: "A",
+          declaredOnSupertype: true,
+          appliesToSubtypes: ["Entity"],
+        },
+      ],
+    });
+    const legacyParsed = parseOntologyInput(legacyJson);
+    assert(legacyParsed.ok, "Legacy JSON with appliesToSubtypes must still import cleanly");
+    if (legacyParsed.ok) {
+      const legacyRel = legacyParsed.schema.relTypes[0];
+      assert(
+        Boolean(
+          legacyRel &&
+            legacyRel.declaredOn === "target" &&
+            legacyRel.appliesToSourceSubtypes?.length === 0 &&
+            legacyRel.appliesToTargetSubtypes?.includes("Entity")
+        ),
+        "Legacy appliesToSubtypes import must normalize to declaredOn + appliesToSourceSubtypes/appliesToTargetSubtypes"
+      );
+    }
+  }
 }
 
 console.log(

@@ -21,6 +21,12 @@ export interface ProjectedSuperAnchor {
   screenR: number;
   /** Containment nesting depth (0 = root, 1+ = nested). */
   depth: number;
+  /** Optional collapse/expand toggle button center & hit radius on the supertype header/badge. */
+  toggleX?: number;
+  toggleY?: number;
+  toggleR?: number;
+  /** True when this supertype is currently collapsed into a compact badge. */
+  collapsed?: boolean;
 }
 
 export interface ConnectEndpointHit {
@@ -54,6 +60,27 @@ export function hitSuperHeader<T extends ProjectedSuperAnchor>(
   for (const s of sorted) {
     if (excludeLabel && s.label === excludeLabel) continue;
     if (Math.abs(localX - s.lx) <= s.hitR && Math.abs(localY - s.ly) <= 18) {
+      return s;
+    }
+  }
+  return null;
+}
+
+/**
+ * Hit-test the collapse/expand toggle icon on supertype headers or collapsed badges.
+ */
+export function hitSuperCollapseToggle<T extends ProjectedSuperAnchor>(
+  supers: readonly T[],
+  localX: number,
+  localY: number
+): T | null {
+  const sorted = [...supers].sort((a, b) => b.depth - a.depth);
+  for (const s of sorted) {
+    if (s.toggleX === undefined || s.toggleY === undefined) continue;
+    const r = Math.max(10, s.toggleR ?? 11);
+    const dx = localX - s.toggleX;
+    const dy = localY - s.toggleY;
+    if (dx * dx + dy * dy <= r * r) {
       return s;
     }
   }

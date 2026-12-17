@@ -433,7 +433,7 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
               <div style={{ fontSize: 10.5, color: "var(--text-secondary)", marginTop: 3 }}>
                 Directed relationship · {selectedRel.count} sample edges
               </div>
-              {selectedRel.declaredOnSupertype && selectedRel.appliesToSubtypes?.length ? (
+              {selectedRel.declaredOnSupertype ? (
                 <div
                   style={{
                     marginTop: 5,
@@ -446,9 +446,26 @@ export const GraphModelView: React.FC<GraphModelViewProps> = ({
                     lineHeight: 1.4,
                   }}
                 >
-                  Declared on <code>:{selectedRel.sourceLabel}</code> supertype — applies to all
-                  subtypes ({selectedRel.appliesToSubtypes.map((s) => `:${s}`).join(", ")}) via
-                  multi-label inheritance.
+                  Declared on{" "}
+                  {selectedRel.declaredOn === "target" ? (
+                    <>
+                      target supertype <code>:{selectedRel.targetLabel}</code> (subtypes:{" "}
+                      {(selectedRel.appliesToTargetSubtypes || []).map((s) => `:${s}`).join(", ") || "none"})
+                    </>
+                  ) : selectedRel.declaredOn === "source" ? (
+                    <>
+                      source supertype <code>:{selectedRel.sourceLabel}</code> (subtypes:{" "}
+                      {(selectedRel.appliesToSourceSubtypes || []).map((s) => `:${s}`).join(", ") || "none"})
+                    </>
+                  ) : (
+                    <>
+                      supertypes <code>:{selectedRel.sourceLabel}</code> (
+                      {(selectedRel.appliesToSourceSubtypes || []).map((s) => `:${s}`).join(", ") || "none"}) →{" "}
+                      <code>:{selectedRel.targetLabel}</code> (
+                      {(selectedRel.appliesToTargetSubtypes || []).map((s) => `:${s}`).join(", ") || "none"})
+                    </>
+                  )}{" "}
+                  via multi-label inheritance.
                 </div>
               ) : null}
               {selectedRel.properties.length > 0 && (

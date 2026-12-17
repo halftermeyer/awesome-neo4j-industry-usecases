@@ -14,6 +14,14 @@ export interface LabelSupertype {
 
 export type RelCardinality = "1:1" | "1:N" | "N:1" | "N:M";
 
+export type SupertypeRelDeclaration = "source" | "target" | "both";
+
+export interface RedundantInheritanceEntry {
+  nodeLabel: string;
+  redundantParent: string;
+  viaParents: string[];
+}
+
 export interface DerivedNodeType {
   label: string;
   count: number;
@@ -56,7 +64,9 @@ export interface DerivedRelType {
     dimension?: number;
   }>;
   declaredOnSupertype?: boolean;
-  appliesToSubtypes?: string[];
+  declaredOn?: SupertypeRelDeclaration;
+  appliesToSourceSubtypes?: string[];
+  appliesToTargetSubtypes?: string[];
   cardinality?: RelCardinality;
 }
 
@@ -577,14 +587,23 @@ export function filterGraphSchema(
     .filter((st) => st.childLabels.length > 0 || activeRelEndpoints.has(st.label));
 
   const keptSuperSet = new Set(usedSupers.map((s) => s.label));
+  const keptEndpointSet = new Set([...usedNodeSet, ...keptSuperSet]);
   const filteredNodes = usedNodes.map((nt) => ({
     ...nt,
     parentLabels: nt.parentLabels.filter((p) => keptSuperSet.has(p)),
     inheritedProperties: nt.inheritedProperties.filter((ip) => keptSuperSet.has(ip.fromLabel)),
   }));
   const filteredRels = usedRels.map((rt) =>
-    rt.declaredOnSupertype && rt.appliesToSubtypes
-      ? { ...rt, appliesToSubtypes: rt.appliesToSubtypes.filter((s) => usedNodeSet.has(s)) }
+    rt.declaredOnSupertype
+      ? {
+          ...rt,
+          appliesToSourceSubtypes: (rt.appliesToSourceSubtypes || []).filter((s) =>
+            keptEndpointSet.has(s)
+          ),
+          appliesToTargetSubtypes: (rt.appliesToTargetSubtypes || []).filter((s) =>
+            keptEndpointSet.has(s)
+          ),
+        }
       : rt
   );
 
@@ -751,7 +770,9 @@ export function extractGraphSchema(
             cypherType,
           })),
           declaredOnSupertype: true,
-          appliesToSubtypes: wfSuper.childLabels,
+          declaredOn: "both" as const,
+          appliesToSourceSubtypes: [...wfSuper.childLabels],
+          appliesToTargetSubtypes: [...wfSuper.childLabels],
         };
       }
     }
@@ -807,6 +828,221 @@ export function extractGraphSchema(
   return scope === "used"
     ? filterGraphSchema(fullSchema, "used", graph.useCase.database)
     : fullSchema;
+}
+
+/**
+ * Compute supertype ancestor map (cycle-safe transitive closure) from explicit
+ * supertype-in-supertype declarations in `supertypes[].childLabels` and concrete
+ * supertypes' `parentLabels`.
+ */
+function computeSupertypeAncestorsMap(
+  schema: Pick<ExtractedGraphSchema, "nodeTypes" | "supertypes">
+): Map<string, Set<string>> {
+  const superLabels = schema.supertypes.map((s) => s.label);
+  const superSet = new Set(superLabels);
+
+  const concreteMembers = new Map<string, Set<string>>();
+  for (const lbl of superLabels) concreteMembers.set(lbl, new Set());
+  for (const nt of schema.nodeTypes) {
+    if (superSet.has(nt.label)) continue;
+    for (const p of nt.parentLabels) {
+      concreteMembers.get(p)?.add(nt.label);
+    }
+  }
+
+  const explicitParents = new Map<string, Set<string>>();
+  for (const lbl of superLabels) explicitParents.set(lbl, new Set());
+  for (const st of schema.supertypes) {
+    for (const child of st.childLabels) {
+      if (child !== st.label && superSet.has(child)) {
+        explicitParents.get(child)?.add(st.label);
+      }
+    }
+  }
+  for (const nt of schema.nodeTypes) {
+    if (!superSet.has(nt.label)) continue;
+    for (const p of nt.parentLabels) {
+      if (p !== nt.label && superSet.has(p)) {
+        explicitParents.get(nt.label)?.add(p);
+      }
+    }
+  }
+
+  const rawParents = new Map<string, Set<string>>();
+  for (const child of superLabels) {
+    const parents = new Set<string>();
+    const childMembers = concreteMembers.get(child)!;
+    for (const parent of explicitParents.get(child)!) {
+      if (parent === child) continue;
+      if (explicitParents.get(parent)?.has(child)) continue;
+      const parentMembers = concreteMembers.get(parent)!;
+      let subset = true;
+      for (const m of childMembers) {
+        if (!parentMembers.has(m)) {
+          subset = false;
+          break;
+        }
+      }
+      if (childMembers.size === 0 || subset) {
+        parents.add(parent);
+      }
+    }
+    rawParents.set(child, parents);
+  }
+
+  const ancestors = new Map<string, Set<string>>();
+  for (const child of superLabels) {
+    const visited = new Set<string>();
+    const stack = Array.from(rawParents.get(child) || []);
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (cur === child || visited.has(cur)) continue;
+      visited.add(cur);
+      for (const next of rawParents.get(cur) || []) {
+        if (next !== child && !visited.has(next)) stack.push(next);
+      }
+    }
+    ancestors.set(child, visited);
+  }
+
+  for (const a of superLabels) {
+    for (const b of Array.from(ancestors.get(a) || [])) {
+      if (ancestors.get(b)?.has(a)) {
+        ancestors.get(a)!.delete(b);
+        ancestors.get(b)!.delete(a);
+      }
+    }
+  }
+
+  return ancestors;
+}
+
+/**
+ * Detect redundant transitive `subClassOf` links on concrete node types — e.g. when
+ * `:Entity2` has `parentLabels: ["A", "B", "C"]` while `:B` is already a subtype of `:C`.
+ */
+export function detectRedundantInheritance(
+  schema: Pick<ExtractedGraphSchema, "nodeTypes" | "supertypes">
+): RedundantInheritanceEntry[] {
+  const ancestors = computeSupertypeAncestorsMap(schema);
+  const superSet = new Set(schema.supertypes.map((s) => s.label));
+  const entries: RedundantInheritanceEntry[] = [];
+
+  for (const nt of schema.nodeTypes) {
+    if (superSet.has(nt.label)) continue;
+    for (const parent of nt.parentLabels) {
+      const viaParents = nt.parentLabels.filter(
+        (other) => other !== parent && Boolean(ancestors.get(other)?.has(parent))
+      );
+      if (viaParents.length > 0) {
+        entries.push({
+          nodeLabel: nt.label,
+          redundantParent: parent,
+          viaParents,
+        });
+      }
+    }
+  }
+  return entries;
+}
+
+/**
+ * Resolve `declaredOn`, `appliesToSourceSubtypes`, and `appliesToTargetSubtypes`
+ * for a relationship against the schema's supertypes.
+ */
+export function resolveSupertypeRelMeta(
+  rt: Pick<
+    DerivedRelType,
+    | "sourceLabel"
+    | "targetLabel"
+    | "declaredOnSupertype"
+    | "declaredOn"
+    | "appliesToSourceSubtypes"
+    | "appliesToTargetSubtypes"
+  >,
+  supertypes: readonly LabelSupertype[]
+): {
+  declaredOnSupertype: boolean;
+  declaredOn?: SupertypeRelDeclaration;
+  appliesToSourceSubtypes: string[];
+  appliesToTargetSubtypes: string[];
+  srcSuper?: LabelSupertype;
+  tgtSuper?: LabelSupertype;
+} {
+  const superMap = new Map(supertypes.map((s) => [s.label, s]));
+  const srcSuper = superMap.get(rt.sourceLabel);
+  const tgtSuper = superMap.get(rt.targetLabel);
+  const isSuper = Boolean(srcSuper || tgtSuper);
+
+  if (!isSuper) {
+    return {
+      declaredOnSupertype: false,
+      declaredOn: undefined,
+      appliesToSourceSubtypes: [],
+      appliesToTargetSubtypes: [],
+    };
+  }
+
+  const declaredOn: SupertypeRelDeclaration =
+    srcSuper && tgtSuper ? "both" : srcSuper ? "source" : "target";
+  const appliesToSourceSubtypes = srcSuper
+    ? [...srcSuper.childLabels]
+    : [];
+  const appliesToTargetSubtypes = tgtSuper
+    ? [...tgtSuper.childLabels]
+    : [];
+
+  return {
+    declaredOnSupertype: true,
+    declaredOn,
+    appliesToSourceSubtypes,
+    appliesToTargetSubtypes,
+    srcSuper,
+    tgtSuper,
+  };
+}
+
+function formatSubtypeList(subtypes: readonly string[]): string {
+  return subtypes.length > 0 ? subtypes.map((s) => `:${s}`).join(", ") : "none";
+}
+
+/**
+ * Build a clear, endpoint-accurate description for any relationship type.
+ * Names only the endpoint(s) that are actually supertypes and lists their subtypes explicitly.
+ */
+export function buildRelationshipDescription(
+  rt: Pick<
+    DerivedRelType,
+    | "type"
+    | "sourceLabel"
+    | "targetLabel"
+    | "description"
+    | "declaredOnSupertype"
+    | "declaredOn"
+    | "appliesToSourceSubtypes"
+    | "appliesToTargetSubtypes"
+  >,
+  supertypes: readonly LabelSupertype[]
+): string {
+  if (rt.description) return rt.description;
+  const meta = resolveSupertypeRelMeta(rt, supertypes);
+  if (!meta.declaredOnSupertype || !meta.declaredOn) {
+    return `Directed :${rt.type} relationship from :${rt.sourceLabel} to :${rt.targetLabel}.`;
+  }
+
+  const srcKind = meta.srcSuper?.abstract === false ? "concrete" : "abstract";
+  const tgtKind = meta.tgtSuper?.abstract === false ? "concrete" : "abstract";
+
+  if (meta.declaredOn === "source") {
+    return `Directed :${rt.type} relationship from ${srcKind} supertype :${rt.sourceLabel} to :${rt.targetLabel} — applies to source subtypes (${formatSubtypeList(meta.appliesToSourceSubtypes)}) via multi-label inheritance.`;
+  }
+  if (meta.declaredOn === "target") {
+    return `Directed :${rt.type} relationship from :${rt.sourceLabel} to ${tgtKind} supertype :${rt.targetLabel} — applies to target subtypes (${formatSubtypeList(meta.appliesToTargetSubtypes)}) via multi-label inheritance.`;
+  }
+  if (rt.sourceLabel === rt.targetLabel) {
+    return `Directed :${rt.type} self-loop declared on ${srcKind} supertype :${rt.sourceLabel} — applies to source subtypes (${formatSubtypeList(meta.appliesToSourceSubtypes)}) and target subtypes (${formatSubtypeList(meta.appliesToTargetSubtypes)}) via multi-label inheritance.`;
+  }
+  return `Directed :${rt.type} relationship from ${srcKind} supertype :${rt.sourceLabel} (source subtypes: ${formatSubtypeList(meta.appliesToSourceSubtypes)}) to ${tgtKind} supertype :${rt.targetLabel} (target subtypes: ${formatSubtypeList(meta.appliesToTargetSubtypes)}) via multi-label inheritance.`;
 }
 
 /** Generate Neo4j Cypher 25 Graph Type DDL (`ALTER CURRENT GRAPH TYPE SET { ... }`) from any `ExtractedGraphSchema`. */
@@ -893,12 +1129,35 @@ export function generateCypherGraphTypeFromSchema(
         ? ` => { ${rt.properties.map((p) => `${p.name} :: ${p.cypherType}`).join(", ")} }`
         : "";
     const commentLines: string[] = [];
-    if (rt.declaredOnSupertype && rt.appliesToSubtypes?.length) {
-      commentLines.push(
-        `  // Supertype rule — applies to all :${rt.sourceLabel} subtypes (${rt.appliesToSubtypes
-          .map((s) => `:${s}`)
-          .join(", ")}) via multi-label inheritance`
-      );
+    const relMeta = resolveSupertypeRelMeta(rt, supertypes);
+    if (relMeta.declaredOnSupertype && relMeta.declaredOn) {
+      if (relMeta.declaredOn === "source") {
+        commentLines.push(
+          `  // Supertype rule (source :${rt.sourceLabel}) — applies to source subtypes (${formatSubtypeList(
+            relMeta.appliesToSourceSubtypes
+          )}) via multi-label inheritance`
+        );
+      } else if (relMeta.declaredOn === "target") {
+        commentLines.push(
+          `  // Supertype rule (target :${rt.targetLabel}) — applies to target subtypes (${formatSubtypeList(
+            relMeta.appliesToTargetSubtypes
+          )}) via multi-label inheritance`
+        );
+      } else if (rt.sourceLabel === rt.targetLabel) {
+        commentLines.push(
+          `  // Supertype rule (both ends :${rt.sourceLabel}) — applies to subtypes (${formatSubtypeList(
+            relMeta.appliesToSourceSubtypes
+          )}) via multi-label inheritance`
+        );
+      } else {
+        commentLines.push(
+          `  // Supertype rule (source :${rt.sourceLabel} -> target :${rt.targetLabel}) — applies to source subtypes (${formatSubtypeList(
+            relMeta.appliesToSourceSubtypes
+          )}) and target subtypes (${formatSubtypeList(
+            relMeta.appliesToTargetSubtypes
+          )}) via multi-label inheritance`
+        );
+      }
     }
     if (rt.cardinality) {
       commentLines.push(`  // Cardinality: ${rt.cardinality}`);
@@ -951,6 +1210,16 @@ export function generateOntologyGraphSpecFromSchema(
       .replace(/^-|-$/g, "") ||
     "custom-ontology";
 
+  const superSet = new Set(supertypes.map((s) => s.label));
+  const superAncestors = computeSupertypeAncestorsMap(schema);
+  const redundantEntries = detectRedundantInheritance(schema);
+  const redundantByNode = new Map<string, Set<string>>();
+  for (const entry of redundantEntries) {
+    const set = redundantByNode.get(entry.nodeLabel) || new Set<string>();
+    set.add(entry.redundantParent);
+    redundantByNode.set(entry.nodeLabel, set);
+  }
+
   const spec = {
     $schema: "https://neo4j.com/docs/ontology-graph-spec/schema.json",
     specVersion: "1.0",
@@ -968,23 +1237,42 @@ export function generateOntologyGraphSpecFromSchema(
       description: meta.description?.trim() || summaryText,
       ...(meta.sourceDocUrl ? { sourceDocUrl: meta.sourceDocUrl } : {}),
     },
-    labelHierarchy: supertypes.map((st) => ({
-      label: st.label,
-      abstract: st.abstract,
-      description: st.description,
-      subTypes: st.childLabels,
-      sharedProperties: st.sharedProperties.map((p) => ({
-        name: p.name,
-        type: p.cypherType,
-        required: p.required,
-      })),
-    })),
+    labelHierarchy: supertypes.map((st) => {
+      const directSubTypes = st.childLabels.filter((child) => {
+        if (superSet.has(child)) {
+          // Omit transitive supertype-in-supertype links if another child supertype sits in between
+          return !st.childLabels.some(
+            (other) =>
+              other !== child &&
+              superSet.has(other) &&
+              Boolean(superAncestors.get(child)?.has(other))
+          );
+        }
+        // Omit concrete nodes already covered transitively through a nested child supertype
+        return !redundantByNode.get(child)?.has(st.label);
+      });
+      return {
+        label: st.label,
+        abstract: st.abstract,
+        description: st.description,
+        subTypes: directSubTypes,
+        sharedProperties: st.sharedProperties.map((p) => ({
+          name: p.name,
+          type: p.cypherType,
+          required: p.required,
+        })),
+      };
+    }),
     nodeTypes: nodeTypes.map((nt) => {
       const keyProps = nt.properties.filter((p) => p.isKey).map((p) => p.name);
       const identifyingProperty = keyProps[0];
+      const redundantParents = redundantByNode.get(nt.label);
+      const directSubClassOf = redundantParents
+        ? nt.parentLabels.filter((p) => !redundantParents.has(p))
+        : nt.parentLabels;
       return {
         label: nt.label,
-        subClassOf: nt.parentLabels,
+        subClassOf: directSubClassOf,
         ...(nt.optionalLabels && nt.optionalLabels.length > 0
           ? { optionalLabels: nt.optionalLabels }
           : {}),
@@ -1009,41 +1297,34 @@ export function generateOntologyGraphSpecFromSchema(
         })),
       };
     }),
-    relationshipTypes: relTypes.map((rt) => ({
-      type: rt.type,
-      sourceNodeType: rt.sourceLabel,
-      targetNodeType: rt.targetLabel,
-      directed: true,
-      ...(rt.cardinality ? { cardinality: rt.cardinality } : {}),
-      ...(rt.declaredOnSupertype
-        ? {
-            declaredOnSupertype: true,
-            appliesToSubtypes: rt.appliesToSubtypes || [],
-          }
-        : {}),
-      description:
-        rt.description ||
-        (rt.declaredOnSupertype
-          ? `Directed :${rt.type} sequencing rule declared on ${
-              supertypes.find((s) => s.label === rt.sourceLabel)?.abstract === false
-                ? "concrete"
-                : "abstract"
-            } supertype :${rt.sourceLabel} — applies to all subtypes (${(
-              rt.appliesToSubtypes || []
-            )
-              .map((s) => `:${s}`)
-              .join(", ")}) via multi-label inheritance.`
-          : `Directed :${rt.type} relationship from :${rt.sourceLabel} to :${rt.targetLabel}.`),
-      properties: rt.properties.map((p) => ({
-        name: p.name,
-        type: p.cypherType,
-        ...(p.required ? { required: true } : {}),
-        ...(p.isKey ? { isKey: true } : {}),
-        ...(p.description ? { description: p.description } : {}),
-        ...(p.oneOf && p.oneOf.length > 0 ? { one_of: p.oneOf } : {}),
-        ...(p.dimension !== undefined ? { dimension: p.dimension } : {}),
-      })),
-    })),
+    relationshipTypes: relTypes.map((rt) => {
+      const relMeta = resolveSupertypeRelMeta(rt, supertypes);
+      return {
+        type: rt.type,
+        sourceNodeType: rt.sourceLabel,
+        targetNodeType: rt.targetLabel,
+        directed: true,
+        ...(rt.cardinality ? { cardinality: rt.cardinality } : {}),
+        ...(relMeta.declaredOnSupertype && relMeta.declaredOn
+          ? {
+              declaredOnSupertype: true,
+              declaredOn: relMeta.declaredOn,
+              appliesToSourceSubtypes: relMeta.appliesToSourceSubtypes,
+              appliesToTargetSubtypes: relMeta.appliesToTargetSubtypes,
+            }
+          : {}),
+        description: buildRelationshipDescription(rt, supertypes),
+        properties: rt.properties.map((p) => ({
+          name: p.name,
+          type: p.cypherType,
+          ...(p.required ? { required: true } : {}),
+          ...(p.isKey ? { isKey: true } : {}),
+          ...(p.description ? { description: p.description } : {}),
+          ...(p.oneOf && p.oneOf.length > 0 ? { one_of: p.oneOf } : {}),
+          ...(p.dimension !== undefined ? { dimension: p.dimension } : {}),
+        })),
+      };
+    }),
   };
   return JSON.stringify(spec, null, 2);
 }
