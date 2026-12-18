@@ -10,6 +10,14 @@ import {
 } from "../lib/cameraFit";
 import { buildLabelColorMap, buildSchemaLabelColorMap } from "../lib/labelColors";
 import {
+  computeNodeLabelLod,
+  computeRelLabelLod,
+  computeSupertypeLabelLod,
+  computeVisualProminence,
+  nextLabelDisplayMode,
+  type LabelDisplayMode,
+} from "../lib/labelLod";
+import {
   computeSupertypeHierarchy,
   type SupertypeHierarchy,
 } from "../lib/ontologyEditorModel";
@@ -295,6 +303,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     h: typeof window !== "undefined" ? window.innerHeight : 800,
   });
   const [hierarchyMode, setHierarchyMode] = useState<HierarchyMode>("venn");
+  const [labelMode, setLabelMode] = useState<LabelDisplayMode>("auto");
   const [editorTool, setEditorTool] = useState<CanvasEditorTool>("select");
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [cursorStyle, setCursorStyle] = useState<
@@ -629,6 +638,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
       stepOrbitCamera(cam, 0.11);
 
       const projPt = (p: Vec3): ProjectedPoint => projectPoint(p, cam, cx, cy, dimension);
+      const camZoomScale = cam.fov / Math.max(cam.distance, 120);
+      const prominence = computeVisualProminence(camZoomScale, labelMode);
 
       ctx.clearRect(0, 0, w, h);
 
@@ -795,12 +806,22 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           const { st, depth, center3D, radius3D, proj, collapsed } = sh;
           const minShellR = collapsed
             ? Math.max(8, Math.min(48, 48 * proj.scale * 1.6))
-            : Math.max(6, Math.min(46, 46 * proj.scale * 1.6));
+            : Math.max(
+                depth === 0 ? prominence.rootSuperMinRadius : 6,
+                Math.min(46, 46 * proj.scale * 1.6)
+              );
           const screenR = Math.max(minShellR, radius3D * proj.scale);
           const isDirect = activeSuperFocus === st.label;
           const isLitSuper = !hasFocus || litSupers.has(st.label);
           const isNeighborSuper = hasFocus && !isLitSuper && neighborSupers.has(st.label);
           const isHot = isLitSuper || isNeighborSuper;
+          const isHighlightedSuper = isDirect || (hasFocus && litSupers.has(st.label));
+          const superLabelLod = computeSupertypeLabelLod(
+            proj.scale,
+            labelMode,
+            depth,
+            isHighlightedSuper
+          );
           const headerTextColor = isLight ? "#0f172a" : brightenForDarkCanvas(st.color, 0.36);
 
           if (collapsed) {
@@ -829,25 +850,32 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             ctx.setLineDash([]);
 
             // Badge title + counts (WCAG AA contrast)
-            ctx.globalAlpha = isDirect ? 1.0 : isLitSuper ? 1.0 : isNeighborSuper ? 0.88 : 0.3;
-            ctx.font = '700 12.5px "Fira Code", monospace';
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillStyle = headerTextColor;
-            ctx.fillText(`:${st.label}`, proj.sx, proj.sy - 8);
+            if (superLabelLod.visible) {
+              const baseBadgeAlpha = isDirect ? 1.0 : isLitSuper ? 1.0 : isNeighborSuper ? 0.88 : 0.3;
+              ctx.globalAlpha = baseBadgeAlpha * superLabelLod.opacity;
+              const badgeFontSize = Math.max(9.5, Number((12.5 * superLabelLod.fontScale).toFixed(1)));
+              ctx.font = `700 ${badgeFontSize}px "Fira Code", monospace`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillStyle = headerTextColor;
+              ctx.fillText(`:${st.label}`, proj.sx, proj.sy - (superLabelLod.compact ? 0 : 8));
 
-            ctx.font = '600 10px "Fira Code", monospace';
-            ctx.fillStyle = isLight ? "#1e293b" : "#dceeff";
-            ctx.fillText(
-              `${counts.subtypeCount} sub · ${counts.edgeCount} rel`,
-              proj.sx,
-              proj.sy + 9
-            );
+              if (!superLabelLod.compact) {
+                ctx.font = '600 10px "Fira Code", monospace';
+                ctx.fillStyle = isLight ? "#1e293b" : "#dceeff";
+                ctx.fillText(
+                  `${counts.subtypeCount} sub · ${counts.edgeCount} rel`,
+                  proj.sx,
+                  proj.sy + 9
+                );
+              }
+            }
 
             // Crisp `+` expand button at top-right rim of the collapsed badge
             const toggleX = proj.sx + screenR * 0.72;
             const toggleY = proj.sy - screenR * 0.72;
             const toggleR = 9.5;
+            ctx.globalAlpha = isDirect ? 1.0 : isLitSuper ? 1.0 : isNeighborSuper ? 0.88 : 0.3;
             ctx.fillStyle = isLight ? "#ffffff" : "#0b1836";
             ctx.strokeStyle = headerTextColor;
             ctx.lineWidth = 1.4;
@@ -856,6 +884,8 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             ctx.fill();
             ctx.stroke();
             ctx.font = '700 12px "Fira Code", monospace';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
             ctx.fillStyle = headerTextColor;
             ctx.fillText("+", toggleX, toggleY + 0.5);
             ctx.restore();
@@ -881,7 +911,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           if (!isLight) ctx.globalCompositeOperation = "lighter";
 
           // Soft translucent nebula/glass sphere fill (blends cleanly in Venn intersections & nesting!)
-          const fillAlpha = isDirect
+          const baseFillAlpha = isDirect
             ? 0.22
             : isLitSuper
               ? depth > 0
@@ -890,6 +920,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               : isNeighborSuper
                 ? 0.08
                 : 0.03;
+          const fillProminence =
+            depth === 0
+              ? isDirect
+                ? 1
+                : prominence.rootSuperFillBoost
+              : isHighlightedSuper
+                ? 1
+                : prominence.nestedSuperFillScale;
+          const fillAlpha = baseFillAlpha * fillProminence;
           const grad = ctx.createRadialGradient(
             proj.sx - screenR * 0.22,
             proj.sy - screenR * 0.22,
@@ -909,15 +948,28 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           ctx.fill();
 
           // Luminous outer glass rim
-          ctx.globalAlpha = isDirect
+          const baseRimAlpha = isDirect
             ? 0.9
             : isLitSuper
               ? (depth > 0 ? 0.62 : 0.5) * proj.fog
               : isNeighborSuper
                 ? 0.36 * proj.fog
                 : 0.12 * proj.fog;
+          const rimProminence =
+            depth === 0
+              ? isDirect
+                ? 1
+                : prominence.rootSuperRimBoost
+              : isHighlightedSuper
+                ? 1
+                : prominence.nestedSuperRimScale;
+          ctx.globalAlpha = Math.min(0.94, baseRimAlpha * rimProminence);
           ctx.strokeStyle = st.color;
-          ctx.lineWidth = isDirect ? 2.2 : depth > 0 ? 1.5 : 1.3;
+          ctx.lineWidth = isDirect
+            ? 2.2
+            : depth === 0
+              ? 1.3 * prominence.rootSuperRimBoost
+              : 1.5 * (isHighlightedSuper ? 1 : Math.max(0.75, prominence.nestedSuperRimScale));
           ctx.beginPath();
           ctx.arc(proj.sx, proj.sy, screenR, 0, Math.PI * 2);
           ctx.stroke();
@@ -935,7 +987,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               0.22,
               0.12,
               st.color,
-              isDirect ? 0.42 : isHot ? 0.18 * proj.fog : 0.04,
+              (isDirect ? 0.42 : isHot ? 0.18 * proj.fog : 0.04) * rimProminence,
               0.9,
               true
             );
@@ -958,58 +1010,85 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               headerY = proj.sy - screenR - 16;
             }
           }
-          ctx.save();
-          ctx.globalAlpha = isDirect ? 1.0 : isLitSuper ? 1.0 : isNeighborSuper ? 0.85 : 0.28;
-          ctx.font = '700 12.5px "Fira Code", monospace';
-          const hdr = st.abstract ? `:${st.label} (abstract)` : `:${st.label}`;
-          const textW = ctx.measureText(hdr).width;
-          const toggleAreaW = 18;
-          const pillW = textW + 18 + toggleAreaW;
-          const pillH = 22;
-          const pillLeft = headerX - pillW * 0.5;
-          const pillTop = headerY - pillH * 0.5;
-          const toggleX = pillLeft + pillW - 11;
-          const toggleY = headerY;
 
-          // High-contrast WCAG AA pill backdrop
-          ctx.fillStyle = isLight ? "rgba(248,250,252,0.95)" : "rgba(5,11,24,0.92)";
-          ctx.strokeStyle = isDirect ? "#ffd36b" : st.color;
-          ctx.lineWidth = isDirect ? 1.5 : 1.0;
-          ctx.beginPath();
-          ctx.roundRect(pillLeft, pillTop, pillW, pillH, 11);
-          ctx.fill();
-          ctx.stroke();
+          if (superLabelLod.visible) {
+            ctx.save();
+            const baseHdrAlpha = isDirect ? 1.0 : isLitSuper ? 1.0 : isNeighborSuper ? 0.85 : 0.28;
+            ctx.globalAlpha = baseHdrAlpha * superLabelLod.opacity;
+            const hdrFontSize = Math.max(9.5, Number((12.5 * superLabelLod.fontScale).toFixed(1)));
+            ctx.font = `700 ${hdrFontSize}px "Fira Code", monospace`;
+            const hdr =
+              st.abstract && !superLabelLod.compact ? `:${st.label} (abstract)` : `:${st.label}`;
+            const textW = ctx.measureText(hdr).width;
+            const toggleR = Math.max(6, 7.5 * superLabelLod.fontScale);
+            const toggleAreaW = Math.round(18 * superLabelLod.fontScale);
+            const padX = Math.round(18 * superLabelLod.fontScale);
+            const pillW = textW + padX + toggleAreaW;
+            const pillH = Math.max(17, Math.round(22 * superLabelLod.fontScale));
+            if (proj.sx >= 0 && proj.sx <= w) {
+              const minHeaderX = pillW * 0.5 + 8;
+              const maxHeaderX = w - pillW * 0.5 - 8;
+              if (minHeaderX <= maxHeaderX) {
+                headerX = Math.max(minHeaderX, Math.min(maxHeaderX, headerX));
+              }
+            }
+            const pillLeft = headerX - pillW * 0.5;
+            const pillTop = headerY - pillH * 0.5;
+            const toggleX = pillLeft + pillW - Math.max(9.5, 11 * superLabelLod.fontScale);
+            const toggleY = headerY;
 
-          ctx.textAlign = "left";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = headerTextColor;
-          ctx.fillText(hdr, pillLeft + 9, headerY + 0.5);
+            // High-contrast WCAG AA pill backdrop
+            ctx.fillStyle = isLight ? "rgba(248,250,252,0.95)" : "rgba(5,11,24,0.92)";
+            ctx.strokeStyle = isDirect ? "#ffd36b" : st.color;
+            ctx.lineWidth = isDirect ? 1.5 : depth === 0 ? 1.2 : 1.0;
+            ctx.beginPath();
+            ctx.roundRect(pillLeft, pillTop, pillW, pillH, pillH * 0.5);
+            ctx.fill();
+            ctx.stroke();
 
-          // Collapse `−` button circle on right side of header pill
-          ctx.fillStyle = isLight ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.1)";
-          ctx.beginPath();
-          ctx.arc(toggleX, toggleY, 7.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.font = '700 11.5px "Fira Code", monospace';
-          ctx.textAlign = "center";
-          ctx.fillStyle = isLight ? "#0f172a" : "#eef6ff";
-          ctx.fillText("−", toggleX, toggleY + 0.5);
-          ctx.restore();
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = headerTextColor;
+            ctx.fillText(hdr, pillLeft + Math.round(9 * superLabelLod.fontScale), headerY + 0.5);
 
-          superHitAnchors.push({
-            label: st.label,
-            lx: headerX,
-            ly: headerY,
-            hitR: Math.max(48, Math.ceil(pillW * 0.5) + 4),
-            sx: proj.sx,
-            sy: proj.sy,
-            screenR,
-            depth,
-            toggleX,
-            toggleY,
-            toggleR: 11,
-            collapsed: false,
-          });
+            // Collapse `−` button circle on right side of header pill
+            ctx.fillStyle = isLight ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.1)";
+            ctx.beginPath();
+            ctx.arc(toggleX, toggleY, toggleR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = `700 ${Math.max(9.5, Number((11.5 * superLabelLod.fontScale).toFixed(1)))}px "Fira Code", monospace`;
+            ctx.textAlign = "center";
+            ctx.fillStyle = isLight ? "#0f172a" : "#eef6ff";
+            ctx.fillText("−", toggleX, toggleY + 0.5);
+            ctx.restore();
+
+            superHitAnchors.push({
+              label: st.label,
+              lx: headerX,
+              ly: headerY,
+              hitR: Math.max(36, Math.ceil(pillW * 0.5) + 4),
+              sx: proj.sx,
+              sy: proj.sy,
+              screenR,
+              depth,
+              toggleX,
+              toggleY,
+              toggleR: 11,
+              collapsed: false,
+            });
+          } else {
+            superHitAnchors.push({
+              label: st.label,
+              lx: headerX,
+              ly: headerY,
+              hitR: -1,
+              sx: proj.sx,
+              sy: proj.sy,
+              screenR,
+              depth,
+              collapsed: false,
+            });
+          }
         }
       }
 
@@ -1033,21 +1112,31 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         copiesByLabel.set(inst.nt.label, list);
         if (proj.visible) {
           const baseR = 11 + Math.min(4.2, Math.sqrt(Math.max(inst.nt.count, 1)) * 1.35);
+          const isNodeHighlighted =
+            (selection?.kind === "node" && selection.label === inst.nt.label) ||
+            hoveredNodeRef.current === inst.nt.label ||
+            (hasFocus && litLabels.has(inst.nt.label));
+          const minNodeR = isNodeHighlighted ? 5.5 : prominence.nodeMinRadius;
           projectedList.push({
             inst,
             proj,
-            radius: Math.max(5.5, baseR * proj.scale * 1.05),
+            radius: Math.max(minNodeR, baseR * proj.scale * 1.05),
           });
         }
       }
 
-      // Build screen-space exclusion zones (selection halos + node captions) for collision-free edge labels
+      // Build screen-space exclusion zones (selection halos + visible node captions) for collision-free edge labels
       const nodeExclusions: ScreenNodeExclusion[] = projectedList.map(({ inst, proj, radius }) => {
         const isSelOrHov =
           (selection?.kind === "node" && selection.label === inst.nt.label) ||
           hoveredNodeRef.current === inst.nt.label;
+        const isNodeHighlighted = isSelOrHov || (hasFocus && litLabels.has(inst.nt.label));
+        const nodeLod = computeNodeLabelLod(proj.scale, labelMode, isNodeHighlighted);
         const haloR = isSelOrHov ? radius * 1.18 + 14 : radius + 9;
-        const captionHalfW = Math.max(40, inst.nt.label.length * 4.5 + 16);
+        const captionHalfW = nodeLod.title.visible
+          ? Math.max(40, inst.nt.label.length * 4.5 * nodeLod.title.fontScale + 16)
+          : 0;
+        const captionH = nodeLod.meta.visible ? 42 : nodeLod.title.visible ? 24 : 0;
         return {
           sx: proj.sx,
           sy: proj.sy,
@@ -1055,7 +1144,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           captionMinX: proj.sx - captionHalfW,
           captionMaxX: proj.sx + captionHalfW,
           captionMinY: proj.sy + radius + 4,
-          captionMaxY: proj.sy + radius + 42,
+          captionMaxY: proj.sy + radius + captionH,
         };
       });
 
@@ -1066,16 +1155,19 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           const color = labelColorMap.get(lbl) || industryColor;
           const isHot = !hasFocus || activeNodeFocus === lbl || litLabels.has(lbl);
           const isDirect = activeNodeFocus === lbl;
+          const isEqHighlighted = isDirect || (hasFocus && litLabels.has(lbl));
           for (let ci = 0; ci < copies.length - 1; ci++) {
             const a = copies[ci];
             const b = copies[ci + 1];
             if (!a.proj.visible || !b.proj.visible) continue;
-            const eqAlpha = isDirect ? 0.88 : isHot ? 0.38 : 0.09;
+            const eqAlpha =
+              (isDirect ? 0.88 : isHot ? 0.38 : 0.09) *
+              (isEqHighlighted ? 1 : prominence.edgeOpacityScale);
 
             ctx.save();
             ctx.strokeStyle = color;
             ctx.globalAlpha = eqAlpha;
-            ctx.lineWidth = isDirect ? 1.6 : 1.05;
+            ctx.lineWidth = (isDirect ? 1.6 : 1.05) * (isEqHighlighted ? 1 : prominence.edgeWidthScale);
             ctx.setLineDash([3, 5]);
             ctx.beginPath();
             for (let s = 0; s <= 14; s++) {
@@ -1089,21 +1181,24 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             // Tiny crisp `≡` equivalence pill badge at midpoint
             const mid = projPt(eval3DArc(a.pos3D, b.pos3D, is2D ? 10 : 18, 0.5));
             if (mid.visible) {
-              ctx.save();
-              ctx.globalAlpha = isDirect ? 0.96 : isHot ? 0.68 : 0.16;
-              ctx.fillStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(4,10,24,0.9)";
-              ctx.strokeStyle = color;
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.arc(mid.sx, mid.sy, 7.5, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.stroke();
-              ctx.font = '700 9.5px "Fira Code", monospace';
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.fillStyle = color;
-              ctx.fillText("≡", mid.sx, mid.sy + 0.5);
-              ctx.restore();
+              const eqBadgeLod = computeRelLabelLod(mid.scale, labelMode, isEqHighlighted);
+              if (eqBadgeLod.visible) {
+                ctx.save();
+                ctx.globalAlpha = (isDirect ? 0.96 : isHot ? 0.68 : 0.16) * eqBadgeLod.opacity;
+                ctx.fillStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(4,10,24,0.9)";
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(mid.sx, mid.sy, 7.5 * eqBadgeLod.fontScale, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.font = `700 ${Math.max(8, Number((9.5 * eqBadgeLod.fontScale).toFixed(1)))}px "Fira Code", monospace`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = color;
+                ctx.fillText("≡", mid.sx, mid.sy + 0.5);
+                ctx.restore();
+              }
             }
           }
         }
@@ -1118,12 +1213,16 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           isIsaHot: boolean,
           isIsaDirect: boolean
         ) => {
-          const isaAlpha = isIsaDirect ? 0.92 : isIsaHot ? 0.56 : 0.1;
+          const isIsaHighlighted = isIsaDirect || (hasFocus && isIsaHot);
+          const isaAlpha =
+            (isIsaDirect ? 0.92 : isIsaHot ? 0.56 : 0.1) *
+            (isIsaHighlighted ? 1 : prominence.edgeOpacityScale);
           ctx.save();
           if (!isLight) ctx.globalCompositeOperation = "lighter";
           ctx.strokeStyle = color;
           ctx.globalAlpha = isaAlpha;
-          ctx.lineWidth = isIsaDirect ? 1.8 : 1.1;
+          ctx.lineWidth =
+            (isIsaDirect ? 1.8 : 1.1) * (isIsaHighlighted ? 1 : prominence.edgeWidthScale);
           ctx.setLineDash([5, 5]);
           ctx.beginPath();
           for (let i = 0; i <= 14; i++) {
@@ -1137,23 +1236,36 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           const preArr = projPt(eval3DArc(from3D, to3D, is2D ? 8 : 16, 0.8));
           const tipArr = projPt(eval3DArc(from3D, to3D, is2D ? 8 : 16, 0.88));
           if (preArr.visible && tipArr.visible) {
-            drawArrowhead(ctx, preArr.sx, preArr.sy, tipArr.sx, tipArr.sy, 8, color, isaAlpha, true);
+            drawArrowhead(
+              ctx,
+              preArr.sx,
+              preArr.sy,
+              tipArr.sx,
+              tipArr.sy,
+              8 * (isIsaHighlighted ? 1 : prominence.arrowSizeScale),
+              color,
+              isaAlpha,
+              true
+            );
           }
 
           if (isIsaHot) {
             const mid = projPt(eval3DArc(from3D, to3D, is2D ? 8 : 16, 0.5));
             if (mid.visible) {
-              ctx.save();
-              ctx.globalAlpha = Math.min(0.9, isaAlpha + 0.15);
-              ctx.font = '600 8.5px "Fira Code", monospace';
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.lineWidth = 2.5;
-              ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
-              ctx.strokeText(":IS_A", mid.sx, mid.sy);
-              ctx.fillStyle = color;
-              ctx.fillText(":IS_A", mid.sx, mid.sy);
-              ctx.restore();
+              const isaLabelLod = computeRelLabelLod(mid.scale, labelMode, isIsaHighlighted);
+              if (isaLabelLod.visible) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(0.9, isaAlpha + 0.15) * isaLabelLod.opacity;
+                ctx.font = `600 ${Math.max(7.5, Number((8.5 * isaLabelLod.fontScale).toFixed(1)))}px "Fira Code", monospace`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = isLight ? "rgba(244,247,252,0.9)" : "rgba(2,5,13,0.9)";
+                ctx.strokeText(":IS_A", mid.sx, mid.sy);
+                ctx.fillStyle = color;
+                ctx.fillText(":IS_A", mid.sx, mid.sy);
+                ctx.restore();
+              }
             }
           }
         };
@@ -1245,23 +1357,34 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             isSuperDirect
           );
 
-          ctx.save();
-          ctx.globalAlpha = isSuperDirect ? 1.0 : isSuperHot ? 0.96 : 0.24;
-          ctx.font = '700 11px "Fira Code", monospace';
-          ctx.textAlign = "center";
-          ctx.textBaseline = "bottom";
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
-          ctx.strokeText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
-          ctx.fillStyle = st.color;
-          ctx.fillText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
+          const isaSuperLod = computeSupertypeLabelLod(
+            isaProj.scale,
+            labelMode,
+            depth,
+            isSuperDirect || (hasFocus && litSupers.has(st.label))
+          );
+          if (isaSuperLod.visible) {
+            ctx.save();
+            ctx.globalAlpha = (isSuperDirect ? 1.0 : isSuperHot ? 0.96 : 0.24) * isaSuperLod.opacity;
+            const isaFontSize = Math.max(9, Number((11 * isaSuperLod.fontScale).toFixed(1)));
+            ctx.font = `700 ${isaFontSize}px "Fira Code", monospace`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = isLight ? "rgba(244,247,252,0.92)" : "rgba(2,5,13,0.92)";
+            ctx.strokeText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
+            ctx.fillStyle = st.color;
+            ctx.fillText(`:${st.label}`, isaProj.sx, isaProj.sy - starR - 8);
 
-          const badge = st.abstract ? "«abstract»" : "«concrete»";
-          ctx.font = '500 8.5px "Fira Code", monospace';
-          ctx.strokeText(badge, isaProj.sx, isaProj.sy - starR - 21);
-          ctx.fillStyle = isLight ? "#475569" : "#94a3b8";
-          ctx.fillText(badge, isaProj.sx, isaProj.sy - starR - 21);
-          ctx.restore();
+            if (!isaSuperLod.compact) {
+              const badge = st.abstract ? "«abstract»" : "«concrete»";
+              ctx.font = '500 8.5px "Fira Code", monospace';
+              ctx.strokeText(badge, isaProj.sx, isaProj.sy - starR - 21);
+              ctx.fillStyle = isLight ? "#475569" : "#94a3b8";
+              ctx.fillText(badge, isaProj.sx, isaProj.sy - starR - 21);
+            }
+            ctx.restore();
+          }
         }
       }
 
@@ -1336,14 +1459,16 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         ly: number,
         alpha: number,
         selected: boolean,
-        inherited: boolean
+        inherited: boolean,
+        fontScale = 1
       ) => {
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = `${selected ? 700 : 600} 11px "Fira Code", monospace`;
+        const relFontSize = Math.max(8.5, Number((11 * fontScale).toFixed(1)));
+        ctx.font = `${selected ? 700 : 600} ${relFontSize}px "Fira Code", monospace`;
         const textW = ctx.measureText(text).width;
-        const pillW = textW + 14;
-        const pillH = 19;
+        const pillW = textW + Math.round(14 * fontScale);
+        const pillH = Math.max(15, Math.round(19 * fontScale));
         ctx.fillStyle = isLight ? "rgba(248,250,252,0.95)" : "rgba(5,11,24,0.92)";
         ctx.strokeStyle = selected
           ? "#ffd36b"
@@ -1357,7 +1482,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         ctx.lineWidth = selected ? 1.4 : 1.0;
         if (inherited && !selected) ctx.setLineDash([3, 3]);
         ctx.beginPath();
-        ctx.roundRect(lx - pillW * 0.5, ly - pillH * 0.5, pillW, pillH, 9.5);
+        ctx.roundRect(lx - pillW * 0.5, ly - pillH * 0.5, pillW, pillH, pillH * 0.5);
         ctx.fill();
         ctx.stroke();
         ctx.setLineDash([]);
@@ -1497,8 +1622,20 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const isEdgeHot = !hasFocus || Boolean(focusKind);
         const isEdgeInherited = hasFocus && focusKind === "inherited";
         const isDirectlySelected = activeRelFocus === key;
+        const isSuperEdge = Boolean(superSrc || superTgt);
+        const isEdgeHighlighted = isDirectlySelected || (hasFocus && focusKind === "direct");
+        const edgeScale = (prS.scale + prT.scale) * 0.5;
+        const relLod = computeRelLabelLod(edgeScale, labelMode, isEdgeHighlighted);
+        const edgeProminenceAlpha = isEdgeHighlighted
+          ? 1
+          : isSuperEdge
+            ? prominence.superEdgeOpacityScale
+            : prominence.edgeOpacityScale;
+        const edgeWidthMul = isEdgeHighlighted ? 1 : prominence.edgeWidthScale;
+        const arrowSizeMul = isEdgeHighlighted ? 1 : prominence.arrowSizeScale;
+        const allowSparks = isEdgeHighlighted || prominence.showEdgeSparks;
         const avgFog = (prS.fog + prT.fog) * 0.5;
-        const edgeAlpha = isDirectlySelected
+        const baseEdgeAlpha = isDirectlySelected
           ? 1.0
           : !hasFocus
             ? 0.88 * avgFog
@@ -1507,6 +1644,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               : focusKind === "inherited"
                 ? 0.68 * avgFog
                 : 0.14 * avgFog;
+        const edgeAlpha = baseEdgeAlpha * edgeProminenceAlpha;
         const relDisplay = rel.cardinality ? `:${rel.type} [${rel.cardinality}]` : `:${rel.type}`;
 
         if (effectiveSelfLoop) {
@@ -1639,13 +1777,14 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
           ctx.strokeStyle = isDirectlySelected ? "#ffd36b" : srcColor;
           ctx.globalAlpha = edgeAlpha;
-          ctx.lineWidth = isDirectlySelected
-            ? 2.5
-            : isEdgeInherited
-              ? 1.4
-              : isEdgeHot
-                ? 1.85
-                : 0.85;
+          ctx.lineWidth =
+            (isDirectlySelected
+              ? 2.5
+              : isEdgeInherited
+                ? 1.4
+                : isEdgeHot
+                  ? 1.85
+                  : 0.85) * edgeWidthMul;
           if (isEdgeInherited) ctx.setLineDash([7, 5]);
           ctx.beginPath();
           loopPts.forEach((pt, idx) => {
@@ -1655,7 +1794,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           ctx.stroke();
           ctx.setLineDash([]);
 
-          if (isEdgeHot && !reducedMotion) {
+          if (isEdgeHot && !reducedMotion && allowSparks) {
             const sparkU = (t * 0.45 + pairIndex * 0.27) % 1;
             const sp = projPt(evalLoop(sparkU));
             if (sp.visible) {
@@ -1678,9 +1817,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               preTip.sy,
               tip.sx,
               tip.sy,
-              isDirectlySelected ? 9.5 : 8,
+              (isDirectlySelected ? 9.5 : 8) * arrowSizeMul,
               isDirectlySelected ? "#ffd36b" : isLight ? "#0284c7" : brightenForDarkCanvas(srcColor, 0.35),
-              Math.min(1, edgeAlpha + 0.08)
+              Math.min(1, edgeAlpha + 0.08 * edgeProminenceAlpha)
             );
           }
 
@@ -1698,40 +1837,54 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               outDx = 0;
               outDy = -1;
             }
-            ctx.save();
-            ctx.font = `${isDirectlySelected ? 700 : 600} 11px "Fira Code", monospace`;
-            const halfW = ctx.measureText(relDisplay).width * 0.5 + 8;
-            ctx.restore();
             const rawLx = apexPt.sx + outDx * 16;
             const rawLy = apexPt.sy + outDy * 16;
-            const safePos = is2D
-              ? resolveEdgeLabelPosition2D(
-                  rawLx,
-                  rawLy,
-                  outDx,
-                  outDy,
-                  halfW,
-                  10,
-                  nodeExclusions,
-                  undefined,
-                  placedEdgeLabels
-                )
-              : { x: rawLx, y: rawLy };
-            placedEdgeLabels.push({
-              minX: safePos.x - halfW,
-              maxX: safePos.x + halfW,
-              minY: safePos.y - 10,
-              maxY: safePos.y + 10,
-            });
-            relHitAnchors.push({ key, lx: safePos.x, ly: safePos.y });
-            drawEdgeLabelPill(
-              relDisplay,
-              safePos.x,
-              safePos.y,
-              isDirectlySelected ? 1.0 : isEdgeHot ? (isEdgeInherited ? 0.88 : 0.98) : 0.24,
-              isDirectlySelected,
-              isEdgeInherited
-            );
+            if (relLod.visible) {
+              ctx.save();
+              const relFontSize = Math.max(8.5, Number((11 * relLod.fontScale).toFixed(1)));
+              ctx.font = `${isDirectlySelected ? 700 : 600} ${relFontSize}px "Fira Code", monospace`;
+              const halfW = ctx.measureText(relDisplay).width * 0.5 + 8 * relLod.fontScale;
+              ctx.restore();
+              const halfH = Math.max(8, Math.round(10 * relLod.fontScale));
+              const safePos = is2D
+                ? resolveEdgeLabelPosition2D(
+                    rawLx,
+                    rawLy,
+                    outDx,
+                    outDy,
+                    halfW,
+                    halfH,
+                    nodeExclusions,
+                    undefined,
+                    placedEdgeLabels
+                  )
+                : { x: rawLx, y: rawLy };
+              placedEdgeLabels.push({
+                minX: safePos.x - halfW,
+                maxX: safePos.x + halfW,
+                minY: safePos.y - halfH,
+                maxY: safePos.y + halfH,
+              });
+              relHitAnchors.push({ key, lx: safePos.x, ly: safePos.y });
+              const baseRelAlpha = isDirectlySelected
+                ? 1.0
+                : isEdgeHot
+                  ? isEdgeInherited
+                    ? 0.88
+                    : 0.98
+                  : 0.24;
+              drawEdgeLabelPill(
+                relDisplay,
+                safePos.x,
+                safePos.y,
+                baseRelAlpha * relLod.opacity,
+                isDirectlySelected,
+                isEdgeInherited,
+                relLod.fontScale
+              );
+            } else {
+              relHitAnchors.push({ key, lx: rawLx, ly: rawLy });
+            }
           }
           continue;
         }
@@ -1804,13 +1957,14 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
 
         ctx.globalAlpha = edgeAlpha;
         ctx.strokeStyle = grad;
-        ctx.lineWidth = isDirectlySelected
-          ? 2.5
-          : isEdgeInherited
-            ? 1.4
-            : isEdgeHot
-              ? 1.85
-              : 0.85;
+        ctx.lineWidth =
+          (isDirectlySelected
+            ? 2.5
+            : isEdgeInherited
+              ? 1.4
+              : isEdgeHot
+                ? 1.85
+                : 0.85) * edgeWidthMul;
         if (isEdgeInherited) ctx.setLineDash([7, 5]);
         ctx.beginPath();
         for (let i = 0; i <= 18; i++) {
@@ -1821,7 +1975,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         ctx.stroke();
         ctx.setLineDash([]);
 
-        if (isEdgeHot && !reducedMotion) {
+        if (isEdgeHot && !reducedMotion && allowSparks) {
           const sparkU = (t * 0.42 + pairIndex * 0.31) % 1;
           const sp = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, sparkU));
           if (sp.visible) {
@@ -1845,9 +1999,9 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             preArr.sy,
             arrTip.sx,
             arrTip.sy,
-            isDirectlySelected ? 9.5 : 8,
+            (isDirectlySelected ? 9.5 : 8) * arrowSizeMul,
             isDirectlySelected ? "#ffd36b" : isLight ? "#0284c7" : "#d6f0ff",
-            Math.min(1, edgeAlpha + 0.08)
+            Math.min(1, edgeAlpha + 0.08 * edgeProminenceAlpha)
           );
         }
 
@@ -1858,51 +2012,65 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           : 0.5;
         const midPt = projPt(evalPerpendicularArc(p3S, p3T, archNormal, archH, labelT));
         if (midPt.visible) {
-          ctx.save();
-          ctx.font = `${isDirectlySelected ? 700 : 600} 11px "Fira Code", monospace`;
-          const halfW = ctx.measureText(relDisplay).width * 0.5 + 8;
-          ctx.restore();
-          const segDx = prT.sx - prS.sx;
-          const segDy = prT.sy - prS.sy;
-          const segLen = Math.hypot(segDx, segDy) || 1;
-          const screenPerpX = segDy / segLen;
-          const screenPerpY = -segDx / segLen;
-          const enclosingScreenCircle: ScreenContainerCircle | undefined =
-            enclosingSuper && enclosingSuper.proj.visible
-              ? {
-                  sx: enclosingSuper.proj.sx,
-                  sy: enclosingSuper.proj.sy,
-                  screenR: Math.max(46, effectiveVennRadius(enclosingSuper) * enclosingSuper.proj.scale),
-                }
-              : undefined;
-          const safePos = is2D
-            ? resolveEdgeLabelPosition2D(
-                midPt.sx,
-                midPt.sy,
-                screenPerpX,
-                screenPerpY,
-                halfW,
-                10,
-                nodeExclusions,
-                enclosingScreenCircle,
-                placedEdgeLabels
-              )
-            : { x: midPt.sx, y: midPt.sy - 8 };
-          placedEdgeLabels.push({
-            minX: safePos.x - halfW,
-            maxX: safePos.x + halfW,
-            minY: safePos.y - 10,
-            maxY: safePos.y + 10,
-          });
-          relHitAnchors.push({ key, lx: safePos.x, ly: safePos.y });
-          drawEdgeLabelPill(
-            relDisplay,
-            safePos.x,
-            safePos.y,
-            isDirectlySelected ? 1.0 : isEdgeHot ? (isEdgeInherited ? 0.88 : 0.98) : 0.24,
-            isDirectlySelected,
-            isEdgeInherited
-          );
+          if (relLod.visible) {
+            ctx.save();
+            const relFontSize = Math.max(8.5, Number((11 * relLod.fontScale).toFixed(1)));
+            ctx.font = `${isDirectlySelected ? 700 : 600} ${relFontSize}px "Fira Code", monospace`;
+            const halfW = ctx.measureText(relDisplay).width * 0.5 + 8 * relLod.fontScale;
+            ctx.restore();
+            const halfH = Math.max(8, Math.round(10 * relLod.fontScale));
+            const segDx = prT.sx - prS.sx;
+            const segDy = prT.sy - prS.sy;
+            const segLen = Math.hypot(segDx, segDy) || 1;
+            const screenPerpX = segDy / segLen;
+            const screenPerpY = -segDx / segLen;
+            const enclosingScreenCircle: ScreenContainerCircle | undefined =
+              enclosingSuper && enclosingSuper.proj.visible
+                ? {
+                    sx: enclosingSuper.proj.sx,
+                    sy: enclosingSuper.proj.sy,
+                    screenR: Math.max(46, effectiveVennRadius(enclosingSuper) * enclosingSuper.proj.scale),
+                  }
+                : undefined;
+            const safePos = is2D
+              ? resolveEdgeLabelPosition2D(
+                  midPt.sx,
+                  midPt.sy,
+                  screenPerpX,
+                  screenPerpY,
+                  halfW,
+                  halfH,
+                  nodeExclusions,
+                  enclosingScreenCircle,
+                  placedEdgeLabels
+                )
+              : { x: midPt.sx, y: midPt.sy - 8 };
+            placedEdgeLabels.push({
+              minX: safePos.x - halfW,
+              maxX: safePos.x + halfW,
+              minY: safePos.y - halfH,
+              maxY: safePos.y + halfH,
+            });
+            relHitAnchors.push({ key, lx: safePos.x, ly: safePos.y });
+            const baseRelAlpha = isDirectlySelected
+              ? 1.0
+              : isEdgeHot
+                ? isEdgeInherited
+                  ? 0.88
+                  : 0.98
+                : 0.24;
+            drawEdgeLabelPill(
+              relDisplay,
+              safePos.x,
+              safePos.y,
+              baseRelAlpha * relLod.opacity,
+              isDirectlySelected,
+              isEdgeInherited,
+              relLod.fontScale
+            );
+          } else {
+            relHitAnchors.push({ key, lx: midPt.sx, ly: midPt.sy });
+          }
         }
       }
 
@@ -1921,6 +2089,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         const isDragged = nodeDragRef.current.active && nodeDragRef.current.key === inst.key;
         const isPrimaryLit = !hasFocus || litLabels.has(nt.label);
         const isHalfLitNeighbor = hasFocus && !isPrimaryLit && neighborLabels.has(nt.label);
+        const isNodeHighlighted = isSelected || isHover || (hasFocus && litLabels.has(nt.label));
         const isUnusedInFull = scope === "full" && !nt.usedInDemo;
         const baseAlpha =
           isSelected || isHover
@@ -1930,7 +2099,17 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               : isHalfLitNeighbor
                 ? 0.78 * Math.min(1, proj.fog + 0.15)
                 : 0.18 * proj.fog;
-        const alpha = isUnusedInFull && !isSelected && !isHover ? baseAlpha * 0.42 : baseAlpha;
+        const alpha =
+          (isUnusedInFull && !isSelected && !isHover ? baseAlpha * 0.42 : baseAlpha) *
+          (isNodeHighlighted ? 1 : prominence.nodeOpacityScale);
+        const baseGlow =
+          isSelected || isHover || isDragged
+            ? 1.6
+            : isHalfLitNeighbor
+              ? 1.05
+              : isUnusedInFull
+                ? 0.85
+                : 1.18;
 
         draw3DSphere(
           ctx,
@@ -1940,13 +2119,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           color,
           alpha,
           isLight,
-          isSelected || isHover || isDragged
-            ? 1.6
-            : isHalfLitNeighbor
-              ? 1.05
-              : isUnusedInFull
-                ? 0.85
-                : 1.18,
+          baseGlow * (isNodeHighlighted ? 1 : prominence.nodeGlowScale),
           isSelected || isHover || isDragged
         );
 
@@ -1975,52 +2148,65 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           ctx.restore();
         }
 
-        ctx.save();
-        const labelBaseAlpha =
-          isSelected || isHover
-            ? 1.0
-            : isPrimaryLit
-              ? Math.min(1.0, proj.fog + 0.22)
-              : isHalfLitNeighbor
-                ? 0.9
-                : 0.22;
-        ctx.globalAlpha =
-          isUnusedInFull && !isSelected && !isHover ? labelBaseAlpha * 0.5 : labelBaseAlpha;
-        const fontSize = Math.max(
-          12,
-          Math.round(13 * Math.min(1.16, Math.max(0.92, proj.scale * 1.05)))
-        );
-        ctx.font = `700 ${fontSize}px "Public Sans", sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        const ly = proj.sy + radius + 8;
-        ctx.lineWidth = 3.5;
-        ctx.lineJoin = "round";
-        ctx.strokeStyle = isLight ? "rgba(248,250,252,0.95)" : "rgba(2,5,13,0.94)";
-        const titleText = isDuplicate && hierarchyMode === "venn" ? `:${nt.label} ≡` : `:${nt.label}`;
-        ctx.strokeText(titleText, proj.sx, ly);
-        ctx.fillStyle = isLight ? "#0b162e" : "#ffffff";
-        ctx.fillText(titleText, proj.sx, ly);
+        const nodeLod = computeNodeLabelLod(proj.scale, labelMode, isNodeHighlighted);
+        if (nodeLod.title.visible || nodeLod.meta.visible) {
+          ctx.save();
+          const labelBaseAlpha =
+            isSelected || isHover
+              ? 1.0
+              : isPrimaryLit
+                ? Math.min(1.0, proj.fog + 0.22)
+                : isHalfLitNeighbor
+                  ? 0.9
+                  : 0.22;
+          const effectiveLabelAlpha =
+            isUnusedInFull && !isSelected && !isHover ? labelBaseAlpha * 0.5 : labelBaseAlpha;
+          const baseFontSize = Math.max(
+            12,
+            Math.round(13 * Math.min(1.16, Math.max(0.92, proj.scale * 1.05)))
+          );
+          const fontSize = Math.max(9, Math.round(baseFontSize * nodeLod.title.fontScale));
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          const ly = proj.sy + radius + 8;
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = isLight ? "rgba(248,250,252,0.95)" : "rgba(2,5,13,0.94)";
 
-        ctx.font = '600 11px "Fira Code", monospace';
-        const meta = isUnusedInFull
-          ? nt.parentLabels.length > 0
-            ? `unused · ${nt.parentLabels.map((p) => `:${p}`).join(" & ")}`
-            : `unused · 0 nodes`
-          : isDuplicate && hierarchyMode === "venn"
-            ? `${nt.parentLabels.map((p) => `:${p}`).join(" ∩ ")}`
-            : nt.count > 0
-              ? `${nt.properties.length} props · ${nt.count} nodes`
-              : `${nt.properties.length} props`;
-        ctx.lineWidth = 3.2;
-        ctx.strokeText(meta, proj.sx, ly + fontSize + 4);
-        ctx.fillStyle = isUnusedInFull
-          ? "rgba(186, 208, 232, 0.88)"
-          : isLight
-            ? "#1e293b"
-            : brightenForDarkCanvas(color, 0.48);
-        ctx.fillText(meta, proj.sx, ly + fontSize + 4);
-        ctx.restore();
+          if (nodeLod.title.visible) {
+            ctx.globalAlpha = effectiveLabelAlpha * nodeLod.title.opacity;
+            ctx.font = `700 ${fontSize}px "Public Sans", sans-serif`;
+            ctx.lineWidth = 3.5;
+            const titleText =
+              isDuplicate && hierarchyMode === "venn" ? `:${nt.label} ≡` : `:${nt.label}`;
+            ctx.strokeText(titleText, proj.sx, ly);
+            ctx.fillStyle = isLight ? "#0b162e" : "#ffffff";
+            ctx.fillText(titleText, proj.sx, ly);
+          }
+
+          if (nodeLod.meta.visible) {
+            ctx.globalAlpha = effectiveLabelAlpha * nodeLod.meta.opacity;
+            const metaFontSize = Math.max(8.5, Number((11 * nodeLod.meta.fontScale).toFixed(1)));
+            ctx.font = `600 ${metaFontSize}px "Fira Code", monospace`;
+            const meta = isUnusedInFull
+              ? nt.parentLabels.length > 0
+                ? `unused · ${nt.parentLabels.map((p) => `:${p}`).join(" & ")}`
+                : `unused · 0 nodes`
+              : isDuplicate && hierarchyMode === "venn"
+                ? `${nt.parentLabels.map((p) => `:${p}`).join(" ∩ ")}`
+                : nt.count > 0
+                  ? `${nt.properties.length} props · ${nt.count} nodes`
+                  : `${nt.properties.length} props`;
+            ctx.lineWidth = 3.2;
+            ctx.strokeText(meta, proj.sx, ly + fontSize + 4);
+            ctx.fillStyle = isUnusedInFull
+              ? "rgba(186, 208, 232, 0.88)"
+              : isLight
+                ? "#1e293b"
+                : brightenForDarkCanvas(color, 0.48);
+            ctx.fillText(meta, proj.sx, ly + fontSize + 4);
+          }
+          ctx.restore();
+        }
       }
 
       // 5. Visual editor overlays: live drag-to-connect preview & supertype drop target
@@ -2181,6 +2367,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
     schemaEdges,
     selection,
     hierarchyMode,
+    labelMode,
     autoOrbit,
     reducedMotion,
     editable,
@@ -2896,6 +3083,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             )}
           </>
         )}
+        <button
+          className={`icon-btn ${labelMode !== "auto" ? "active" : ""}`}
+          style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+          onClick={() => setLabelMode((m) => nextLabelDisplayMode(m))}
+          title="Cycle label display mode: Auto (semantic zoom) → All (always show) → Off (hover/selected only)"
+          aria-label={`Labels: ${labelMode === "auto" ? "Auto" : labelMode === "all" ? "All" : "Off"}`}
+        >
+          Labels: {labelMode === "auto" ? "Auto" : labelMode === "all" ? "All" : "Off"}
+        </button>
         <button
           className="icon-btn"
           style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
