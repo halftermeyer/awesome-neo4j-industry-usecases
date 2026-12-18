@@ -86,6 +86,10 @@ for (const ex of ONTOLOGY_EXAMPLES) {
         res.schema.relTypes.length > 0,
         `Example "${ex.id}" produced 0 relTypes`
       );
+      assert(
+        res.warnings.length === 0,
+        `Example "${ex.id}" produced ${res.warnings.length} warning(s): ${res.warnings.join("; ")}`
+      );
     }
   }
 }

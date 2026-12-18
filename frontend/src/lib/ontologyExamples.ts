@@ -2,6 +2,7 @@ import attackPathSnapshot from "../data/snapshots/use-cases/attack-path-analysis
 import cbomSnapshot from "../data/snapshots/use-cases/configurable-bom.json";
 import cpaSnapshot from "../data/snapshots/use-cases/process-monitoring-cpa.json";
 import uboSnapshot from "../data/snapshots/use-cases/ubo-company-ownership.json";
+import openStudyBuilderModularOntology from "../data/ontologies/openstudybuilder-clinical-mdr-structured.ontology.json";
 import type { UseCaseGraphPayload } from "../types/demo";
 import { generateCypherGraphType, generateOntologyGraphSpec } from "./schemaArtifacts";
 import type { OntologyInputFormat } from "./ontologyParser";
@@ -202,6 +203,12 @@ export const ONTOLOGY_EXAMPLES: OntologyExample[] = [
     label: "Attack Path Analysis (Ontology JSON)",
     format: "json",
     content: generateOntologyGraphSpec(attackGraph, "used"),
+  },
+  {
+    id: "openstudybuilder-modular-json",
+    label: "OpenStudyBuilder Clinical MDR (modular) (Ontology JSON)",
+    format: "json",
+    content: JSON.stringify(openStudyBuilderModularOntology, null, 2),
   },
   {
     id: "minimal-json",
