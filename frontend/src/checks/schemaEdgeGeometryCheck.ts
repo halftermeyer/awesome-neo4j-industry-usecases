@@ -12,8 +12,10 @@ import {
   clampArcHeightInsideContainer,
   computeArrowheadT,
   computeConcreteSelfLoopAngle2D,
+  computeEffectiveVennWorldRadius,
   computePerpendicularNormal,
   computeVennSelfLoopAngle2D,
+  computeVennShellScreenRadius,
   evalPerpendicularArc,
   projectRayToSupertypeBoundary,
   resolveEdgeLabelPosition2D,
@@ -369,6 +371,80 @@ function dot3(a: Vec3, b: Vec3): number {
   assert(
     distToHalo >= 24,
     `Resolved edge label must clear node selection halo (dist=${distToHalo.toFixed(1)})`
+  );
+}
+
+// 13. Zoomed-out Venn shell rim alignment: effective world radius must match drawn screenR at every scale
+{
+  const cases: Array<{
+    name: string;
+    radius3D: number;
+    scale: number;
+    collapsed: boolean;
+    depth: number;
+    rootSuperMinRadius: number;
+  }> = [
+    { name: "macro nested depth=2", radius3D: 102, scale: 0.0368, collapsed: false, depth: 2, rootSuperMinRadius: 14 },
+    { name: "macro nested depth=1 large", radius3D: 672.7, scale: 0.0368, collapsed: false, depth: 1, rootSuperMinRadius: 14 },
+    { name: "macro root small", radius3D: 118, scale: 0.0368, collapsed: false, depth: 0, rootSuperMinRadius: 14 },
+    { name: "macro collapsed", radius3D: 52, scale: 0.0368, collapsed: true, depth: 0, rootSuperMinRadius: 14 },
+    { name: "mid zoom nested", radius3D: 134, scale: 0.14, collapsed: false, depth: 1, rootSuperMinRadius: 12 },
+    { name: "close zoom small ontology", radius3D: 72, scale: 0.85, collapsed: false, depth: 0, rootSuperMinRadius: 6 },
+    { name: "close zoom collapsed", radius3D: 52, scale: 0.85, collapsed: true, depth: 0, rootSuperMinRadius: 6 },
+  ];
+
+  for (const c of cases) {
+    const drawnR = computeVennShellScreenRadius(c.radius3D, c.scale, {
+      collapsed: c.collapsed,
+      depth: c.depth,
+      rootSuperMinRadius: c.rootSuperMinRadius,
+    });
+    const effWorldR = computeEffectiveVennWorldRadius(c.radius3D, c.scale, {
+      is2D: true,
+      collapsed: c.collapsed,
+      depth: c.depth,
+      rootSuperMinRadius: c.rootSuperMinRadius,
+    });
+    assert(
+      approx(effWorldR * c.scale, drawnR, 1e-4),
+      `[${c.name}] projected effective Venn radius (${(effWorldR * c.scale).toFixed(3)}px) must match drawn screenR (${drawnR.toFixed(3)}px)`
+    );
+    const eff3D = computeEffectiveVennWorldRadius(c.radius3D, c.scale, {
+      is2D: false,
+      collapsed: c.collapsed,
+      depth: c.depth,
+      rootSuperMinRadius: c.rootSuperMinRadius,
+    });
+    assert(approx(eff3D, c.radius3D), `[${c.name}] 3D effective Venn radius must preserve radius3D`);
+  }
+
+  // End-to-end regression: node -> nested supertype at macro zoom must terminate on the drawn 6px rim (not mid-air)
+  const macroScale = 0.0368;
+  const nestedCenter: Vec3 = { x: 400, y: 300, z: 0 };
+  const nestedRadius3D = 118;
+  const drawnRimPx = computeVennShellScreenRadius(nestedRadius3D, macroScale, {
+    collapsed: false,
+    depth: 2,
+    rootSuperMinRadius: 14,
+  });
+  const effNestedR = computeEffectiveVennWorldRadius(nestedRadius3D, macroScale, {
+    is2D: true,
+    collapsed: false,
+    depth: 2,
+    rootSuperMinRadius: 14,
+  });
+  const outsideNode: Vec3 = { x: 0, y: 0, z: 0 }; // 500 world units (~18.4px) away — outside drawn 6px rim
+  const edge = resolveSchemaEdgeEndpoints(
+    { kind: "node", pos: outsideNode },
+    { kind: "supertype", container: { center: nestedCenter, radius: effNestedR } },
+    { is2D: true, pairIndex: 0, pairTotal: 1 }
+  );
+  assert(!edge.isInternalToSupertype, "Outside node at macro zoom must not be falsely treated as internal to nested supertype");
+  assert(edge.endOnBoundary, "Node->nested supertype at macro zoom must end on boundary");
+  const endRimPx = dist3(edge.end, nestedCenter) * macroScale;
+  assert(
+    approx(endRimPx, drawnRimPx, 1e-4),
+    `Macro zoom edge endpoint must land on drawn rim (${drawnRimPx.toFixed(2)}px), got ${endRimPx.toFixed(2)}px`
   );
 }
 
