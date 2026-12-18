@@ -1,4 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BASE_MAX_CAMERA_DISTANCE,
+  MIN_CAMERA_DISTANCE,
+  clampCameraDistance,
+  computeFitCameraView,
+  computeGraphWorldBounds,
+  computeMaxCameraDistance,
+  type FitCameraView,
+} from "../lib/cameraFit";
 import { buildLabelColorMap, buildSchemaLabelColorMap } from "../lib/labelColors";
 import {
   computeSupertypeHierarchy,
@@ -478,12 +487,77 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   const projectedRelsRef = useRef<Array<{ key: string; lx: number; ly: number }>>([]);
   const projectedSupersRef = useRef<ProjectedSuperAnchor[]>([]);
 
+  const maxDistanceRef = useRef<number>(BASE_MAX_CAMERA_DISTANCE);
+
+  const computeCurrentFit = useCallback(
+    (positionsMap?: Map<string, Vec3>): { fit: FitCameraView; maxDistance: number } => {
+      const posSource =
+        positionsMap && positionsMap.size > 0
+          ? positionsMap
+          : livePosRef.current.size > 0
+            ? livePosRef.current
+            : baseLayout;
+      const shells =
+        hierarchyMode === "venn" && supertypes.length > 0
+          ? Array.from(
+              computeVennBoundingSpheres(
+                supertypes,
+                superHierarchy,
+                directVisualNodes,
+                posSource,
+                superAnchors,
+                hierarchyMode,
+                is2D
+              ).values()
+            ).map((sh) => ({ center: sh.center3D, radius: sh.radius3D }))
+          : [];
+      const bounds = computeGraphWorldBounds(posSource.values(), shells);
+      const vw = sizeRef.current.w || canvasRef.current?.clientWidth || 800;
+      const vh = sizeRef.current.h || canvasRef.current?.clientHeight || 600;
+      const defaultDist = embedded ? (is2D ? 1120 : 860) : is2D ? 1160 : 900;
+      const defaultCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
+      const fit = computeFitCameraView(bounds, vw, vh, camRef.current.fov, {
+        is2D,
+        minDistance: MIN_CAMERA_DISTANCE,
+        fallbackDistance: defaultDist,
+        fallbackCenter: defaultCenter,
+      });
+      const maxDistance = computeMaxCameraDistance(fit.targetDistance, BASE_MAX_CAMERA_DISTANCE);
+      maxDistanceRef.current = maxDistance;
+      return { fit, maxDistance };
+    },
+    [
+      baseLayout,
+      directVisualNodes,
+      embedded,
+      hierarchyMode,
+      is2D,
+      superAnchors,
+      superHierarchy,
+      supertypes,
+    ]
+  );
+
+  const handleFitToView = useCallback(() => {
+    const { fit } = computeCurrentFit();
+    camRef.current.targetDistance = fit.targetDistance;
+    camRef.current.targetCenter = { ...fit.targetCenter };
+  }, [computeCurrentFit]);
+
   useEffect(() => {
     const cam = camRef.current;
-    cam.targetDistance = embedded ? (is2D ? 1120 : 860) : is2D ? 1160 : 900;
+    const defaultDist = embedded ? (is2D ? 1120 : 860) : is2D ? 1160 : 900;
+    const defaultCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
+    const { fit } = computeCurrentFit(baseLayout);
     cam.targetPitch = 0.28;
-    cam.targetCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
-  }, [resolvedKey, is2D, hierarchyMode, scope, embedded]);
+    if (fit.targetDistance > defaultDist) {
+      cam.targetDistance = fit.targetDistance;
+      cam.targetCenter = { ...fit.targetCenter };
+    } else {
+      cam.targetDistance = defaultDist;
+      cam.targetCenter = defaultCenter;
+    }
+  }, [resolvedKey, is2D, hierarchyMode, scope, embedded, baseLayout, computeCurrentFit]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -719,9 +793,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         for (const sh of sortedShells) {
           if (!sh.proj.visible) continue;
           const { st, depth, center3D, radius3D, proj, collapsed } = sh;
-          const screenR = collapsed
-            ? Math.max(48, radius3D * proj.scale)
-            : Math.max(46, radius3D * proj.scale);
+          const minShellR = collapsed
+            ? Math.max(8, Math.min(48, 48 * proj.scale * 1.6))
+            : Math.max(6, Math.min(46, 46 * proj.scale * 1.6));
+          const screenR = Math.max(minShellR, radius3D * proj.scale);
           const isDirect = activeSuperFocus === st.label;
           const isLitSuper = !hasFocus || litSupers.has(st.label);
           const isNeighborSuper = hasFocus && !isLitSuper && neighborSupers.has(st.label);
@@ -2626,9 +2701,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         }}
         onWheel={(e) => {
           const factor = e.deltaY > 0 ? 1.09 : 0.91;
-          camRef.current.targetDistance = Math.max(
-            420,
-            Math.min(1400, camRef.current.targetDistance * factor)
+          const { maxDistance } = computeCurrentFit();
+          camRef.current.targetDistance = clampCameraDistance(
+            camRef.current.targetDistance * factor,
+            MIN_CAMERA_DISTANCE,
+            maxDistance
           );
         }}
         style={{ display: "block", width: "100%", height: "100%", cursor: cursorStyle }}
@@ -2822,14 +2899,29 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         <button
           className="icon-btn"
           style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
+          onClick={handleFitToView}
+          title="Fit the entire ontology in view"
+        >
+          Fit to View
+        </button>
+        <button
+          className="icon-btn"
+          style={{ padding: "3px 8px", fontSize: 10.5, boxShadow: "none" }}
           onClick={() => {
-            camRef.current.targetYaw = 0.38;
-            camRef.current.targetPitch = 0.28;
-            camRef.current.targetDistance = embedded ? (is2D ? 1120 : 860) : is2D ? 1160 : 900;
-            camRef.current.targetCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
             const fresh = new Map<string, Vec3>();
             for (const [lbl, p] of baseLayout.entries()) fresh.set(lbl, { ...p });
             livePosRef.current = fresh;
+            camRef.current.targetYaw = 0.38;
+            camRef.current.targetPitch = 0.28;
+            const defaultDist = embedded ? (is2D ? 1120 : 860) : is2D ? 1160 : 900;
+            const { fit } = computeCurrentFit(fresh);
+            if (fit.targetDistance > defaultDist) {
+              camRef.current.targetDistance = fit.targetDistance;
+              camRef.current.targetCenter = { ...fit.targetCenter };
+            } else {
+              camRef.current.targetDistance = defaultDist;
+              camRef.current.targetCenter = { x: 0, y: embedded ? 0 : is2D ? -30 : 0, z: 0 };
+            }
           }}
         >
           Reset Layout
