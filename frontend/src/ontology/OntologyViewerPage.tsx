@@ -40,6 +40,7 @@ import {
   type OntologyInputFormat,
   type ParsedOntologyResult,
 } from "../lib/ontologyParser";
+import { buildOntologyViewerHash } from "../lib/ontologyUrl";
 import type { ViewDimension } from "../lib/projection3d";
 import {
   downloadTextFile,
@@ -58,6 +59,7 @@ import { OntologyInspectorPanel } from "./OntologyInspectorPanel";
 interface OntologyViewerPageProps {
   theme: "nocturnal" | "boardroom";
   dimension: ViewDimension;
+  requestedExampleId?: string;
 }
 
 interface EditorSnapshot {
@@ -135,11 +137,18 @@ function generateBothFormats(snapshot: EditorSnapshot): {
 export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
   theme,
   dimension,
+  requestedExampleId,
 }) => {
   const defaultExample = ONTOLOGY_EXAMPLES[0];
-  const initialData = useMemo(() => parseInitialExample(defaultExample.id), [defaultExample.id]);
+  const initialExampleId =
+    requestedExampleId && ONTOLOGY_EXAMPLES.some((e) => e.id === requestedExampleId)
+      ? requestedExampleId
+      : defaultExample.id;
+  const initialData = useMemo(() => parseInitialExample(initialExampleId), [initialExampleId]);
 
-  const [selectedExampleId, setSelectedExampleId] = useState<string>(defaultExample.id);
+  const [selectedExampleId, setSelectedExampleId] = useState<string>(initialExampleId);
+  const selectedExampleIdRef = useRef<string>(initialExampleId);
+  selectedExampleIdRef.current = selectedExampleId;
   const [history, setHistory] = useState<EditorHistory<EditorSnapshot>>(() =>
     createEditorHistory(initialData.snapshot)
   );
@@ -372,33 +381,49 @@ export const OntologyViewerPage: React.FC<OntologyViewerPageProps> = ({
     });
   }, [activeSchema]);
 
-  const loadExampleById = useCallback((exampleId: string, pushToHistory = false) => {
-    if (textEditTimerRef.current) {
-      window.clearTimeout(textEditTimerRef.current);
-      textEditTimerRef.current = null;
-    }
-    const data = parseInitialExample(exampleId);
-    setSelectedExampleId(exampleId);
-    setActiveTab(data.format);
-    setJsonText(data.jsonText);
-    setCypherText(data.cypherText);
-    setSelection(null);
-    setCollapsedSupertypes(new Set());
-    setPendingDelete(null);
-    setFormatError(null);
-    setParseStatus({
-      ok: true,
-      format: data.format,
-      schema: data.snapshot.schema,
-      title: data.snapshot.title,
-      description: data.snapshot.description,
-      warnings: [],
-    });
-    setSchemaVersion((v) => v + 1);
-    setHistory((prev) =>
-      pushToHistory ? pushEditorHistory(prev, data.snapshot) : createEditorHistory(data.snapshot)
-    );
-  }, []);
+  const loadExampleById = useCallback(
+    (exampleId: string, pushToHistory = false, syncUrl = true) => {
+      if (textEditTimerRef.current) {
+        window.clearTimeout(textEditTimerRef.current);
+        textEditTimerRef.current = null;
+      }
+      const data = parseInitialExample(exampleId);
+      setSelectedExampleId(exampleId);
+      setActiveTab(data.format);
+      setJsonText(data.jsonText);
+      setCypherText(data.cypherText);
+      setSelection(null);
+      setCollapsedSupertypes(new Set());
+      setPendingDelete(null);
+      setFormatError(null);
+      setParseStatus({
+        ok: true,
+        format: data.format,
+        schema: data.snapshot.schema,
+        title: data.snapshot.title,
+        description: data.snapshot.description,
+        warnings: [],
+      });
+      setSchemaVersion((v) => v + 1);
+      setHistory((prev) =>
+        pushToHistory ? pushEditorHistory(prev, data.snapshot) : createEditorHistory(data.snapshot)
+      );
+      if (syncUrl && typeof window !== "undefined") {
+        const nextHash = buildOntologyViewerHash(exampleId);
+        if (window.location.hash !== nextHash) {
+          window.history.replaceState(null, "", nextHash);
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!requestedExampleId) return;
+    if (requestedExampleId === selectedExampleIdRef.current) return;
+    if (!ONTOLOGY_EXAMPLES.some((e) => e.id === requestedExampleId)) return;
+    loadExampleById(requestedExampleId, false, false);
+  }, [requestedExampleId, loadExampleById]);
 
   const handleResetToExample = useCallback(() => {
     loadExampleById(selectedExampleId, true);
