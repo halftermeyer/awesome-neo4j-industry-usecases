@@ -255,11 +255,11 @@ export function screenDeltaToWorld3D(
 
   // Inverse of project3D's Y-yaw then X-pitch rotation for (sdx, sdy, 0)
   // Camera right vector in world space: (cosY, 0, -sinY)
-  // Camera down vector in world space:  (sinY * sinP, cosP, cosY * sinP)
+  // Camera down vector in world space:  (-sinY * sinP, cosP, -cosY * sinP)
   return {
-    x: sdx * cosY + sdy * sinY * sinP,
+    x: sdx * cosY - sdy * sinY * sinP,
     y: sdy * cosP,
-    z: -sdx * sinY + sdy * cosY * sinP,
+    z: -sdx * sinY - sdy * cosY * sinP,
   };
 }
 

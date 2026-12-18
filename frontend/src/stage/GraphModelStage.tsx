@@ -6,6 +6,8 @@ import {
   computeFitCameraView,
   computeGraphWorldBounds,
   computeMaxCameraDistance,
+  computePanTarget3D,
+  computeZoomTowardCursor3D,
   type FitCameraView,
 } from "../lib/cameraFit";
 import { buildLabelColorMap, buildSchemaLabelColorMap } from "../lib/labelColors";
@@ -432,7 +434,13 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
   }, [baseLayout, resolvedKey, hierarchyMode, is2D, nestingSig]);
 
   const camRef = useRef(createOrbitCamera(0.38, 0.28, 820, 760));
-  const orbitDragRef = useRef({ active: false, moved: false, lastX: 0, lastY: 0 });
+  const orbitDragRef = useRef<{
+    active: boolean;
+    mode: "orbit" | "pan";
+    moved: boolean;
+    lastX: number;
+    lastY: number;
+  }>({ active: false, mode: "orbit", moved: false, lastX: 0, lastY: 0 });
   const nodeDragRef = useRef<{
     active: boolean;
     key: string | null;
@@ -903,6 +911,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               toggleY,
               toggleR: 12,
               collapsed: true,
+              zCam: proj.zCam,
             });
             continue;
           }
@@ -1075,6 +1084,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               toggleY,
               toggleR: 11,
               collapsed: false,
+              zCam: proj.zCam,
             });
           } else {
             superHitAnchors.push({
@@ -1087,6 +1097,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               screenR,
               depth,
               collapsed: false,
+              zCam: proj.zCam,
             });
           }
         }
@@ -1316,6 +1327,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             sy: isaProj.sy,
             screenR: starR + 10,
             depth,
+            zCam: isaProj.zCam,
           });
 
           if (!is2D) {
@@ -2653,6 +2665,16 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
               const scale = camRef.current.fov / Math.max(camRef.current.distance, 120);
               camRef.current.targetCenter.x -= dx / scale;
               camRef.current.targetCenter.y -= dy / scale;
+            } else if (orbitDragRef.current.mode === "pan") {
+              camRef.current.targetCenter = computePanTarget3D({
+                targetCenter: camRef.current.targetCenter,
+                targetYaw: camRef.current.targetYaw,
+                targetPitch: camRef.current.targetPitch,
+                targetDistance: camRef.current.targetDistance,
+                fov: camRef.current.fov,
+                deltaX: dx,
+                deltaY: dy,
+              });
             } else {
               camRef.current.targetYaw += dx * 0.0068;
               camRef.current.targetPitch = Math.max(
@@ -2720,6 +2742,19 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           if (inlineEdit) setInlineEdit(null);
           const { x, y } = getCanvasCoords(e);
           setAutoOrbit(false);
+
+          if (!is2D && (e.button === 1 || e.button === 2 || e.altKey)) {
+            if (e.button === 1) e.preventDefault();
+            orbitDragRef.current = {
+              active: true,
+              mode: "pan",
+              moved: false,
+              lastX: e.clientX,
+              lastY: e.clientY,
+            };
+            setCursorStyle("grabbing");
+            return;
+          }
 
           // Click on a supertype header's `−` or collapsed badge's `+` icon toggles collapse immediately
           if (hierarchyMode === "venn" && !(editable && (editorTool === "connect" || e.shiftKey))) {
@@ -2791,6 +2826,7 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           }
           orbitDragRef.current = {
             active: true,
+            mode: is2D ? "pan" : "orbit",
             moved: false,
             lastX: e.clientX,
             lastY: e.clientY,
@@ -2857,7 +2893,10 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             }
             return;
           }
-          const wasBgClick = orbitDragRef.current.active && !orbitDragRef.current.moved;
+          const wasBgClick =
+            orbitDragRef.current.active &&
+            !orbitDragRef.current.moved &&
+            (is2D || orbitDragRef.current.mode === "orbit");
           orbitDragRef.current.active = false;
           if (wasBgClick) {
             const sh = hitSuper(x, y);
@@ -2893,14 +2932,49 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
           hoveredSuperRef.current = null;
           setCursorStyle("default");
         }}
+        onContextMenu={(e) => {
+          if (!is2D) e.preventDefault();
+        }}
         onWheel={(e) => {
           const factor = e.deltaY > 0 ? 1.09 : 0.91;
           const { maxDistance } = computeCurrentFit();
-          camRef.current.targetDistance = clampCameraDistance(
-            camRef.current.targetDistance * factor,
-            MIN_CAMERA_DISTANCE,
-            maxDistance
-          );
+          if (is2D) {
+            camRef.current.targetDistance = clampCameraDistance(
+              camRef.current.targetDistance * factor,
+              MIN_CAMERA_DISTANCE,
+              maxDistance
+            );
+            return;
+          }
+          setAutoOrbit(false);
+          const { x, y } = getCanvasCoords(e);
+          const { w, h } = sizeRef.current;
+          const cx = w * 0.5;
+          const cy = h * 0.5 - 6;
+          const cam = camRef.current;
+          const hitDepthCurrent =
+            hitNode(x, y)?.proj.zCam ??
+            hitSuper(x, y)?.zCam ??
+            hitSuperContainer(x, y)?.zCam;
+          const anchorDepth =
+            hitDepthCurrent !== undefined && cam.distance > 0
+              ? hitDepthCurrent * (cam.targetDistance / cam.distance)
+              : undefined;
+          const next = computeZoomTowardCursor3D({
+            targetCenter: cam.targetCenter,
+            targetYaw: cam.targetYaw,
+            targetPitch: cam.targetPitch,
+            targetDistance: cam.targetDistance,
+            fov: cam.fov,
+            zoomFactor: factor,
+            cursorOffsetX: x - cx,
+            cursorOffsetY: y - cy,
+            anchorDepth,
+            minDistance: MIN_CAMERA_DISTANCE,
+            maxDistance,
+          });
+          cam.targetDistance = next.targetDistance;
+          cam.targetCenter = next.targetCenter;
         }}
         style={{ display: "block", width: "100%", height: "100%", cursor: cursorStyle }}
       />
