@@ -55,7 +55,9 @@ import {
   clampArcHeightInsideContainer,
   computeArrowheadT,
   computeConcreteSelfLoopAngle2D,
+  computeEffectiveVennWorldRadius,
   computeVennSelfLoopAngle2D,
+  computeVennShellScreenRadius,
   evalPerpendicularArc,
   resolveEdgeLabelPosition2D,
   resolveSchemaEdgeEndpoints,
@@ -804,13 +806,11 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
         for (const sh of sortedShells) {
           if (!sh.proj.visible) continue;
           const { st, depth, center3D, radius3D, proj, collapsed } = sh;
-          const minShellR = collapsed
-            ? Math.max(8, Math.min(48, 48 * proj.scale * 1.6))
-            : Math.max(
-                depth === 0 ? prominence.rootSuperMinRadius : 6,
-                Math.min(46, 46 * proj.scale * 1.6)
-              );
-          const screenR = Math.max(minShellR, radius3D * proj.scale);
+          const screenR = computeVennShellScreenRadius(radius3D, proj.scale, {
+            collapsed,
+            depth,
+            rootSuperMinRadius: prominence.rootSuperMinRadius,
+          });
           const isDirect = activeSuperFocus === st.label;
           const isLitSuper = !hasFocus || litSupers.has(st.label);
           const isNeighborSuper = hasFocus && !isLitSuper && neighborSupers.has(st.label);
@@ -1404,13 +1404,12 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
             }
           : { x: 0, y: 0, z: 0 };
       const effectiveVennRadius = (sh: (typeof superSpheres)[number]): number =>
-        sh.collapsed
-          ? is2D
-            ? Math.max(sh.radius3D, 48 / Math.max(sh.proj.scale, 0.05))
-            : sh.radius3D
-          : is2D
-            ? Math.max(sh.radius3D, 46 / Math.max(sh.proj.scale, 0.05))
-            : sh.radius3D;
+        computeEffectiveVennWorldRadius(sh.radius3D, sh.proj.scale, {
+          is2D,
+          collapsed: sh.collapsed,
+          depth: sh.depth,
+          rootSuperMinRadius: prominence.rootSuperMinRadius,
+        });
 
       const pickCopyClosestToSuper = (
         copies: Array<{ inst: RenderNodeInstance; pos3D: Vec3; proj: ProjectedPoint }>,
@@ -2029,7 +2028,15 @@ export const GraphModelStage: React.FC<GraphModelStageProps> = ({
                 ? {
                     sx: enclosingSuper.proj.sx,
                     sy: enclosingSuper.proj.sy,
-                    screenR: Math.max(46, effectiveVennRadius(enclosingSuper) * enclosingSuper.proj.scale),
+                    screenR: computeVennShellScreenRadius(
+                      enclosingSuper.radius3D,
+                      enclosingSuper.proj.scale,
+                      {
+                        collapsed: enclosingSuper.collapsed,
+                        depth: enclosingSuper.depth,
+                        rootSuperMinRadius: prominence.rootSuperMinRadius,
+                      }
+                    ),
                   }
                 : undefined;
             const safePos = is2D

@@ -6,6 +6,55 @@ export interface SuperContainerBounds {
   radius: number;
 }
 
+export interface VennShellRadiusOptions {
+  collapsed: boolean;
+  depth: number;
+  /** Minimum screen radius (px) for root (`depth === 0`) supertype shells from visual prominence LOD. */
+  rootSuperMinRadius: number;
+}
+
+/**
+ * Compute the drawn screen-space radius (px) of a Venn supertype shell at
+ * projection `scale` (`fov / distance`). Shared by shell rendering, edge rim
+ * anchoring, self-loops, and label containment so drawn rims and edge endpoints
+ * stay locked together at every zoom level.
+ */
+export function computeVennShellScreenRadius(
+  radius3D: number,
+  scale: number,
+  options: VennShellRadiusOptions
+): number {
+  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 0;
+  const safeRadius = Number.isFinite(radius3D) && radius3D > 0 ? radius3D : 0;
+  const minShellR = options.collapsed
+    ? Math.max(8, Math.min(48, 48 * safeScale * 1.6))
+    : Math.max(
+        options.depth === 0 ? options.rootSuperMinRadius : 6,
+        Math.min(46, 46 * safeScale * 1.6)
+      );
+  return Math.max(minShellR, safeRadius * safeScale);
+}
+
+/**
+ * Compute the world-space Venn supertype radius used for edge endpoint anchoring,
+ * self-loop attachment, and internal arc clamping.
+ *
+ * In 2D orthographic view, converts `computeVennShellScreenRadius` back to world
+ * units (`screenR / scale`) so edges terminate on the exact drawn rim even when
+ * zoomed far out on large ontologies. In 3D perspective view, preserves `radius3D`.
+ */
+export function computeEffectiveVennWorldRadius(
+  radius3D: number,
+  scale: number,
+  options: VennShellRadiusOptions & { is2D: boolean }
+): number {
+  if (!options.is2D) {
+    return radius3D;
+  }
+  const safeScale = Number.isFinite(scale) && scale > 0 ? Math.max(scale, 1e-4) : 1;
+  return computeVennShellScreenRadius(radius3D, safeScale, options) / safeScale;
+}
+
 export type SchemaEndpoint =
   | { kind: "node"; pos: Vec3 }
   | { kind: "supertype"; container: SuperContainerBounds };
