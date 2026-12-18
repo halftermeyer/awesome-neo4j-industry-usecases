@@ -46,7 +46,7 @@ export function parseHashRoute(
   const withoutHash = rawHash.startsWith("#") ? rawHash.slice(1) : rawHash;
   const pathPart = withoutHash.split("?")[0].replace(/^\/+/, "").replace(/\/+$/, "");
 
-  if (pathPart === "ontology-viewer") {
+  if (pathPart === "ontology-viewer" || pathPart.startsWith("ontology-viewer/")) {
     return { view: "ontology-viewer" };
   }
   if (pathPart === "list") {

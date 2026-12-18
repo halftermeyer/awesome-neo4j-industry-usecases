@@ -11,11 +11,12 @@
     "check:queries": "npx tsx src/checks/officialQueriesCheck.ts",
     "check:keyboard": "npx tsx src/checks/keyboardNavCheck.ts",
     "check:ontology": "npx tsx src/checks/ontologyParserCheck.ts",
+    "check:ontology-url": "npx tsx src/checks/ontologyUrlCheck.ts",
     "check:edge-geometry": "npx tsx src/checks/schemaEdgeGeometryCheck.ts",
     "check:venn-layout": "npx tsx src/checks/vennLayoutCheck.ts",
     "check:camera-fit": "npx tsx src/checks/cameraFitCheck.ts",
     "check:label-lod": "npx tsx src/checks/labelLodCheck.ts",
-    "ci": "tsc --noEmit && npx tsx src/checks/officialQueriesCheck.ts && npx tsx src/checks/keyboardNavCheck.ts && npx tsx src/checks/ontologyParserCheck.ts && npx tsx src/checks/schemaEdgeGeometryCheck.ts && npx tsx src/checks/vennLayoutCheck.ts && npx tsx src/checks/cameraFitCheck.ts && npx tsx src/checks/labelLodCheck.ts"
+    "ci": "tsc --noEmit && npx tsx src/checks/officialQueriesCheck.ts && npx tsx src/checks/keyboardNavCheck.ts && npx tsx src/checks/ontologyParserCheck.ts && npx tsx src/checks/ontologyUrlCheck.ts && npx tsx src/checks/schemaEdgeGeometryCheck.ts && npx tsx src/checks/vennLayoutCheck.ts && npx tsx src/checks/cameraFitCheck.ts && npx tsx src/checks/labelLodCheck.ts"
   },
   "dependencies": {
     "pixi.js": "^8.6.6",

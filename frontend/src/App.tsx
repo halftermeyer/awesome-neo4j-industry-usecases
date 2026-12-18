@@ -15,7 +15,9 @@ import {
 } from "./lib/api";
 import { buildLabelColorMap } from "./lib/labelColors";
 import { resolveArrowKeyAction } from "./lib/keyboardNav";
+import { ONTOLOGY_EXAMPLES } from "./lib/ontologyExamples";
 import { parseHashRoute } from "./lib/ontologyParser";
+import { parseOntologyExampleFromHash } from "./lib/ontologyUrl";
 import type { ViewDimension } from "./lib/projection3d";
 import { buildScenarioQueries, type QueryTriggerId } from "./lib/scenarioQueries";
 import { type SchemaScope } from "./lib/schemaArtifacts";
@@ -35,10 +37,14 @@ import type {
 type ViewMode = "atlas" | "list" | "stage" | "ontology-viewer";
 
 const AUTO_ADVANCE_MS = 14000;
+const VALID_ONTOLOGY_EXAMPLE_IDS = new Set(ONTOLOGY_EXAMPLES.map((ex) => ex.id));
 
 export const App: React.FC = () => {
   const [catalog, setCatalog] = useState<CatalogPayload | null>(null);
   const [view, setView] = useState<ViewMode>("atlas");
+  const [ontologyExampleId, setOntologyExampleId] = useState<string | undefined>(() =>
+    parseOntologyExampleFromHash(window.location.hash, VALID_ONTOLOGY_EXAMPLE_IDS)
+  );
   const [activeUseCaseId, setActiveUseCaseId] = useState<string | null>(null);
   const [graph, setGraph] = useState<UseCaseGraphPayload | null>(null);
   const [activeRootId, setActiveRootId] = useState<string>("");
@@ -98,7 +104,12 @@ export const App: React.FC = () => {
         setActiveUseCaseId(route.useCaseId);
         setView("stage");
       } else {
-        if (route.view === "ontology-viewer") setIsPlaying(false);
+        if (route.view === "ontology-viewer") {
+          setIsPlaying(false);
+          setOntologyExampleId(
+            parseOntologyExampleFromHash(window.location.hash, VALID_ONTOLOGY_EXAMPLE_IDS)
+          );
+        }
         setView(route.view);
       }
     };
@@ -573,7 +584,11 @@ export const App: React.FC = () => {
       {view === "list" && <DirectoryView catalog={catalog} onSelectUseCase={openUseCase} />}
 
       {view === "ontology-viewer" && (
-        <OntologyViewerPage theme={theme} dimension={viewDim.ontology} />
+        <OntologyViewerPage
+          theme={theme}
+          dimension={viewDim.ontology}
+          requestedExampleId={ontologyExampleId}
+        />
       )}
 
       {view === "stage" && graph && scenarioQueries && (
