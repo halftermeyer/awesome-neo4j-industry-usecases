@@ -27,6 +27,8 @@ export interface ProjectedSuperAnchor {
   toggleR?: number;
   /** True when this supertype is currently collapsed into a compact badge. */
   collapsed?: boolean;
+  /** Camera-space depth (zCam) of the supertype center for 3D cursor-anchored zooming. */
+  zCam?: number;
 }
 
 export interface ConnectEndpointHit {
